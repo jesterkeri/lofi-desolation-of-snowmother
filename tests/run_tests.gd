@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_wildlife, _test_animals_at_home, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -2259,6 +2259,10 @@ func _test_new_yetis_on_the_road() -> void:
 	_check(en.awake and guard.target == lofi and blade.target == lofi and guard.hp == guard.max_hp, "a blow on the shield wakes them, though it doesn't hurt him")
 	await _frames(200)
 	var learned := Growth.learned
+	for i in 200:                                             # (in the middle of his flash step nothing touches him)
+		if guard.get("_hop") < 0.0:
+			break
+		await physics_frame
 	guard._go(YetiMob.S.STALK)
 	guard.take_hit(99, lofi.global_position, Vector2.RIGHT)
 	guard.take_hit(99, lofi.global_position, Vector2.RIGHT)
@@ -2546,9 +2550,11 @@ func _test_animals_at_home() -> void:
 	if w == null:
 		w = WILD.put_into(story)
 	w._next = 9999.0
+	_check(w.herds.is_empty() and not w.packs.is_empty() and get_nodes_in_group("wildlife").size() == 1, "foxes and ravens, but no elks: those wait for the frozen level")
 	await _frames(40)
-	if not LateArt.has("elk"):
-		_check((w.herds[0]["here"] as Dictionary).is_empty() and get_nodes_in_group("wildlife").size() == 1, "none of them comes before it is drawn")
+	if not LateArt.has("fox"):
+		_check((w.packs[0]["here"] as Dictionary).is_empty(), "none of them comes before it is drawn")
+	w.herds.append({"at": [Vector2(15760, -3840), Vector2(15780, -4170), Vector2(16160, -4400)], "level": 8, "roam": 220.0, "here": {}, "fallen": {}})      # (only here: how they do on real ground)
 	w.blind = true
 	for h: Dictionary in w.herds:                # (nothing is drawn yet, but here they know the ground)
 		h["here"] = {}
@@ -2657,6 +2663,25 @@ func _test_animals_at_home() -> void:
 	lofi.global_position = r.global_position + Vector2(-240, 0)
 	await _frames(100)
 	_check(r.state != 2 and r.high > 0.8 and r.global_position.distance_to(lofi.global_position) > 300.0, "and flies off as he walks up to it (%.1f m up)" % r.high)
+
+
+## Every enemy on two legs is drawn in thirty-two directions when he stands and when he runs, as Lofi is.
+func _test_thirty_two_directions() -> void:
+	print("Turning")
+	const TURNS := {"shield": ["idle", "run", "shield_idle", "shield_run"]}
+	for kind: String in YetiMob.KINDS:
+		var who: String = YetiMob.KINDS[kind][0]
+		var file := "res://art/characters/%s/%s.json" % [who, who]
+		if not FileAccess.file_exists(file):
+			continue
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+		var missing := []
+		for m: String in TURNS.get(kind, ["idle", "run"]):
+			for v: String in BeastView.VIEWS:
+				for set_: Dictionary in [d["regions"], d["shadows"]["r"], d["shadows"]["l"]]:
+					if (set_.get(v, {}) as Dictionary).get(m, []).size() != int(d["anims"][m]["frames"]):
+						missing.append([m, v])
+		_check(missing.is_empty(), "%s: 32 directions, standing and running, with their shadows (%d missing)" % [who, missing.size()])
 
 
 ## Lofi alone on open ground, in the middle.
@@ -3467,6 +3492,7 @@ func _test_shuffle() -> void:
 	var camps := {}
 	var moved := 0.0
 	var many := []
+	var people := []
 	for round_ in 40:
 		var was := {}
 		for e in open:
@@ -3487,6 +3513,8 @@ func _test_shuffle() -> void:
 			if not Shuffle.HANDS[Shuffle.hand_level(e)].any(func(h: Array) -> bool: return Shuffle._sorted(h) == now):
 				strong.append([e.name, now])
 			for w: Dictionary in e.who:
+				if w["kind"] in Encounter.HUMANS:
+					people.append(e.name)
 				if not _on_floor(w["at"]):
 					off.append([e.name, w["at"]])
 				if not Shuffle.allowed(story, e, w["at"]) and not e.first.any(func(f: Dictionary) -> bool: return (f["at"] as Vector2).distance_to(w["at"]) < 260.0):
@@ -3499,7 +3527,22 @@ func _test_shuffle() -> void:
 		if five.size() != 5 or not Shuffle.FOLLOWERS.all(func(k: String) -> bool: return five.has(k)) or not camp.who.all(func(w: Dictionary) -> bool: return _on_floor(w["at"])):
 			strong.append(five)
 	_check(same == 0 and seen.size() >= 10, "no place has the same ones twice in a row (%d times, %d different hands)" % [same, seen.size()])
-	_check(first.keys().size() == 5 and strong.is_empty(), "right behind the camp it stays one alone, of any kind, and nowhere are they stronger than the place (%s)" % [strong])
+	_check(first.keys().size() == 3 and strong.is_empty(), "right behind the camp it stays one alone, of any kind, and nowhere are they stronger than the place (%s)" % [strong])
+	_check(people.is_empty() and story.encounters.all(func(e: Encounter) -> bool: return not e.humans), "no human hunters in Level 1: they come from Level 2 on (%s)" % [people.slice(0, 3)])
+	for e in open:
+		e.humans = true
+	var bands := 0
+	var mixed := 0
+	for k in 12:
+		story.everyone_back()
+		for e in open:
+			var men: int = e.who.filter(func(w: Dictionary) -> bool: return w["kind"] in Encounter.HUMANS).size()
+			bands += 1 if men > 0 else 0
+			mixed += 1 if men > 0 and men < e.who.size() else 0
+	for e in open:
+		e.humans = false
+	story.everyone_back()
+	_check(bands > 12 and bands < 84 and mixed == 0, "a land that has them deals them in, always as a band of their own (%d of 168 places, %d mixed)" % [bands, mixed])
 	_check(off.is_empty() and close.is_empty(), "everyone on the floor, nobody near a fire, a stone or on the ice (off %s, close %s)" % [off, close])
 	_check(moved > 120.0 and moved < 480.0, "and not always on the same spot (up to %.0f px away)" % moved)
 	_check(many.min() >= 24 and many.max() <= 44, "%d to %d enemies in the open land" % [many.min(), many.max()])
@@ -3525,6 +3568,13 @@ func _test_shuffle() -> void:
 	Progress.here = {"beaten": {"TheTents": [0], "AtTheLake": [0]}, "bodies": {}, "hour": 9.0}
 	story.carry_on()
 	_check(camp.who.size() == 5 and camp.beaten.has(0) and kinds.call(open.filter(func(e: Encounter) -> bool: return e.name == "AtTheLake")[0]) == ["wolf"], "and an older saved game still opens")
+	# and one from the day the hunters still walked this land: somebody else stands there, and where all of them were beaten nobody comes before the next rest
+	var lake := open.filter(func(e: Encounter) -> bool: return e.name == "AtTheLake")[0] as Encounter
+	var pines := open.filter(func(e: Encounter) -> bool: return e.name == "UnderThePines")[0] as Encounter
+	var two := func(e: Encounter) -> Array: return [["clubber", e.global_position.x, e.global_position.y, -1], ["spearman", e.global_position.x + 90.0, e.global_position.y, -1]]
+	Progress.here = {"beaten": {"AtTheLake": [0], "UnderThePines": [0, 1]}, "bodies": {"UnderThePines": {"0": [12600, 1200, 0.0]}}, "hands": {"AtTheLake": two.call(lake), "UnderThePines": two.call(pines)}, "hour": 9.0}
+	story.carry_on()
+	_check([lake, pines].all(func(e: Encounter) -> bool: return not kinds.call(e).any(func(w: String) -> bool: return w in Encounter.HUMANS)) and lake.beaten.is_empty() and pines.cleared() and pines.fallen.is_empty(), "a game saved with human hunters goes on without them")
 	# stronger with his level
 	Growth.level = 9
 	story.everyone_back()
@@ -5192,6 +5242,12 @@ func _test_mammoth() -> void:
 	if m.view:
 		var on_it := m.get_node_or_null("VineLegs")
 		_check(on_it != null and on_it._ropes_.mesh.get_surface_count() == 1 and on_it._in_sight.size() >= 2, "and one can see them there")
+		var bare := []                                        # (24 Dec: it had been given sixteen more directions, and in those nobody had told the vines)
+		for way: String in m.view._data["regions"]:
+			for move: String in m.view._data["regions"][way]:
+				if not on_it.VIEW_AT.has(way) or not ((on_it.legs["see"] as Dictionary).get(way, {}) as Dictionary).has(move):
+					bare.append([way, move])
+		_check(bare.is_empty(), "whichever way it is drawn, they know where its legs are (%s)" % [bare.slice(0, 4)])
 	for i in 400:
 		await physics_frame
 		m._cool = 99.0

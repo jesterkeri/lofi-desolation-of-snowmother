@@ -5,11 +5,12 @@
 //        pause New Game, Esc, Save, Main menu, Continue; full screen; coming back from another tab
 //        talk the hunter in his camp, from the first line to the last: by touch with --phone
 //        hunt Survival, The hunt: he runs and strikes for --for=40 seconds, then the map
-//        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend)
+//        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend; ?wave=6: it begins with the sixth)
 //        again Survival, Start again, a strike; back to the main menu, New Game, a strike: is he drawn the second time too?
 //        full main menu, Settings, Full screen on and off
 //        pad from the first screen on with a (pretend) controller only: the menus, and is there music and sound? --strict: in a browser
 //                that does not count a controller's button as a press
+//        pane the same in the browser pane of the Claude app, which stays silent until a click or a key: does the first screen ask for one?
 //        spar by controller alone: up to the hunter in the training yard, his few words, and a bout with him
 //        ice by controller alone: over the frozen lake and back, "Break the ice", one press
 //        boss by controller alone: in through the cleft at the end of the trail, the scene with the hunters, and half a minute of the fight
@@ -158,7 +159,7 @@ if (what === 'cost') {
 				P[f] = function (...a) { const t = performance.now(); const r = real.apply(this, a); const d = performance.now() - t;
 					const k = f + ' ' + (f === 'getParameter' ? names[a[0]] || a[0] : ''); const o = __ask[k] ||= { n: 0, ms: 0, stack: '' }; o.n++; o.ms += d; if (!o.stack || (o.n === 50)) o.stack = new Error().stack.split('\\n').slice(2, 9).map((s) => s.trim().replace(/https?:[^ )]*\\//g, '')).join(' < '); return r; }; } })();` });
 }
-if (['pad', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
+if (['pad', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 		window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
 		navigator.getGamepads = () => [window.__pad, null, null, null];` });
@@ -388,6 +389,10 @@ try {
 		console.log(there ? `the first wave comes ${((Date.now() - t0) / 1000).toFixed(1)} s after choosing Survival` : 'NO WAVE within a minute');
 		await wait(2500);
 		await picture('1_first_wave');
+		if (URL_.includes('wave=')) for (const s of [2, 3, 4]) { // (?wave=6 on localhost: it begins with that one)
+			await wait(1700);
+			await picture(`${s}_it_goes_on`);
+		}
 	}
 	if (what === 'again') {
 		await start(URL_);
@@ -457,6 +462,46 @@ try {
 		await hit(B);
 		await wait(300);
 		await picture('4_back_by_B');
+	}
+	if (what === 'pane') {                                    // the browser pane of the Claude app: silent until a click or a key, whatever the controller does
+		const UA = `${await js('navigator.userAgent', false)}`.replace('HeadlessChrome', 'Chrome').replace('Chrome/', 'Claude/20.1351.0 Chrome/');
+		const says = () => js("(() => { const l = document.getElementById('load'); return l && !l.classList.contains('gone') ? `${l.className}: ${document.getElementById('load-text').textContent}` : 'the menu'; })()", false);
+		const load = async () => {
+			await send('Page.navigate', { url: URL_ });
+			await wait(300);
+			while (!/^ready|menu/.test(await says()) || (await js("document.readyState !== 'complete' || !window.LofiLoader", false))) await wait(150);
+			await wait(300);
+			await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		};
+		const wrong = [];
+		const must = async (when, want) => {
+			const is = await says();
+			console.log(`${want.test(is) ? 'ok  ' : 'NOT '} ${when}: ${is}`);
+			if (!want.test(is)) wrong.push(when);
+		};
+		await load();
+		await hit(0);
+		await must('any other browser, controller alone', /the menu/);
+		await send('Emulation.setUserAgentOverride', { userAgent: UA });
+		await load();
+		await must('the pane, loaded', /Press any key/);
+		await hit(0);
+		await must('the pane, first press of the controller', /Click or press a key once for the sound/);
+		await picture('1_asks_for_a_click');
+		await hit(0);
+		await must('the pane, second press of the controller', /the menu/);
+		await load();
+		await hit(0);
+		await must('loaded again, still no click', /Click or press a key once for the sound/);
+		await press(W / 2, H / 2);
+		await must('the pane, one click', /the menu/);
+		await wait(2500);
+		console.log(`heard: ${await js('LofiMusic.state()', false)} at ${await js('LofiMusic.listen()', false)} dB`);
+		await picture('2_after_the_click');
+		await load();
+		await hit(0);
+		await must('loaded again in the same tab, controller alone', /the menu/);
+		console.log(wrong.length ? `WRONG: ${wrong.join(' | ')}` : 'all as it should be');
 	}
 	if (what === 'spar') {
 		const [A, X, Y] = [0, 2, 3];

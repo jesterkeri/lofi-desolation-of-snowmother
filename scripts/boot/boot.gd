@@ -34,6 +34,7 @@ func _ready() -> void:
 func _jump(room: Room) -> bool:
 	if not OS.has_feature("web"):
 		return false
+	Survival.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)      # ?wave=6: survival's yard begins there
 	var at := str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('at') || '') : ''", true))
 	if at.count(",") != 1:
 		return false

@@ -56,14 +56,14 @@ export function readConfig(env) {
 		packageId: get('LOFI_PACKAGE_ID').toLowerCase(),
 		boardId: get('LOFI_BOARD_ID').toLowerCase(),
 		boardVersion: get('LOFI_BOARD_INITIAL_VERSION'),
-		enokiKey: get('a_private_reference'),
+		enokiKey: get('ENOKI_PRIVATE_KEY'),
 	};
 	const bad = [];
 	if (!['testnet', 'mainnet'].includes(config.network)) bad.push('SUI_NETWORK');
 	if (!ID.test(config.packageId)) bad.push('LOFI_PACKAGE_ID');
 	if (!ID.test(config.boardId)) bad.push('LOFI_BOARD_ID');
 	if (!/^[1-9]\d{0,18}$/.test(config.boardVersion)) bad.push('LOFI_BOARD_INITIAL_VERSION');
-	if (config.enokiKey.length < 16) bad.push('a_private_reference');
+	if (config.enokiKey.length < 16) bad.push('ENOKI_PRIVATE_KEY');
 	return { ...config, ...readStore(env, bad) }; // refuses for everything in `bad` too
 }
 

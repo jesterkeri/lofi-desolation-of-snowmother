@@ -43,6 +43,7 @@ window.LofiLoader = (() => {
 	const ua = navigator.userAgent;
 	const PHONE = /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 	const STORE = 'lofi-game';
+	const PANE = /\bClaude\//.test(ua); // the browser pane of the Claude app
 	const QUIET = 20000; // ms without a single byte before a download is started again
 	const $ = (id) => document.getElementById(id);
 	const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -59,6 +60,29 @@ window.LofiLoader = (() => {
 	const inHand = {}; // the menu's song and the effects, loaded with the rest on the slider: file -> blob
 	const wanted = []; // files the game has asked for: they go before the others
 	let awake = () => {};
+
+	// That pane keeps a page silent until there has been a click or a key in its tab, and it doesn't count a controller. The page can't hear it: its
+	// music runs, to nobody (24 Dec, the app had been started anew and the whole game was silent with the controller alone). So there the first
+	// screen asks for one click. It is remembered for as long as the tab is open, like the pane does.
+	const PRESSED = 'lofi-pressed';
+	let pressed = !PANE;
+	if (PANE) {
+		try {
+			pressed = sessionStorage.getItem(PRESSED) === 'yes';
+		} catch {
+			// no storage here: it asks every time
+		}
+		const seen = (event) => {
+			if (!event.isTrusted) return;
+			pressed = true;
+			try {
+				sessionStorage.setItem(PRESSED, 'yes');
+			} catch {
+				// (the same)
+			}
+		};
+		for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, seen, { capture: true, passive: true });
+	}
 
 	// --- the screen ---------------------------------------------------------------------------
 
@@ -369,7 +393,7 @@ window.LofiLoader = (() => {
 		if (isReady) return;
 		isReady = true;
 		// A page has to be touched once before it may make a sound, or fill a phone's whole screen.
-		if (!PHONE && navigator.userActivation?.hasBeenActive) {
+		if (!PHONE && pressed && navigator.userActivation?.hasBeenActive) {
 			leave();
 			return;
 		}
@@ -389,7 +413,7 @@ window.LofiLoader = (() => {
 				}, 60);
 		function byPad() {
 			if (gone) return;
-			if (told || navigator.userActivation?.hasBeenActive !== false) go();
+			if (told || (pressed && navigator.userActivation?.hasBeenActive !== false)) go();
 			else {
 				told = true;
 				show('Click or press a key once for the sound', 'Or press the button again and play without it.');

@@ -27,6 +27,7 @@ var who: Array = []                            ## {"kind": "wolf" | "yeti" (the 
 var first: Array = []                          ## ... as it is written in the level's data
 var mix := ""                                  ## others every time: see Shuffle; "" = always these
 var dealt := false
+var humans := false                            ## do human hunters walk this land? ("humans" in the level's data)
 var wake := 560.0                              ## screen px from one of them: he is noticed
 var says := ""                                 ## what they say to him before they go for him, the first time he comes (data/dialogue/*.json)
 var leash := 0.0                               ## px from their place that they follow him at least; how far they do: follows()
@@ -77,18 +78,22 @@ func take(new: Array) -> void:
 	_asked = false
 
 
-## The same for the save, and back again. Whatever makes no sense any more is left out.
+## The same for the save, and back again. Whatever makes no sense any more is left out. False: they don't belong to this land (human hunters, from
+## a game saved while they still walked here), and nobody is taken over.
 func hand() -> Array:
 	return who.map(func(w: Dictionary) -> Array: return [w["kind"], roundf(w["at"].x), roundf(w["at"].y), int(w.get("coat", -1))])
 
 
-func take_hand(kept: Variant) -> void:
+func take_hand(kept: Variant) -> bool:
 	var new := []
 	for w: Variant in kept if kept is Array else []:
 		if w is Array and (w as Array).size() == 4 and PACKS.has(str(w[0])):
 			new.append({"kind": str(w[0]), "at": Vector2(w[1], w[2]), "coat": clampi(int(w[3]), -1, 1)})
+	if not humans and new.any(func(w: Dictionary) -> bool: return w["kind"] in HUMANS):
+		return false
 	if not new.is_empty():
 		take(new)
+	return true
 
 
 ## Who stands here now: the higher his level, the more wolves (the extra ones beside the first). Where they are shuffled the hand itself grows.
@@ -135,7 +140,7 @@ func _at_hand() -> bool:
 
 ## He is nearly there, and the drawings of one of them are still on their way (a slow line): somebody who is here already takes his place.
 func _make_do() -> void:
-	var here := PACKS.keys().filter(func(k: String) -> bool: return (mix == "any" or k != "wolf") and LateArt.has(PACKS[k]) and BeastView.at_hand(drawn_as(k)))
+	var here := PACKS.keys().filter(func(k: String) -> bool: return (mix == "any" or k != "wolf") and (mix == "any" and humans or not k in HUMANS) and LateArt.has(PACKS[k]) and BeastView.at_hand(drawn_as(k)))
 	if here.is_empty() or not beaten.is_empty():
 		return
 	for w: Dictionary in who:

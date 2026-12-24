@@ -40,7 +40,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 - **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss fight and a new sign-in to the end.
 
 **On this computer:**
-- `npm test`: 54 pass (server, players, packages, session, profiles, challenge). `tests/test_sui.gd`: 142 pass. `sui move test`: 28 pass.
+- `npm test`: 54 pass (server, players, packages, session, profiles, challenge). `tests/test_sui.gd`: 145 pass. `sui move test`: 28 pass.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
@@ -75,7 +75,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 24 Dec 2026, 12:58 (`index.pck` `0413a58b8f29aecb`), with the hunt, the human hunters, the healing flasks, the map and Lofi's own page, damage numbers, the mammoth in survival and a harder trail.
+Live now: the build of 24 Dec 2026, 15:31 (`index.pck` `61ed5a5b86e69240`), with enemies who are dealt anew, the Cowards in both kinds of survival (none of them in the story's first level, apart from the fight with the mammoth), yetis that turn in 32 directions, and the thorns on the mammoth's legs right from every side.
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

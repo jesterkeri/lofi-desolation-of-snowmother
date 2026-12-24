@@ -24,7 +24,7 @@ const PARTIES := [
 	[160, ["clubber", "clubber", "spearman"]], [190, ["wolf", "wolf", "wolf", "wolf"]], [220, ["yeti", "dagger", "yeti"]], [250, ["spearman", "spearman", "clubber", "clubber"]],
 	[280, ["shield", "dagger", "yeti"]], [330, ["yeti", "yeti", "shield", "wolf"]], [380, ["wolf", "wolf", "wolf", "wolf", "wolf"]],
 ]
-const WORDS := {"wolf": "Wolves have your scent", "clubber": "Human hunters are coming", "spearman": "Human hunters are coming", "yeti": "Ullr's followers have found you", "dagger": "Ullr's followers have found you", "shield": "Ullr's followers have found you"}
+const WORDS := {"wolf": "Wolves have your scent", "clubber": "The cowards are coming", "spearman": "The cowards are coming", "yeti": "Ullr's followers have found you", "dagger": "Ullr's followers have found you", "shield": "Ullr's followers have found you"}
 const CALLS := {"wolf": "wolf_howl", "clubber": "talk_deep", "spearman": "talk_deep", "yeti": "yeti_roar", "dagger": "yeti_roar", "shield": "yeti_roar"}
 
 static var _last_start := -1

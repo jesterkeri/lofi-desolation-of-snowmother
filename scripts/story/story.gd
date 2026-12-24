@@ -87,6 +87,7 @@ func _begin() -> void:
 			middle += _v(w["at"])
 		en.first = en.who.duplicate(true)
 		en.mix = e.get("mix", "")
+		en.humans = bool(d.get("humans", false))
 		en.position = middle / maxi((e["who"] as Array).size(), 1)
 		en.place_level = int(e.get("level", 1))
 		en.wake = float(e.get("wake", en.wake))
@@ -482,12 +483,18 @@ func carry_on() -> void:
 	DayNight.hour = float(h.get("hour", DayNight.START))
 	var gone: Dictionary = h["beaten"] if h.get("beaten") is Dictionary else {}
 	var hands: Dictionary = h["hands"] if h.get("hands") is Dictionary else {}
+	var other := {}                                    # places where somebody else stands now: how many there were
 	for e in encounters:                               # the same ones as when he left (a game from before they were shuffled: the ones of then)
 		if e.mix != "" and hands.has(str(e.name)):
-			e.take_hand(hands[str(e.name)])
+			if not e.take_hand(hands[str(e.name)]):
+				other[e] = (hands[str(e.name)] as Array).size()
 		elif e.mix != "" and gone.has(str(e.name)):
 			e.take(e.first.duplicate(true))
 	for e in encounters:                               # whoever he has beaten since his last rest stays beaten
+		if other.has(e):                               # (all of them: then the new ones wait for his next rest as well)
+			for i in e.members().size() if (gone.get(str(e.name), []) as Array).size() >= int(other[e]) else 0:
+				e.beaten[i] = true
+			continue
 		for i in gone.get(str(e.name), []):
 			e.beaten[int(i)] = true
 		var lying: Variant = (h.get("bodies", {}) as Dictionary).get(str(e.name), {}) if h.get("bodies") is Dictionary else {}

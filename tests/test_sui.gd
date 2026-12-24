@@ -144,9 +144,10 @@ func _test_mammoths() -> void:
 func _test_yetis() -> void:
 	print("All of Ullr's yetis in the waves")
 	var waves: Array = JSON.parse_string(FileAccess.get_file_as_string(Survival.WAVES))
-	var all := ["yeti", "shield", "dagger"]
+	var all := ["yeti", "shield", "dagger", "clubber", "spearman"]
 	var off := []
 	var first := true
+	var bands := 0
 	var hands := {}
 	for n in range(1, 101):
 		var who := Survival.who_comes(waves, n)
@@ -156,12 +157,18 @@ func _test_yetis() -> void:
 			var left := strong - Survival.strength_of(out)
 			if left < 0 or out.size() + left > 2 * n + 6 or out.any(func(y: String) -> bool: return n < int(Survival.FROM[y])) or n <= 3 and (out.size() != who.x or out.any(func(y: String) -> bool: return y != "yeti")):
 				off.append([n, out, left])
-			first = first and (n != 5 or "dagger" in out) and (n != 7 or "shield" in out)
+			var people := out.filter(func(y: String) -> bool: return y in Encounter.HUMANS).size()
+			if people > 0:
+				bands += 1
+				if people != out.size() or people < 2:
+					off.append([n, out, "not a band"])
+			first = first and (n != 5 or "dagger" in out) and (n != 7 or "shield" in out) and (n != 6 or people > 0)
 			if n == 9:
 				out.sort()
 				hands[str(out)] = true
 	_check(off.is_empty(), "each kind only from its wave on, and no wave stronger or larger than it may be %s" % [off.slice(0, 2)])
-	_check(first, "in wave 5 a dagger yeti is there, in wave 7 a shield yeti")
+	_check(first, "in wave 5 a dagger yeti is there, in wave 6 the human hunters, in wave 7 a shield yeti")
+	_check(bands > 330 and bands < 590, "later human hunters come in every second or third wave, at least two of them and never with Ullr's yetis (%d of 1128 waves)" % bands)
 	_check(hands.size() >= 4, "the same wave brings others every time (wave 9: %d different ones in 12)" % hands.size())
 	_check(Survival.deal(Vector2i(2, 6), 8, ["yeti"]).all(func(k: String) -> bool: return k == "yeti") and Survival.deal(Vector2i(2, 6), 8, []).is_empty(), "whose drawings are not here yet stays away, and no wave waits")
 	var was := [surv.over, surv.wave, surv.score, surv.kills, surv.cleared, surv.run_time, surv.lofi.state, surv.lofi.hp, surv.lofi.max_hp]
@@ -191,6 +198,18 @@ func _test_yetis() -> void:
 		e.hp = 1
 		e.take_hit(1, surv.lofi.global_position, Vector2.RIGHT)
 	_check(surv.score == 200 + 250 + 300, "and give 200, 250 and 300 points (%d)" % surv.score)
+	surv.score = 0
+	surv._to_spawn.assign(["clubber", "spearman"])
+	await _until(func() -> bool: return surv.alive() == 2)
+	var band := get_nodes_in_group("enemies")
+	var as_he_is := {"hunter_club": YetiMob.make("clubber"), "hunter_spear": YetiMob.make("spearman")}
+	_check(band.size() == 2 and band.all(func(h: YetiMob) -> bool: return h.get("damage") == roundi(as_he_is[h.who].damage * k_blow) and h.max_hp == roundi(as_he_is[h.who].max_hp * k_hp) and h.max_hp > as_he_is[h.who].max_hp), "a club and a spear hunter come in as well, tougher and harder by the wave")
+	for h: Node in as_he_is.values():
+		h.free()
+	for h: YetiMob in band:
+		h.hp = 1
+		h.take_hit(1, surv.lofi.global_position, Vector2.RIGHT)
+	_check(surv.score == 2 * surv.hunter_points, "and give 150 points each (%d)" % surv.score)
 	await _until(func() -> bool: return surv._in_break)
 	surv.over = was[0]
 	surv._break_t = 60.0

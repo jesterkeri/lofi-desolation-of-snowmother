@@ -16,7 +16,7 @@ const ENV = {
 	LOFI_PACKAGE_ID: `0x${'11'.repeat(32)}`,
 	LOFI_BOARD_ID: `0x${'22'.repeat(32)}`,
 	LOFI_BOARD_INITIAL_VERSION: '42',
-	a_private_reference: 'only-a-test-value-0000',
+	ENOKI_PRIVATE_KEY: 'only-a-test-value-0000',
 	KV_REST_API_URL: 'https://store.test',
 	KV_REST_API_TOKEN: 'only-a-test-value-1111',
 };

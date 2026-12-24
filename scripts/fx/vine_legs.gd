@@ -3,7 +3,8 @@ extends "res://scripts/fx/vine_show.gd"
 ## their torn ends dragging behind. They go with the legs: where those are in every drawing, and what of them one can see from this side, comes from the 3D model
 ## (art_3d/leg_paths.py -> data/fx/legs_<who>.json). Each time the thorns bite the vines light up and lose a few leaves. (No class_name: preload it.)
 
-const VIEW_AT := {"e": 0.0, "ese": 22.5, "se": 45.0, "sse": 67.5, "s": 90.0, "ene": -22.5, "ne": -45.0, "nne": -67.5, "n": -90.0}      ## which way each view looks, on the screen
+const VIEW_AT := {"e": 0.0, "ese": 22.5, "se": 45.0, "sse": 67.5, "s": 90.0, "ene": -22.5, "ne": -45.0, "nne": -67.5, "n": -90.0,
+	"d11": 11.25, "d34": 33.75, "d56": 56.25, "d79": 78.75, "u11": -11.25, "u34": -33.75, "u56": -56.25, "u79": -78.75}      ## which way each view looks, on the screen
 const ROPES := [[1.0, 1.75, 17.0], [-1.0, 1.45, 14.5], [1.0, 2.6, 6.0]]      ## which way round, how many times, half as wide (px). From the knee down; the first and the thin one end in a torn, curled tip that drags behind on the ground
 static var STEPS := 48                  ## points along each (fewer on phones)
 static var _known := {}
@@ -114,7 +115,7 @@ func _follow() -> void:
 	while i > 0 and float(at[i]) > view._t + 0.0005:                  # (as BeastView picks it)
 		i -= 1
 	var d := view._drawing(m); var key := "%s %s %d %d" % [d[0], m, i, int(d[1])]
-	if key == _shown or i >= (legs["at"][m] as Array).size():
+	if key == _shown or i >= (legs["at"][m] as Array).size() or not (legs["see"].get(d[0], {}) as Dictionary).has(m):
 		return
 	_shown = key
 	if not _made.has(key):

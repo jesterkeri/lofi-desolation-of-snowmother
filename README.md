@@ -33,7 +33,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 817 game tests, 142 tests of survival and the leaderboard |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 827 game tests, 145 tests of survival and the leaderboard |
 | **Size** | About 42,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard**, defeat one wolf, fall, sign in with Google and look for your name |
 
@@ -152,7 +152,7 @@ Every number is in [`player_tuning.gd`](scripts/player/player_tuning.gd), the mo
 | **Dodge roll** | Can't be hit in the middle of it. Enemies' bodies stop it |
 | **Flash step** | Covers the same ground, can't be hit, goes straight through enemies, 0.6 s to recharge |
 | **Sprint** | 1.3 times running speed. Wolves outrun a run, not a sprint |
-| **Vines** | He plants his sword, and thorny vines hurt whoever they reach and hold wolves, yetis and hunters for a moment. A mammoth is too strong to be held, but the thorns stay round its legs and go on hurting it. Bought in the village ([`vines.gd`](scripts/player/vines.gd)) |
+| **Vines** | He plants his sword, and thorny vines hurt whoever they reach and hold wolves, yetis and humans for a moment. A mammoth is too strong to be held, but the thorns stay round its legs and go on hurting it. Bought in the village ([`vines.gd`](scripts/player/vines.gd)) |
 | **Healing** | 5% of his health for every enemy beaten. After 4 quiet seconds, 2% a second |
 | **Flasks** | Two, filled by a rest at a fire. One gives back 45% of his health. He stands still to drink, and a blow interrupts him. None in the yard |
 
@@ -168,10 +168,10 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 [`survival.gd`](scripts/modes/survival.gd) runs it, [`survival_waves.json`](data/survival_waves.json) holds the waves.
 
 - Twelve planned waves, from one wolf to a crowd as strong as nine wolves and four yetis. After that every wave is stronger than the last.
-- **Who comes is dealt anew in every run,** always with the same total strength: wolves, club yetis, from wave 5 dagger yetis who come out of portals, and from wave 7 shield yetis.
+- **Who comes is dealt anew in every run,** always with the same total strength: wolves, club yetis, from wave 5 dagger yetis who come out of portals, from wave 7 shield yetis. From wave 6 on the Cowards may come instead of Ullr's yetis.
 - The first three waves are for learning. From wave 4 on every wave adds 12% to the enemies' health and 10% to their blows. They also run a little faster and wait less.
 - **Every tenth wave brings a mammoth,** smaller in health than the story's, with a few wolves that join later. From wave 30 on there are two. They take turns, and one that charges can run into the other ([`mammoth_pair.gd`](scripts/enemies/mammoth_pair.gd)).
-- **Points:** 100 for a wolf, 200 for a club yeti, 250 for a dagger yeti, 300 for a shield yeti, 1,000 for a mammoth, 50 more when the slam finishes it, and 250 times the wave number for clearing a wave.
+- **Points:** 100 for a wolf, 150 for a coward, 200 for a club yeti, 250 for a dagger yeti, 300 for a shield yeti, 1,000 for a mammoth, 50 more when the slam finishes it, and 250 times the wave number for clearing a wave.
 - **The story makes Lofi stronger here too.** His level and what he has bought come along ([`progress.gd`](scripts/story/progress.gd)): more health, harder blows, and the vines. A new player starts at level 1.
 - The training yard is fenced off and empty for this: the hunter and the straw dummy are only there in the story.
 - The card at the end offers **Try again**, sending the score, the leaderboard, the profile and the main menu ([`score_screens.gd`](scripts/ui/score_screens.gd)).
@@ -184,7 +184,7 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 
 [`hunt.gd`](scripts/modes/hunt.gd) runs it. What counts is how long Lofi holds out.
 
-- He starts somewhere out in the land, and party after party picks up his trail: wolves, Ullr's yetis and human hunters.
+- He starts somewhere out in the land, and party after party picks up his trail: wolves, Ullr's yetis and the Cowards.
 - **The longer it lasts, the more and the stronger they are:** three after him at first, up to eight later, and one level stronger every 45 seconds.
 - He may run wherever he likes. Only the village and the boss's canyon are shut.
 - **The fires are cold.** Lighting one gives health and full flasks. After two and a half minutes it is cold again.
@@ -203,9 +203,9 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 | **The snowfield** | An old fire ring to light |
 | **The snow forest** | The first fights, always with wolves, one at a time |
 | **The hunter's camp** | A yeti hunter who has heard Ullr pass, and a fire |
-| **The Thaw and the Rock Spires** | Open land in the rain and among tall rocks, with wolves, yetis and human hunters spread over it, a fire, and a frozen lake that breaks under those who follow you ([`ice_patch.gd`](scripts/world/ice_patch.gd)) |
+| **The Thaw and the Rock Spires** | Open land in the rain and among tall rocks, with wolves and Ullr's yetis spread over it, a fire, and a frozen lake that breaks under those who follow you ([`ice_patch.gd`](scripts/world/ice_patch.gd)) |
 | **The followers' camp** | Five of Ullr's yetis stand before their tents. They have something to say to Lofi before they fight |
-| **The Bone Canyon** | The chapter's end. Seven hunters fight a mammoth more than three times Lofi's height, and then it turns on him ([`mammoth.gd`](scripts/enemies/mammoth.gd), [`boss_fight.gd`](scripts/story/boss_fight.gd)) |
+| **The Bone Canyon** | The chapter's end. Seven humans fight a mammoth more than three times Lofi's height, and then it turns on him ([`mammoth.gd`](scripts/enemies/mammoth.gd), [`boss_fight.gd`](scripts/story/boss_fight.gd)) |
 
 - **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
 - **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
@@ -227,10 +227,10 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 | **Club yeti** | Two mammoth tusks. Swings from close up, leaps from far away. Hit him during the swing's wind-up and it breaks off. Several of them spread out round you, and two may strike at once | [`yeti_mob.gd`](scripts/enemies/yeti_mob.gd), [`yeti_pack.gd`](scripts/enemies/yeti_pack.gd) |
 | **Shield yeti** | Nothing hurts him until his shield breaks. Then he stands stunned for a moment and fights on with the spear alone | [`yeti_shield.gd`](scripts/enemies/yeti_shield.gd) |
 | **Dagger yeti** | Fast and weak. Cuts twice, or dives into a portal and comes out of a second one behind you | [`yeti_dagger.gd`](scripts/enemies/yeti_dagger.gd) |
-| **Human hunters** | Come as a band of their own. The one with the club runs in and strikes with both hands, the one with the spears keeps his distance and throws. Quick, but two good strikes and one is down | [`hunter_club.gd`](scripts/enemies/hunter_club.gd), [`hunter_spear.gd`](scripts/enemies/hunter_spear.gd) |
+| **The Cowards** | Humans with clubs and spears who only dare to come as a band. The one with the club runs in and strikes with both hands, the one with the spears keeps his distance and throws. Quick, but two good strikes and one is down. They come after Lofi in both kinds of survival | [`hunter_club.gd`](scripts/enemies/hunter_club.gd), [`hunter_spear.gd`](scripts/enemies/hunter_spear.gd) |
 | **The Wounded Mammoth** | Sweeps its tusks, stomps so that ice falls, and has three charges. Step aside late and it runs into the rocks and is dazed. Blows from the side count double. Below 40% of its health it gets angry. Drawn in 32 directions. It comes in survival too | [`mammoth.gd`](scripts/enemies/mammoth.gd) |
 
-Every attack has a warning you can read. Human hunters are in the story and the hunt, not in the yard.
+Every attack has a warning you can read. In this chapter of the story the humans only fight the mammoth. In survival they come after Lofi too.
 
 </details>
 
@@ -393,8 +393,8 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count | 54 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 817 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Survival and the leaderboard side of the game, with a stand-in wallet | 142 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 827 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| Survival and the leaderboard side of the game, with a stand-in wallet | 145 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
 
@@ -413,7 +413,7 @@ web/                      everything about Sui that is not Godot
   make_site.js            puts a release together
 scripts/                  the game, 100 GDScript files
   player/                 Lofi: moves, combo, flasks, vines, drawings, tuning
-  enemies/                wolves, yetis, human hunters, the mammoth, and how packs hunt
+  enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the yard: waves and score
   modes/hunt.gd           the hunt across the map
   story/                  places, fights, fires, levels, who stands where, saving, the boss fight

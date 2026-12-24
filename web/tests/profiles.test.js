@@ -20,7 +20,7 @@ const ENV = {
 	LOFI_PACKAGE_ID: id('11'),
 	LOFI_BOARD_ID: id('22'),
 	LOFI_BOARD_INITIAL_VERSION: '42',
-	a_private_reference: 'only-a-test-value-2222',
+	ENOKI_PRIVATE_KEY: 'only-a-test-value-2222',
 };
 const verify = (_config, text, signature, address) => isValidPersonalMessageSignature(text, signature, { address, offline: true });
 const ada = new Ed25519Keypair();

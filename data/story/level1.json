@@ -1,5 +1,6 @@
 {
  "flasks": 2,
+ "humans": false,
  "places": [
   {
    "name": "The Bone Canyon",

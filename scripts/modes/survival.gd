@@ -1,9 +1,9 @@
 class_name Survival
 extends Node
-## Survival mode: it feeds the leaderboard. Waves of dire wolves and Ullr's club yetis until Lofi falls; score for every one of them (more for a slam
-## kill) and for every wave cleared; a little health back between waves. The waves come from data/survival_waves.json; past the end of the table every
-## wave brings more than the last. From the fourth on everyone is also tougher, hits harder, runs a little faster and waits less; the first three are for
-## learning. The arena is the village's training yard, fenced in, until Level 1 has places for this.
+## Survival mode: it feeds the leaderboard. Waves of dire wolves, Ullr's yetis, human hunters and now and then a mammoth, until Lofi falls; score for
+## every one of them (more for a slam kill) and for every wave cleared; a little health back between waves. The waves come from data/survival_waves.json;
+## past the end of the table every wave brings more than the last. From the fourth on everyone is also tougher, hits harder, runs a little faster and
+## waits less; the first three are for learning. The arena is the village's training yard, fenced in, until Level 1 has places for this.
 
 signal wave_started(n: int)
 signal game_over(score: int, wave: int, kills: int)
@@ -18,6 +18,7 @@ const PAIR := preload("res://scripts/enemies/mammoth_pair.gd")
 @export var wave_break := 2.4                     ## seconds between waves
 @export var heal_per_wave := 15                   ## in percent of his health
 @export var wolf_points := 100
+@export var hunter_points := 150                  ## the human ones
 @export var yeti_points := 200
 @export var dagger_points := 250
 @export var shield_points := 300
@@ -36,7 +37,7 @@ var world: Node2D
 var room: Node
 var hud: GameHud
 var _waves: Array = []
-var _to_spawn: Array[String] = []                 ## who is still to come in this wave: "wolf", "yeti" (with his tusks), "dagger", "shield" or "mammoth"
+var _to_spawn: Array[String] = []                 ## who is still to come in this wave: "wolf", "yeti" (with his tusks), "dagger", "shield", "clubber", "spearman" or "mammoth"
 var _pending := 0                                 ## wolves announced (smoke) but not in yet
 var _gap := 1.0
 var _gap_t := 0.0
@@ -54,8 +55,10 @@ var _corners: Array[Vector2] = []                 ## where they came in
 var _giants_hp := 1                               ## what they had together
 var _owed := 0                                    ## mammoths whose drawings were not here in time: they come with the next wave
 var _asked := false
-var _wanted := {}                                 ## the newer yetis whose drawings have been asked for
+var _wanted := {}                                 ## the newer yetis and the hunters whose drawings have been asked for
 var _lean := Vector2.ZERO
+
+static var from_wave := 1                         ## localhost/?wave=6: it begins there, for looking at a later wave
 
 
 func _ready() -> void:
@@ -96,6 +99,10 @@ func _ready() -> void:
 	hud.show_survival(0, 0)
 	_in_break = true
 	_break_t = 1.2
+	if from_wave > 1:
+		wave = from_wave - 1
+		_fetch_the_yetis()
+		_fetch_the_mammoth()
 
 
 func _physics_process(delta: float) -> void:
@@ -134,6 +141,10 @@ func _physics_process(delta: float) -> void:
 ## Are the drawings of everyone in this wave loaded? The first two waves are wolves only, so nobody waits for the yetis there.
 func _all_in(n: int) -> bool:
 	var def: Dictionary = _waves[mini(n, _waves.size()) - 1]
+	if from_wave > 1 and n == from_wave:              # (?wave=6: whoever may come in this one has to be here first)
+		var here := _yetis_here()
+		if FROM.keys().any(func(k: String) -> bool: return n >= int(FROM[k]) and not k in here) or mammoths(n) > 0 and not _mammoth_here():
+			return false
 	return _wolves_in and (_yetis_in or int(def.get("yetis", 0)) == 0) and LateArt.has("attacks")
 
 
@@ -161,15 +172,16 @@ static func beside_it(n: int) -> int:
 
 
 ## How much each of them counts for when a wave is made up, against a wolf.
-const STRENGTH := {"wolf": 1, "yeti": 2, "dagger": 2, "shield": 3}
-const FROM := {"yeti": 3, "dagger": 5, "shield": 7}                 ## the wave in which each kind of yeti comes for the first time
+const STRENGTH := {"wolf": 1, "yeti": 2, "dagger": 2, "shield": 3, "clubber": 2, "spearman": 2}
+const FROM := {"yeti": 3, "dagger": 5, "clubber": 6, "spearman": 6, "shield": 7}      ## the wave in which each kind comes for the first time
+const BAND := 0.4                                 ## from then on, how often a band of human hunters comes instead of Ullr's yetis (never both: they are enemies)
 
 
 static func strength_of(who: Array) -> int:
 	return who.reduce(func(sum: int, k: String) -> int: return sum + int(STRENGTH[k]), 0)
 
 
-## Which yetis come in this wave: every run others, and never
+## Which yetis or human hunters come in this wave: every run others, and never
 ## stronger than the wave is written, because wolves make up the rest. The first three waves are as they are written. In the wave
 ## where a kind comes for the first time, one of them is there.
 static func deal(who: Vector2i, n: int, here: Array) -> Array[String]:
@@ -178,10 +190,18 @@ static func deal(who: Vector2i, n: int, here: Array) -> Array[String]:
 		for k in who.x:
 			out.append("yeti")
 		return out
+	var all := who.x * int(STRENGTH["yeti"]) + who.y
 	var kinds := here.filter(func(k: String) -> bool: return n >= int(FROM[k]))
+	var band := kinds.filter(func(k: String) -> bool: return k in Encounter.HUMANS)
+	if not band.is_empty() and (n == int(FROM["clubber"]) or not FROM.values().has(n) and randf() < BAND):
+		band.shuffle()
+		@warning_ignore("integer_division")
+		for i in clampi(who.x + randi_range(0, 1), 2, all / int(STRENGTH["clubber"])):
+			out.append(band[i % band.size()])
+		return out
+	kinds = kinds.filter(func(k: String) -> bool: return not k in Encounter.HUMANS)
 	if kinds.is_empty():
 		return out
-	var all := who.x * int(STRENGTH["yeti"]) + who.y
 	var many := maxi(who.x + randi_range(-1, 1), 0 if n < 5 else 1)
 	for k: String in kinds:
 		if n == int(FROM[k]) and all >= int(STRENGTH[k]):
@@ -252,8 +272,11 @@ func _start_wave() -> void:
 	_gap_t = 0.3
 	_in_break = false
 	hud.show_survival(score, wave)
-	hud.banner("Wave %d" % wave if giants == 0 else ("Wave %d: the mammoth" if giants == 1 else "Wave %d: two mammoths") % wave)
+	var band := yetis.any(func(k: String) -> bool: return k in Encounter.HUMANS)
+	hud.banner((("Wave %d: the cowards" if band else "Wave %d") if giants == 0 else ("Wave %d: the mammoth" if giants == 1 else "Wave %d: two mammoths")) % wave)
 	Sound.play("wave")
+	if band:
+		_after(0.8, func() -> void: Sound.play("talk_deep", 0.7))
 	if "wolf" in _to_spawn and wave % 3 == 1:              # they answer from beyond the fence
 		_after(1.1, func() -> void: Sound.play("wolf_howl", 0.55))
 	wave_started.emit(wave)
@@ -262,23 +285,23 @@ func _start_wave() -> void:
 		hud.tips.start()
 
 
-## The two newer yetis' drawings, two waves before they first come.
+## The drawings of the two newer yetis and of the hunters, two waves before they first come.
 func _fetch_the_yetis() -> void:
-	for k: String in ["dagger", "shield"]:
+	for k: String in ["dagger", "clubber", "spearman", "shield"]:
 		if wave < int(FROM[k]) - 2 or _wanted.has(k):
 			continue
 		_wanted[k] = true
-		var drawings: String = YetiMob.KINDS[k][0]
-		LateArt.want(drawings)
-		LateArt.when(drawings, func() -> void: BeastView.warm_slowly(drawings, get_tree()))
+		var drawings := Encounter.drawn_as(k)
+		LateArt.want(Encounter.PACKS[k])
+		LateArt.when(Encounter.PACKS[k], func() -> void: BeastView.warm_slowly(drawings, get_tree()))
 
 
 ## Which of them are ready. Whoever is not simply doesn't come yet: no wave waits for him.
 func _yetis_here() -> Array:
-	return YetiMob.FOLLOWERS.filter(func(k: String) -> bool:
+	return FROM.keys().filter(func(k: String) -> bool:
 		if k == "yeti":
 			return _yetis_in
-		return LateArt.has(YetiMob.KINDS[k][0]) and BeastView.at_hand(YetiMob.KINDS[k][0]))
+		return LateArt.has(Encounter.PACKS[k]) and BeastView.at_hand(Encounter.drawn_as(k)))
 
 
 ## Its drawings are the biggest file of all: nobody fetches them who doesn't get near it.
@@ -578,7 +601,7 @@ func _show_the_way(delta: float) -> void:
 
 
 func worth(kind: String) -> int:
-	return {"wolf": wolf_points, "yeti": yeti_points, "dagger": dagger_points, "shield": shield_points, "mammoth": mammoth_points}[kind]
+	return {"wolf": wolf_points, "yeti": yeti_points, "dagger": dagger_points, "shield": shield_points, "clubber": hunter_points, "spearman": hunter_points, "mammoth": mammoth_points}[kind]
 
 
 func _on_kill(points: int, by_slam: bool) -> void:

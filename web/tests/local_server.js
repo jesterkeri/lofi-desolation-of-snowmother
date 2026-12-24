@@ -32,7 +32,7 @@ const env = {
 	LOFI_PACKAGE_ID: `0x${'1'.repeat(64)}`,
 	LOFI_BOARD_ID: `0x${'2'.repeat(64)}`,
 	LOFI_BOARD_INITIAL_VERSION: '1',
-	a_private_reference: 'none-on-this-computer',
+	ENOKI_PRIVATE_KEY: 'none-on-this-computer',
 };
 const store = fakeStore();
 const API = { 'POST /api/play': play, 'GET /api/stats': stats, 'GET /api/profile': readProfiles, 'POST /api/profile': saveProfile, 'DELETE /api/profile': removeProfile };

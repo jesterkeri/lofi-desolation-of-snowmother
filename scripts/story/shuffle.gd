@@ -4,19 +4,28 @@ extends RefCounted
 ## place never has the same ones twice in a row, and they stand somewhere else round it. How many and how strong they are goes by its level. What was
 ## dealt is kept in the save (Story._world_now), so a game that goes on finds the same ones.
 ##   "mix" of a place in data/story/level1.json:
-##     "any" a hand from HANDS
+##     "any" a hand from HANDS (and BANDS)
 ##     "camp" Ullr's followers, as many as there are spots, every kind among them, each time in another order
 ##     "woods" the wolves that are written there, with other coats and a few steps further on
 
 static var live := true                        ## tests that are about something else switch it off
 
-## Hunters come as a band of their own, never with Ullr's yetis or the wolves. Two levels of the place are one step here (up to 4 the first row, 5 and 6 the second), and one step more for every four levels that Lofi has gained (Growth.more).
+## Two levels of the place are one step here (up to 4 the first row, 5 and 6 the second), and one step more for every four levels that Lofi has gained (Growth.more).
 const HANDS := {
-	2: [["wolf"], ["yeti"], ["dagger"], ["clubber"], ["spearman"]],
-	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"], ["clubber", "spearman"]],
-	4: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "wolf", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf", "wolf"], ["clubber", "spearman", "spearman"], ["clubber", "clubber", "spearman"]],
-	5: [["shield", "wolf", "wolf"], ["yeti", "yeti", "wolf"], ["yeti", "dagger", "wolf"], ["shield", "dagger"], ["yeti", "yeti", "yeti"], ["wolf", "wolf", "wolf", "wolf"], ["clubber", "clubber", "spearman", "spearman"]],
-	6: [["shield", "yeti", "yeti"], ["yeti", "yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf", "wolf"], ["clubber", "clubber", "clubber", "spearman", "spearman"]],
+	2: [["wolf"], ["yeti"], ["dagger"]],
+	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"]],
+	4: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "wolf", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf", "wolf"]],
+	5: [["shield", "wolf", "wolf"], ["yeti", "yeti", "wolf"], ["yeti", "dagger", "wolf"], ["shield", "dagger"], ["yeti", "yeti", "yeti"], ["wolf", "wolf", "wolf", "wolf"]],
+	6: [["shield", "yeti", "yeti"], ["yeti", "yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf", "wolf"]],
+}
+## The human hunters: a band of their own, never with Ullr's yetis or the wolves, and only in a land that has them ("humans" in its data). The story
+## meets them from Level 2 on; in Level 1 they only fight the mammoth. The hunt and survival have them too.
+const BANDS := {
+	2: [["clubber"], ["spearman"]],
+	3: [["clubber", "spearman"]],
+	4: [["clubber", "spearman", "spearman"], ["clubber", "clubber", "spearman"]],
+	5: [["clubber", "clubber", "spearman", "spearman"]],
+	6: [["clubber", "clubber", "clubber", "spearman", "spearman"]],
 }
 const FOLLOWERS := ["yeti", "shield", "dagger"]
 const ROAM := 300.0                            ## px round the middle of the place where they may stand ...
@@ -71,7 +80,7 @@ static func _hand(e: Encounter, left: Dictionary) -> Array:
 		for i in bag.size():
 			if _sorted(bag[i]) != was:
 				return bag.pop_at(i)
-		left[lv] = bag + _mixed(HANDS[lv])
+		left[lv] = bag + _mixed(HANDS[lv] + (BANDS[lv] if e.humans else []))
 	return left[lv].pop_back()
 
 
