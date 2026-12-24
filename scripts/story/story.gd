@@ -517,6 +517,10 @@ func _on_lofi_died() -> void:
 	if hunting or busy:
 		return
 	busy = true
+	var by := 0                                           # the level of those who beat him
+	for e in encounters:
+		if e.awake:
+			by = maxi(by, e.place_level)
 	lofi.fill_flasks()
 	Progress.here = _world_now()                          # it counts at once, whatever he does with the game now
 	Progress.save()
@@ -536,6 +540,8 @@ func _on_lofi_died() -> void:
 	Sound.play("you_died")
 	await _fade(dark, 1.0, 0.8)
 	await _wake(dark, 1.1)
+	if Growth.ahead(by) != Vector2.ONE and room.hud:      # he went too far too soon: beside his fire he hears why
+		room.hud.pickup("They were level %d, you are level %d" % [by, Growth.level])
 
 
 ## "Back to the last fire" in the pause menu (also the way out if he is ever stuck): the same waking, only nobody beat him; and as with every

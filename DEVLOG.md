@@ -24,6 +24,7 @@ How the game grew, day by day. The repository was opened on 24 December 2026, ne
 |---|---|
 | The trail, never levelling up | falls 5 to 9 times |
 | The trail, levelling up at the fires | falls up to 3 times, almost always before the second fire |
+| The mammoth at level 4, 6, 8 | loses, wins every second time, wins |
 | Survival at level 1, 5, 10, 16 | falls in wave 8, 10 to 11, 15, 20 to 21 |
 | The hunt | lasts 4 to 12 minutes, longer at a higher level |
 

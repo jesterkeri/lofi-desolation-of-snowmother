@@ -236,7 +236,7 @@ func _draw_top() -> void:
 		at.x = clampf(at.x - w * 0.5, 14.0, maxf(c.size.x - w - 14.0, 14.0))
 		c.draw_string_outline(font, at, n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, roundi(7.0 * big), Color(PALE, 0.88))
 		c.draw_string(font, at, n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
-		# how strong they are who live there; red where he is still too weak for them
+		# how strong they are who live there; red while some of them are far too strong for him (Growth.ahead)
 		var weak := 99
 		var strong := 0
 		for e in story.encounters:
@@ -248,7 +248,7 @@ func _draw_top() -> void:
 			var small := roundi(fs * 0.78)
 			var under := at + Vector2((w - font.get_string_size(lv, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x) * 0.5, small * 1.05)
 			c.draw_string_outline(font, under, lv, HORIZONTAL_ALIGNMENT_LEFT, -1, small, roundi(6.0 * big), Color(PALE, 0.88))
-			c.draw_string(font, under, lv, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color("9c2a18") if weak > Growth.level + 2 else Color(INK, 0.85))
+			c.draw_string(font, under, lv, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color("9c2a18") if strong > Growth.level + 2 else Color(INK, 0.85))
 	# Lofi: his badge over the spot he stands on
 	var lofi := story.lofi
 	if lofi:

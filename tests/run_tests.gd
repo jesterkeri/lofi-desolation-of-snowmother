@@ -3988,7 +3988,10 @@ func _test_fall() -> void:
 	Progress.last_fire = "snowfield"
 	story.encounters[0].beaten = {0: true}
 	story.save_here()
+	var far: Encounter = story.encounters.filter(func(e: Encounter) -> bool: return e.place_level == 8)[0]
+	far.awake = true                                       # (the ones who beat him)
 	lofi.take_hit(9999, lofi.global_position + Vector2(50, 0), Vector2.LEFT)
+	far.awake = false
 	_check(lofi.state == Lofi.State.DEAD, "he falls")
 	Progress.here = {"at": [0, 0], "beaten": {}}
 	_check(Progress.restore() and not Progress.here.has("at") and Progress.last_fire == "snowfield", "and that counts at once: no way back to an older save")
@@ -3998,6 +4001,8 @@ func _test_fall() -> void:
 			break
 		await physics_frame
 	_check(not story.busy and lofi.state != Lofi.State.DEAD and lofi.hp == lofi.max_hp, "he wakes up whole")
+	var told: Array = (_world.get_child(0) as Room).hud._feed.map(func(f: Dictionary) -> String: return f["text"])
+	_check(told.has("They were level 8, you are level 1"), "and reads why, when they were far too strong for him (%s)" % [told])
 	_check(lofi.global_position.distance_to(story.fires["snowfield"].stand) < 40.0, "at the fire he rested at last")
 	await _frames(10)
 	_check(story.encounters[0].living.is_empty() and story.encounters[0].cleared() and (Progress.here["beaten"] as Dictionary).has(str(story.encounters[0].name)), "the ones he has beaten stay beaten: only a rest brings them back")

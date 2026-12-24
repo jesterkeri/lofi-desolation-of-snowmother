@@ -33,7 +33,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 783 game tests, 142 tests of survival and the leaderboard |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 784 game tests, 142 tests of survival and the leaderboard |
 | **Size** | About 42,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard**, defeat one wolf, fall, sign in with Google and look for your name |
 
@@ -393,7 +393,7 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count | 54 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 783 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 784 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboard side of the game, with a stand-in wallet | 142 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
