@@ -1,0 +1,104 @@
+{
+ "snowfield": {
+  "mark": [
+   "365725edcaf809bf07a2f17989e01474",
+   "c9f294bff3411828dfe451be956b5ace",
+   "512 4 image"
+  ],
+  "files": [
+   "snowfield_0_0.png",
+   "snowfield_1_0.png",
+   "snowfield_2_0.png",
+   "snowfield_3_0.png",
+   "snowfield_4_0.png",
+   "snowfield_5_0.png",
+   "snowfield_0_1.png",
+   "snowfield_1_1.png",
+   "snowfield_2_1.png",
+   "snowfield_3_1.png",
+   "snowfield_4_1.png",
+   "snowfield_5_1.png",
+   "snowfield_0_2.png",
+   "snowfield_1_2.png",
+   "snowfield_2_2.png",
+   "snowfield_3_2.png",
+   "snowfield_4_2.png",
+   "snowfield_5_2.png",
+   "snowfield_0_3.png",
+   "snowfield_1_3.png",
+   "snowfield_2_3.png",
+   "snowfield_3_3.png",
+   "snowfield_4_3.png",
+   "snowfield_5_3.png",
+   "snowfield_snow.png"
+  ]
+ },
+ "forest": {
+  "mark": [
+   "e3560d19ac6414a6d1f9202a38e32be8",
+   "e942f4adbdd27441a1e2741aa5232128",
+   "512 4 image"
+  ],
+  "files": [
+   "forest_0_0.png",
+   "forest_1_0.png",
+   "forest_2_0.png",
+   "forest_3_0.png",
+   "forest_4_0.png",
+   "forest_5_0.png",
+   "forest_0_1.png",
+   "forest_1_1.png",
+   "forest_2_1.png",
+   "forest_3_1.png",
+   "forest_4_1.png",
+   "forest_5_1.png",
+   "forest_0_2.png",
+   "forest_1_2.png",
+   "forest_2_2.png",
+   "forest_3_2.png",
+   "forest_4_2.png",
+   "forest_5_2.png",
+   "forest_0_3.png",
+   "forest_1_3.png",
+   "forest_2_3.png",
+   "forest_3_3.png",
+   "forest_4_3.png",
+   "forest_5_3.png",
+   "forest_snow.png"
+  ]
+ },
+ "last_clearing": {
+  "mark": [
+   "777486460e6b4ae5f1603398b03fea4e",
+   "b44eda24776ff332f170d7dc0a2de9d7",
+   "512 4 image"
+  ],
+  "files": [
+   "last_clearing_0_0.png",
+   "last_clearing_1_0.png",
+   "last_clearing_2_0.png",
+   "last_clearing_3_0.png",
+   "last_clearing_4_0.png",
+   "last_clearing_5_0.png",
+   "last_clearing_0_1.png",
+   "last_clearing_1_1.png",
+   "last_clearing_2_1.png",
+   "last_clearing_3_1.png",
+   "last_clearing_4_1.png",
+   "last_clearing_5_1.png",
+   "last_clearing_0_2.png",
+   "last_clearing_1_2.png",
+   "last_clearing_2_2.png",
+   "last_clearing_3_2.png",
+   "last_clearing_4_2.png",
+   "last_clearing_5_2.png",
+   "last_clearing_0_3.png",
+   "last_clearing_1_3.png",
+   "last_clearing_2_3.png",
+   "last_clearing_3_3.png",
+   "last_clearing_4_3.png",
+   "last_clearing_5_3.png",
+   "last_clearing_snow.png"
+  ]
+ }
+}

@@ -1,0 +1,330 @@
+{
+ "spires_4": {
+  "mark": [
+   "c129e50261cd84aa437032ba9b224a64",
+   "1706ed886a5b5270fa0ba7910c604a40",
+   "512 4 image"
+  ],
+  "files": [
+   "spires_4_0_0.png",
+   "spires_4_1_0.png",
+   "spires_4_2_0.png",
+   "spires_4_3_0.png",
+   "spires_4_4_0.png",
+   "spires_4_0_1.png",
+   "spires_4_1_1.png",
+   "spires_4_2_1.png",
+   "spires_4_3_1.png",
+   "spires_4_4_1.png",
+   "spires_4_0_2.png",
+   "spires_4_1_2.png",
+   "spires_4_2_2.png",
+   "spires_4_3_2.png",
+   "spires_4_4_2.png",
+   "spires_4_snow.png"
+  ]
+ },
+ "spires_5": {
+  "mark": [
+   "0cdada3b2c2fa5eb8aaea45f6850a80a",
+   "7be4c0b99841bf88d55eac6bcd212230",
+   "512 4 image"
+  ],
+  "files": [
+   "spires_5_0_0.png",
+   "spires_5_1_0.png",
+   "spires_5_2_0.png",
+   "spires_5_3_0.png",
+   "spires_5_4_0.png",
+   "spires_5_0_1.png",
+   "spires_5_1_1.png",
+   "spires_5_2_1.png",
+   "spires_5_3_1.png",
+   "spires_5_4_1.png",
+   "spires_5_0_2.png",
+   "spires_5_1_2.png",
+   "spires_5_2_2.png",
+   "spires_5_3_2.png",
+   "spires_5_4_2.png",
+   "spires_5_snow.png"
+  ]
+ },
+ "spires_6": {
+  "mark": [
+   "4673d9bf8f5191fc3564f23078965efd",
+   "0d494838ded0202770390a39fdc5facd",
+   "512 4 image"
+  ],
+  "files": [
+   "spires_6_0_0.png",
+   "spires_6_1_0.png",
+   "spires_6_2_0.png",
+   "spires_6_3_0.png",
+   "spires_6_4_0.png",
+   "spires_6_5_0.png",
+   "spires_6_0_1.png",
+   "spires_6_1_1.png",
+   "spires_6_2_1.png",
+   "spires_6_3_1.png",
+   "spires_6_4_1.png",
+   "spires_6_5_1.png",
+   "spires_6_0_2.png",
+   "spires_6_1_2.png",
+   "spires_6_2_2.png",
+   "spires_6_3_2.png",
+   "spires_6_4_2.png",
+   "spires_6_5_2.png",
+   "spires_6_snow.png"
+  ]
+ },
+ "spires_1": {
+  "mark": [
+   "f9a835b9c716855049382e7be8524fe7",
+   "c94c2a2dc51ba6869f1a6bf00fb34762",
+   "512 4 image"
+  ],
+  "files": [
+   "spires_1_0_0.png",
+   "spires_1_1_0.png",
+   "spires_1_2_0.png",
+   "spires_1_3_0.png",
+   "spires_1_4_0.png",
+   "spires_1_0_1.png",
+   "spires_1_1_1.png",
+   "spires_1_2_1.png",
+   "spires_1_3_1.png",
+   "spires_1_4_1.png",
+   "spires_1_0_2.png",
+   "spires_1_1_2.png",
+   "spires_1_2_2.png",
+   "spires_1_3_2.png",
+   "spires_1_4_2.png",
+   "spires_1_snow.png"
+  ]
+ },
+ "spires_2": {
+  "mark": [
+   "c25c2dc014a23d54dc56831042b83d18",
+   "a02b825ad705a193f1ee4a2838ccc3e8",
+   "512 4 image"
+  ],
+  "files": [
+   "spires_2_0_0.png",
+   "spires_2_1_0.png",
+   "spires_2_2_0.png",
+   "spires_2_3_0.png",
+   "spires_2_4_0.png",
+   "spires_2_0_1.png",
+   "spires_2_1_1.png",
+   "spires_2_2_1.png",
+   "spires_2_3_1.png",
+   "spires_2_4_1.png",
+   "spires_2_0_2.png",
+   "spires_2_1_2.png",
+   "spires_2_2_2.png",
+   "spires_2_3_2.png",
+   "spires_2_4_2.png",
+   "spires_2_snow.png"
+  ]
+ },
+ "spires_3": {
+  "mark": [
+   "35c193fdb427ee35f3b7af391cd3d3eb",
+   "67ef61e4f856b94ffc68eb3e616552bd",
+   "512 4 image"
+  ],
+  "files": [
+   "spires_3_0_0.png",
+   "spires_3_1_0.png",
+   "spires_3_2_0.png",
+   "spires_3_3_0.png",
+   "spires_3_4_0.png",
+   "spires_3_5_0.png",
+   "spires_3_0_1.png",
+   "spires_3_1_1.png",
+   "spires_3_2_1.png",
+   "spires_3_3_1.png",
+   "spires_3_4_1.png",
+   "spires_3_5_1.png",
+   "spires_3_0_2.png",
+   "spires_3_1_2.png",
+   "spires_3_2_2.png",
+   "spires_3_3_2.png",
+   "spires_3_4_2.png",
+   "spires_3_5_2.png",
+   "spires_3_snow.png"
+  ]
+ },
+ "thaw_1": {
+  "mark": [
+   "0ef288f87edcdcf58b526cda8a8b6014",
+   "16edaf033504feef4a1c0fd564f83258",
+   "512 4 image"
+  ],
+  "files": [
+   "thaw_1_0_0.png",
+   "thaw_1_1_0.png",
+   "thaw_1_2_0.png",
+   "thaw_1_3_0.png",
+   "thaw_1_4_0.png",
+   "thaw_1_0_1.png",
+   "thaw_1_1_1.png",
+   "thaw_1_2_1.png",
+   "thaw_1_3_1.png",
+   "thaw_1_4_1.png",
+   "thaw_1_0_2.png",
+   "thaw_1_1_2.png",
+   "thaw_1_2_2.png",
+   "thaw_1_3_2.png",
+   "thaw_1_4_2.png",
+   "thaw_1_snow.png"
+  ]
+ },
+ "thaw_2": {
+  "mark": [
+   "1d1b53692f3f064afc362b35bc437d60",
+   "368ce3820c7d0cb874e9ad7058f0f7e1",
+   "512 4 image"
+  ],
+  "files": [
+   "thaw_2_0_0.png",
+   "thaw_2_1_0.png",
+   "thaw_2_2_0.png",
+   "thaw_2_3_0.png",
+   "thaw_2_4_0.png",
+   "thaw_2_0_1.png",
+   "thaw_2_1_1.png",
+   "thaw_2_2_1.png",
+   "thaw_2_3_1.png",
+   "thaw_2_4_1.png",
+   "thaw_2_0_2.png",
+   "thaw_2_1_2.png",
+   "thaw_2_2_2.png",
+   "thaw_2_3_2.png",
+   "thaw_2_4_2.png",
+   "thaw_2_snow.png"
+  ]
+ },
+ "thaw_3": {
+  "mark": [
+   "f9b77792edba86d27edd7edd61bda80e",
+   "8a787c2e63ff64a9c26052ad7a7de458",
+   "512 4 image"
+  ],
+  "files": [
+   "thaw_3_0_0.png",
+   "thaw_3_1_0.png",
+   "thaw_3_2_0.png",
+   "thaw_3_3_0.png",
+   "thaw_3_4_0.png",
+   "thaw_3_5_0.png",
+   "thaw_3_0_1.png",
+   "thaw_3_1_1.png",
+   "thaw_3_2_1.png",
+   "thaw_3_3_1.png",
+   "thaw_3_4_1.png",
+   "thaw_3_5_1.png",
+   "thaw_3_0_2.png",
+   "thaw_3_1_2.png",
+   "thaw_3_2_2.png",
+   "thaw_3_3_2.png",
+   "thaw_3_4_2.png",
+   "thaw_3_5_2.png",
+   "thaw_3_snow.png"
+  ]
+ },
+ "thaw_4": {
+  "mark": [
+   "029bf53c2fe9016f39171d628c42f2ed",
+   "485901fd46a411594acdc8f18e52cb3f",
+   "512 4 image"
+  ],
+  "files": [
+   "thaw_4_0_0.png",
+   "thaw_4_1_0.png",
+   "thaw_4_2_0.png",
+   "thaw_4_3_0.png",
+   "thaw_4_4_0.png",
+   "thaw_4_0_1.png",
+   "thaw_4_1_1.png",
+   "thaw_4_2_1.png",
+   "thaw_4_3_1.png",
+   "thaw_4_4_1.png",
+   "thaw_4_0_2.png",
+   "thaw_4_1_2.png",
+   "thaw_4_2_2.png",
+   "thaw_4_3_2.png",
+   "thaw_4_4_2.png",
+   "thaw_4_0_3.png",
+   "thaw_4_1_3.png",
+   "thaw_4_2_3.png",
+   "thaw_4_3_3.png",
+   "thaw_4_4_3.png",
+   "thaw_4_snow.png"
+  ]
+ },
+ "thaw_5": {
+  "mark": [
+   "8d9d971b495aef1d34cd14cf800a2022",
+   "987937ed76248ad7f13d170d2777de0b",
+   "512 4 image"
+  ],
+  "files": [
+   "thaw_5_0_0.png",
+   "thaw_5_1_0.png",
+   "thaw_5_2_0.png",
+   "thaw_5_3_0.png",
+   "thaw_5_4_0.png",
+   "thaw_5_0_1.png",
+   "thaw_5_1_1.png",
+   "thaw_5_2_1.png",
+   "thaw_5_3_1.png",
+   "thaw_5_4_1.png",
+   "thaw_5_0_2.png",
+   "thaw_5_1_2.png",
+   "thaw_5_2_2.png",
+   "thaw_5_3_2.png",
+   "thaw_5_4_2.png",
+   "thaw_5_0_3.png",
+   "thaw_5_1_3.png",
+   "thaw_5_2_3.png",
+   "thaw_5_3_3.png",
+   "thaw_5_4_3.png",
+   "thaw_5_snow.png"
+  ]
+ },
+ "thaw_6": {
+  "mark": [
+   "87ecd5c2432df0a140a44a6519d17bc0",
+   "4a9c782d6988e4cdd9cf7de0e76507d0",
+   "512 4 image"
+  ],
+  "files": [
+   "thaw_6_0_0.png",
+   "thaw_6_1_0.png",
+   "thaw_6_2_0.png",
+   "thaw_6_3_0.png",
+   "thaw_6_4_0.png",
+   "thaw_6_5_0.png",
+   "thaw_6_0_1.png",
+   "thaw_6_1_1.png",
+   "thaw_6_2_1.png",
+   "thaw_6_3_1.png",
+   "thaw_6_4_1.png",
+   "thaw_6_5_1.png",
+   "thaw_6_0_2.png",
+   "thaw_6_1_2.png",
+   "thaw_6_2_2.png",
+   "thaw_6_3_2.png",
+   "thaw_6_4_2.png",
+   "thaw_6_5_2.png",
+   "thaw_6_0_3.png",
+   "thaw_6_1_3.png",
+   "thaw_6_2_3.png",
+   "thaw_6_3_3.png",
+   "thaw_6_4_3.png",
+   "thaw_6_5_3.png",
+   "thaw_6_snow.png"
+  ]
+ }
+}

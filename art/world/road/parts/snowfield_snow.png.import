@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dy6bxwe3emblp"
+path="res://.godot/imported/snowfield_snow.png-aca10da8628bea23d73c33957bad7877.image"
+
+[deps]
+
+source_file="res://art/world/road/parts/snowfield_snow.png"
+dest_files=["res://.godot/imported/snowfield_snow.png-aca10da8628bea23d73c33957bad7877.image"]
+
+[params]
+

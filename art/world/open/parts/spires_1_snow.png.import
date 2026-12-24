@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://celovyfvsm235"
+path="res://.godot/imported/spires_1_snow.png-e27e6d44bff255691713816aec77f04e.image"
+
+[deps]
+
+source_file="res://art/world/open/parts/spires_1_snow.png"
+dest_files=["res://.godot/imported/spires_1_snow.png-e27e6d44bff255691713816aec77f04e.image"]
+
+[params]
+

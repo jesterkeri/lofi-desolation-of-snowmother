@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://87y3hfglm42h"
+path="res://.godot/imported/arena_snow.png-0ae9f2c28bbb669371bcd145e441b1a5.image"
+
+[deps]
+
+source_file="res://art/world/arena/parts/arena_snow.png"
+dest_files=["res://.godot/imported/arena_snow.png-0ae9f2c28bbb669371bcd145e441b1a5.image"]
+
+[params]
+

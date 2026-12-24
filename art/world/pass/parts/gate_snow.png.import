@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bgus06o3bkcek"
+path="res://.godot/imported/gate_snow.png-46a0144eccb66e5e5a8eff27e61ca5b0.image"
+
+[deps]
+
+source_file="res://art/world/pass/parts/gate_snow.png"
+dest_files=["res://.godot/imported/gate_snow.png-46a0144eccb66e5e5a8eff27e61ca5b0.image"]
+
+[params]
+

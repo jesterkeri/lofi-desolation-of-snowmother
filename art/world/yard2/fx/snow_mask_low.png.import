@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dhewhh8010dvb"
+path="res://.godot/imported/snow_mask_low.png-9e6d6248dbebc9fda9f394a8956397d8.image"
+
+[deps]
+
+source_file="res://art/world/yard2/fx/snow_mask_low.png"
+dest_files=["res://.godot/imported/snow_mask_low.png-9e6d6248dbebc9fda9f394a8956397d8.image"]
+
+[params]
+

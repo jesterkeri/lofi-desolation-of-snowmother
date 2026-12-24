@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dgdkkdm06xgiu"
+path="res://.godot/imported/arena_low.png-21bb251d5cac924df12540038f29c678.image"
+
+[deps]
+
+source_file="res://art/world/shade/arena_low.png"
+dest_files=["res://.godot/imported/arena_low.png-21bb251d5cac924df12540038f29c678.image"]
+
+[params]
+

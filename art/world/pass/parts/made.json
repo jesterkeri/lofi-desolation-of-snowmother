@@ -1,0 +1,70 @@
+{
+ "gate": {
+  "mark": [
+   "8c18ec6b117c8837f090fd51a5d0ef8c",
+   "6a5f97624442b7a83d626ad744fa5417",
+   "512 4 image"
+  ],
+  "files": [
+   "gate_0_0.png",
+   "gate_1_0.png",
+   "gate_2_0.png",
+   "gate_3_0.png",
+   "gate_4_0.png",
+   "gate_5_0.png",
+   "gate_0_1.png",
+   "gate_1_1.png",
+   "gate_2_1.png",
+   "gate_3_1.png",
+   "gate_4_1.png",
+   "gate_5_1.png",
+   "gate_0_2.png",
+   "gate_1_2.png",
+   "gate_2_2.png",
+   "gate_3_2.png",
+   "gate_4_2.png",
+   "gate_5_2.png",
+   "gate_0_3.png",
+   "gate_1_3.png",
+   "gate_2_3.png",
+   "gate_3_3.png",
+   "gate_4_3.png",
+   "gate_5_3.png",
+   "gate_snow.png"
+  ]
+ },
+ "pass": {
+  "mark": [
+   "4f224cc88f17e9e49275cd0c9ae628e5",
+   "686aa3b7c36265247de00390b2af943e",
+   "512 4 image"
+  ],
+  "files": [
+   "pass_0_0.png",
+   "pass_1_0.png",
+   "pass_2_0.png",
+   "pass_3_0.png",
+   "pass_4_0.png",
+   "pass_5_0.png",
+   "pass_0_1.png",
+   "pass_1_1.png",
+   "pass_2_1.png",
+   "pass_3_1.png",
+   "pass_4_1.png",
+   "pass_5_1.png",
+   "pass_0_2.png",
+   "pass_1_2.png",
+   "pass_2_2.png",
+   "pass_3_2.png",
+   "pass_4_2.png",
+   "pass_5_2.png",
+   "pass_0_3.png",
+   "pass_1_3.png",
+   "pass_2_3.png",
+   "pass_3_3.png",
+   "pass_4_3.png",
+   "pass_5_3.png",
+   "pass_snow.png"
+  ]
+ }
+}

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dk40bkq8ks283"
+path="res://.godot/imported/spires_2_snow.png-bf1479fe468586976265d8ecc9f7b39b.image"
+
+[deps]
+
+source_file="res://art/world/open/parts/spires_2_snow.png"
+dest_files=["res://.godot/imported/spires_2_snow.png-bf1479fe468586976265d8ecc9f7b39b.image"]
+
+[params]
+

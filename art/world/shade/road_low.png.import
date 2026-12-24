@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cy3ht7ymb5dav"
+path="res://.godot/imported/road_low.png-26d61199db21f553f39a16b85888f74e.image"
+
+[deps]
+
+source_file="res://art/world/shade/road_low.png"
+dest_files=["res://.godot/imported/road_low.png-26d61199db21f553f39a16b85888f74e.image"]
+
+[params]
+

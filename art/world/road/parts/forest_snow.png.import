@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bkhls2b2jxfe3"
+path="res://.godot/imported/forest_snow.png-ee122e55908a45754bb99b967c9a2f36.image"
+
+[deps]
+
+source_file="res://art/world/road/parts/forest_snow.png"
+dest_files=["res://.godot/imported/forest_snow.png-ee122e55908a45754bb99b967c9a2f36.image"]
+
+[params]
+

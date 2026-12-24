@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://blb8hiod4dwyq"
+path="res://.godot/imported/pass_snow.png-782c79c7cb1d79be8323c5e549b8320f.image"
+
+[deps]
+
+source_file="res://art/world/pass/parts/pass_snow.png"
+dest_files=["res://.godot/imported/pass_snow.png-782c79c7cb1d79be8323c5e549b8320f.image"]
+
+[params]
+
