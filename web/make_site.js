@@ -23,7 +23,7 @@ await writeFile(join(out, MARK), '');
 
 // The game: only what the page loads.
 for (const file of await readdir(game)) {
-	if (/^(index\..+|late_\w+\.pck)$/.test(file)) await cp(join(game, file), join(site, file));
+	if (/^(index\..+|index_s\.pck|late_\w+\.pck)$/.test(file)) await cp(join(game, file), join(site, file));
 }
 // Our own page files, by name, so nothing else can slip in (the stand-in wallet above all).
 const PAGE = ['auth.html', 'privacy.html', 'play_count.js', 'challenge.js', 'share.jpg', 'numbers.html', 'numbers.css', 'numbers.js', 'sui_bridge.bundle.js'];

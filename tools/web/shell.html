@@ -34,6 +34,16 @@
 			</div>
 		</div>
 
+		<!-- phones: the game on the whole screen, without the browser's bars (index.loader.js shows it while a menu is open) -->
+		<button id="fill" type="button" hidden>Full screen</button>
+		<div id="fill-how" role="dialog" aria-label="Play on the whole screen" hidden>
+			<div>
+				<h2>Play on the whole screen</h2>
+				<ol></ol>
+				<button type="button">Got it</button>
+			</div>
+		</div>
+
 		<script>
 // The page's own scripts, one after another. On a bad connection one can get lost, and then the whole visit was silent or did not
 // start at all: it is asked for again.

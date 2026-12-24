@@ -42,9 +42,12 @@
 window.LofiLoader = (() => {
 	const ua = navigator.userAgent;
 	const PHONE = /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+	const APPLE = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // every browser there is Safari inside
 	const STORE = 'lofi-game';
 	const PANE = /\bClaude\//.test(ua); // the browser pane of the Claude app
 	const QUIET = 20000; // ms without a single byte before a download is started again
+	const PART = 4 * 1024 * 1024; // iPhones: a file is kept in parts of this many bytes
+	const CALM = 5; // iPhones: seconds in the menu or the game before the rest of the drawings comes in
 	const $ = (id) => document.getElementById(id);
 	const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 	const mb = (n) => Math.max(1, Math.round(n / 1e6));
@@ -55,6 +58,48 @@ window.LofiLoader = (() => {
 	let isReady = false;
 	let landed = 0; // files handed over to the game so far
 	let gone = false; // this screen has let him through to the game's own menu
+	// An iPhone closes a page that takes too much memory (about 1.5 GB, older ones less) and opens it again by itself; when that happens twice it says
+	// "A problem repeatedly occurred" (24 Dec: the game never started there). So the page notes how far it got. When it finds a note only seconds old,
+	// it has just been closed: it starts again with less, and says so.
+	const NOTE = 'lofi-was-here';
+	const LESS = 'lofi-light';
+	let light = 0; // 0 as made for phones, 1 less, 2 as little as it can
+	let stopped = ''; // how far it got the last time
+	let far = '';
+	function note(where) {
+		if (!PHONE) return;
+		far = where;
+		try {
+			if (where) localStorage.setItem(NOTE, JSON.stringify({ where, light, at: Date.now() }));
+			else localStorage.removeItem(NOTE);
+		} catch {
+			// no storage: then it can't know
+		}
+	}
+	if (PHONE) {
+		try {
+			const last = JSON.parse(localStorage.getItem(NOTE) || 'null');
+			const kept = JSON.parse(localStorage.getItem(LESS) || 'null');
+			if (kept && Date.now() < kept.until) light = kept.light;
+			if (last && Date.now() - last.at < 25000) {
+				light = Math.min(Math.max(last.light, light) + 1, 2);
+				stopped = last.where;
+				localStorage.setItem(LESS, JSON.stringify({ light, until: Date.now() + 14 * 864e5 })); // this phone: two weeks without trying the full one again
+			}
+		} catch {
+			// (the same)
+		}
+		setInterval(() => far && !document.hidden && note(far), 5000);
+		addEventListener('pagehide', () => note('')); // he leaves: that is no accident
+		addEventListener('pageshow', (event) => event.persisted && note('playing'));
+	}
+	// The screen of an iPhone has three dots for every point. Everything the size of the screen is there several times over, and nobody sees the third dot.
+	if (APPLE || light) {
+		const real = window.devicePixelRatio || 1;
+		const most = [2, 1.5, 1][light];
+		if (real > most) Object.defineProperty(window, 'devicePixelRatio', { get: () => most, configurable: true });
+	}
+
 	const bar = { have: 0, all: 1, fresh: 0 }; // bytes: in, needed, and how many of the needed ones have to come over the network
 	const later = {}; // file -> 0..1
 	const inHand = {}; // the menu's song and the effects, loaded with the rest on the slider: file -> blob
@@ -89,12 +134,14 @@ window.LofiLoader = (() => {
 	// The title picture alive. Where the browser won't play it by itself, the still picture stays.
 	const film = $('load-film');
 	film.addEventListener('playing', () => film.classList.add('on'), { once: true });
+	if (light) film.remove();
 
 	/** The game's own menu takes over. */
 	function leave() {
 		gone = true;
 		$('load').classList.add('gone');
 		$('canvas').focus();
+		note('playing');
 		setTimeout(() => {
 			film.pause();
 			film.removeAttribute('src'); // lets go of it
@@ -129,9 +176,24 @@ window.LofiLoader = (() => {
 
 	const pick = (name) => {
 		const f = list.files[name];
-		return { name, file: name, ...f, ...(PHONE && f.phone ? f.phone : {}) };
+		return { name, file: name, ...f, ...(PHONE && f.phone ? f.phone : {}), ...(APPLE && f.apple ? f.apple : {}) };
 	};
 	const key = (f) => `${f.file}?${f.hash}`;
+
+	/** Gives the game a file. Its file system would make a second copy of all these megabytes and leave the first to the browser to clear away. */
+	function hand(path, bytes) {
+		const P = Uint8Array.prototype;
+		const real = P.slice;
+		P.slice = function (a = 0, b = this.length) {
+			return a === 0 && b === this.length ? this : real.call(this, a, b);
+		};
+		try {
+			engine.copyToFS(path, bytes);
+		} finally {
+			delete P.slice;
+		}
+		landed += 1;
+	}
 
 	async function openStore() {
 		try {
@@ -237,6 +299,97 @@ window.LofiLoader = (() => {
 		});
 	}
 
+	/** iPhones: a file as one piece of memory, and no second copy of it anywhere (24 Dec: in Safari every byte lay there about five times: as the
+	 *  pieces that came in, as a blob, as what goes into the browser's storage, as what the game gets, and as waste nobody had cleared away yet).
+	 *  All of that now happens in a worker of its own that is closed when the file is there, so whatever it leaves behind is gone at once. It keeps the
+	 *  file in the browser's storage in parts, which are small enough to go there without more copies, and picks up after the last part it finds. */
+	function whole(f, onBytes) {
+		const text = `const QUIET = ${QUIET}, STORE = ${JSON.stringify(STORE)}, PART = ${PART}, wait = ${wait};
+			onmessage = async ({ data: f }) => {
+				let told = 0, n = 0;
+				const say = (v) => { n += v; if (Date.now() - told > 150) { told = Date.now(); postMessage({ n }); n = 0; } };
+				const store = await caches.open(STORE).catch(() => null);
+				const name = (i) => f.key + '&part=' + i;
+				const all = new Uint8Array(f.size);
+				let have = 0, safe = 0; // bytes here, and how many of them are in the browser's storage
+				while (store && have < f.size) {
+					const hit = await store.match(name(have / PART)).catch(() => null);
+					const part = hit && new Uint8Array(await hit.arrayBuffer().catch(() => new ArrayBuffer(0)));
+					if (!part || part.length !== Math.min(PART, f.size - have)) break;
+					all.set(part, have);
+					have += part.length;
+					say(part.length);
+				}
+				safe = have;
+				const save = async () => {
+					while (store && (have - safe >= PART || (have === f.size && safe < have))) {
+						const end = Math.min(safe + PART, f.size);
+						await store.put(name(safe / PART), new Response(all.slice(safe, end))).catch(() => {});
+						safe = end;
+					}
+				};
+				for (let tries = 0; have < f.size; ) {
+					const stop = new AbortController();
+					let quiet = setTimeout(() => stop.abort(), QUIET);
+					try {
+						const r = await fetch(f.at + f.file + '?v=' + f.hash, { cache: 'no-store', signal: stop.signal, headers: have && !f.down ? { Range: 'bytes=' + have + '-' } : {} });
+						if (!r.ok) throw new Error(f.file + ': ' + r.status);
+						if (have && r.status !== 206) { say(-have); have = safe = 0; }
+						const from = r.body.getReader();
+						for (;;) {
+							const { done, value } = await from.read();
+							if (done) break;
+							clearTimeout(quiet);
+							quiet = setTimeout(() => stop.abort(), QUIET);
+							if (have + value.length > f.size) { say(-have); have = safe = 0; throw new Error(f.file + ': too long'); }
+							all.set(value, have);
+							have += value.length;
+							say(value.length);
+							tries = 0;
+							if (have - safe >= PART) { clearTimeout(quiet); await save(); quiet = setTimeout(() => stop.abort(), QUIET); }
+						}
+						if (have < f.size) throw new Error(f.file + ': ' + have + ' of ' + f.size);
+					} catch (err) {
+						tries += 1;
+						if (tries > 8) { postMessage({ n: -have, bad: String(err) }); return; }
+						await wait(Math.min(400 * 2 ** tries, 8000));
+					} finally {
+						clearTimeout(quiet);
+					}
+				}
+				await save();
+				postMessage({ n, bytes: all.buffer }, [all.buffer]);
+			};`;
+		return new Promise((ok, no) => {
+			let had = 0;
+			const alone = () => {
+				onBytes(-had);
+				take(f, onBytes).then((blob) => blob.arrayBuffer()).then(ok, no);
+			};
+			let one;
+			try {
+				one = new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })));
+			} catch {
+				alone(); // no workers here
+				return;
+			}
+			one.onerror = () => {
+				one.terminate();
+				alone();
+			};
+			one.onmessage = ({ data }) => {
+				had += data.n;
+				onBytes(data.n);
+				if (!data.bad && !data.bytes) return;
+				one.terminate();
+				if (data.bytes) ok(data.bytes);
+				else no(new Error(data.bad));
+			};
+			const { file, hash, size, down } = f;
+			one.postMessage({ file, hash, size, down, key: new URL(key(f), location.href).href, at: new URL('.', location.href).href });
+		});
+	}
+
 	async function take(f, onBytes, how = download) {
 		const kept = await saved(f);
 		if (kept) {
@@ -251,9 +404,9 @@ window.LofiLoader = (() => {
 	/** Files of older versions go. */
 	async function tidy() {
 		if (!store) return;
-		const now = new Set([...Object.values(list.files).flatMap((f) => [f, f.phone]), ...Object.values(list.songs || {}).flat(), ...(list.sounds?.list || []), list.sounds?.voice].filter(Boolean).map((f) => f.hash));
+		const now = new Set([...Object.values(list.files).flatMap((f) => [f, f.phone, f.apple]), ...Object.values(list.songs || {}).flat(), ...(list.sounds?.list || []), list.sounds?.voice].filter(Boolean).map((f) => f.hash));
 		for (const old of await store.keys()) {
-			if (!now.has(new URL(old.url).search.slice(1))) await store.delete(old);
+			if (!now.has(new URL(old.url).search.slice(1).split('&')[0])) await store.delete(old);
 		}
 	}
 
@@ -294,7 +447,8 @@ window.LofiLoader = (() => {
 		await openStore();
 
 		// How much is there to do? A file's share of the bar is what it weighs on the wire.
-		const first = [...list.must];
+		const first = list.must.filter((name) => !(light && name === 'late_title.pck')); // (the menu then shows the still picture)
+		if (light) list.later = list.later.filter((name) => name !== 'late_turns.pck');
 		// somebody sent him a score to beat: he goes straight to the wolves, so they belong on the slider too
 		if (new URLSearchParams(location.search).has('beat') && list.files['late_wolves.pck']) first.push('late_wolves.pck');
 		for (const name of first) later[name] = 1; // (rest() leaves these alone)
@@ -302,11 +456,41 @@ window.LofiLoader = (() => {
 		const tunes = [(list.songs?.title || [])[0], ...(list.sounds?.list || [])].filter(Boolean).map((f) => ({ ...f, name: f.file, tune: true }));
 		const must = [...first.map(pick), ...tunes];
 		const weight = (f) => f.down || f.size;
-		const here = await Promise.all(must.map(async (f) => !!(store && (await store.match(key(f)).catch(() => null)))));
+		const here = await Promise.all(must.map(async (f) => !!(store && (await store.match(APPLE ? `${key(f)}&part=${Math.ceil(f.size / PART) - 1}` : key(f)).catch(() => null)))));
 		bar.all = must.reduce((n, f) => n + weight(f), 0);
 		bar.fresh = must.reduce((n, f, i) => n + (here[i] ? 0 : weight(f)), 0);
 		if (bar.fresh) show('Loading', store ? 'Only the first time. It is saved in your browser, so next time is quick.' : '');
 		else show('Loading from your browser', controls());
+		if (stopped) show('Loading', `The phone closed the game (${stopped}). It starts again with smaller pictures.`);
+		note('while loading');
+
+		let started;
+		const running = new Promise((ok) => (started = ok));
+		if (APPLE) {
+			const go = (f) => whole(f, (n) => {
+				bar.have += (n * weight(f)) / f.size;
+				paint();
+			});
+			no3D();
+			engine = new Engine({ ...config, focusCanvas: false });
+			await wake(await go(pick('index.wasm')));
+			for (const f of must) {
+				if (f.name === 'index.wasm') continue;
+				if (f.tune) {
+					const bytes = await go(f).catch(() => null); // (without its music the game still starts)
+					if (bytes) inHand[f.file] = new Blob([bytes]);
+				} else hand(f.name === 'index.pck' ? f.name : `/late/${f.name}`, await go(f));
+			}
+			bar.have = bar.all;
+			bar.fresh = 0;
+			paint();
+			show('Waking up the village', controls());
+			await begin(config);
+			started();
+			rest(running);
+			tidy().catch(() => {});
+			return;
+		}
 
 		// Three at a time, the big ones first.
 		const got = {};
@@ -327,35 +511,65 @@ window.LofiLoader = (() => {
 		bar.fresh = 0;
 		paint();
 		show('Waking up the village', controls());
-		let started;
-		const running = new Promise((ok) => (started = ok));
 		rest(running);
 
-		// The engine asks for its own file: hand it the one we have.
 		no3D();
 		engine = new Engine({ ...config, focusCanvas: false });
+		await wake(got['index.wasm']);
+		delete got['index.wasm'];
+		for (const name of Object.keys(got)) {
+			hand(name === 'index.pck' ? name : `/late/${name}`, await got[name].arrayBuffer());
+			delete got[name];
+		}
+		await begin(config);
+		started();
+		tidy().catch(() => {});
+	}
+
+	/** The engine asks for its own file: hand it the one we have. */
+	async function wake(program) {
+		note('while the engine started');
 		const net = window.fetch;
-		window.fetch = (what, how) => (what === 'index.wasm' ? Promise.resolve(new Response(got['index.wasm'], { headers: { 'Content-Type': 'application/wasm' } })) : net.call(window, what, how));
+		window.fetch = (what, how) => {
+			if (what !== 'index.wasm') return net.call(window, what, how);
+			return Promise.resolve(new Response(APPLE ? '' : program, { headers: { 'Content-Type': 'application/wasm' } }));
+		};
+		// Safari keeps three copies of a program that comes to it as a stream (110 MB more, 24 Dec): on iPhones it gets it in one piece
+		const stream = WebAssembly.instantiateStreaming;
+		if (APPLE) {
+			WebAssembly.instantiateStreaming = (_, imports) => {
+				const bytes = program;
+				program = null;
+				return WebAssembly.instantiate(bytes, imports);
+			};
+		}
 		try {
 			await engine.init('index');
 		} finally {
 			window.fetch = net;
+			WebAssembly.instantiateStreaming = stream;
 		}
-		delete got['index.wasm'];
-		for (const name of Object.keys(got)) {
-			engine.copyToFS(name === 'index.pck' ? name : `/late/${name}`, await got[name].arrayBuffer());
-			landed += 1;
-			delete got[name];
-		}
-		await engine.start({ args: ['--main-pack', 'index.pck', ...(config.args || [])] });
-		started();
-		tidy().catch(() => {});
+	}
+
+	async function begin(config) {
+		note('while the village woke up');
+		// (the page plays all music and sounds itself: the engine's own sound machine would only mix silence, and Safari has trouble with it)
+		await engine.start({ args: ['--main-pack', 'index.pck', ...(APPLE ? ['--audio-driver', 'Dummy'] : []), ...(config.args || [])] });
 	}
 
 	/** The rest, one after another, while he already walks about; what the game asks for (want) goes first. Never gives up, and never ends.
 	 *  running: from when on the game can take a file. */
 	async function rest(running) {
 		const queue = [...list.later];
+		if (APPLE) {
+			// starting takes the most memory of all, and Safari needs some seconds to clear it away: the rest waits for that
+			const calm = [];
+			await running;
+			while (calm.length < CALM && !wanted.length) {
+				await wait(1000);
+				if (gone && !document.hidden) calm.push(1);
+			}
+		}
 		for (;;) {
 			const name = wanted.shift() || queue.shift();
 			if (!name) {
@@ -367,14 +581,13 @@ window.LofiLoader = (() => {
 			for (;;) {
 				let n = 0;
 				try {
-					const blob = await take(f, (b) => {
+					const in_ = (b) => {
 						n += b;
 						later[name] = Math.min(n / f.size, 0.999);
-					}, besides);
-					const bytes = await blob.arrayBuffer();
+					};
+					const bytes = APPLE ? await whole(f, in_) : await (await take(f, in_, besides)).arrayBuffer();
 					await running;
-					engine.copyToFS(`/late/${name}`, bytes);
-					landed += 1;
+					hand(`/late/${name}`, bytes);
 					later[name] = 1;
 					break;
 				} catch (err) {
@@ -392,6 +605,7 @@ window.LofiLoader = (() => {
 	function ready() {
 		if (isReady) return;
 		isReady = true;
+		note('in the menu');
 		// A page has to be touched once before it may make a sound, or fill a phone's whole screen.
 		if (!PHONE && pressed && navigator.userActivation?.hasBeenActive) {
 			leave();
@@ -420,6 +634,7 @@ window.LofiLoader = (() => {
 			}
 		}
 		function go(event) {
+			if (event?.target?.closest?.('#fill, #fill-how')) return; // (that is for the other button)
 			clearInterval(pads);
 			for (const k of KINDS) removeEventListener(k, go, true);
 			event?.stopPropagation(); // this press is for this screen, not for the game
@@ -437,7 +652,8 @@ window.LofiLoader = (() => {
 	/** Phones: no browser bars, lying on the side. iPhones only allow it from the home screen; there nothing happens. */
 	async function wholeScreen() {
 		try {
-			await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+			if (page.requestFullscreen) await page.requestFullscreen({ navigationUI: 'hide' });
+			else await page.webkitRequestFullscreen(); // (older iPads)
 			await screen.orientation.lock('landscape');
 		} catch {
 			// not allowed here: the game asks to turn the phone if it has to
@@ -447,6 +663,32 @@ window.LofiLoader = (() => {
 	// While he plays: full screen from the game's menu, and whether he was away.
 	const page = document.documentElement;
 	const CAN_FILL = !!(document.fullscreenEnabled && page.requestFullscreen); // (not on iPhones)
+
+	// The "Full screen" button of phones. The first tap already fills the screen where the browser lets it; whoever left that again, or whose browser didn't,
+	// finds the button in the corner of every menu. An iPhone's browsers can't do it at all: there it says how the game gets onto the home screen, from where
+	// it can.
+	if (PHONE) {
+		const fill = $('fill');
+		const how = $('fill-how');
+		const whole_ = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+		const look = () => (fill.hidden = whole_() || !(isReady && (!gone || window.LofiMusic?.menu?.())));
+		setInterval(look, 300);
+		for (const kind of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(kind, look);
+		const STEPS = APPLE
+			? ['Open the Share menu of your browser (a square with an arrow).', 'Choose "Add to Home Screen".', 'Start Lofi from your home screen.']
+			: ['This browser keeps its bars. Open its menu (three dots).', 'Choose "Open in Chrome" or "Open in browser".', 'Tap "Full screen" there.'];
+		how.querySelector('ol').replaceChildren(...STEPS.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+		fill.addEventListener('click', async () => {
+			if (page.requestFullscreen || page.webkitRequestFullscreen) await wholeScreen();
+			look();
+			if (!whole_()) how.hidden = false;
+			else $('canvas').focus();
+		});
+		how.querySelector('button').addEventListener('click', () => {
+			how.hidden = true;
+			$('canvas').focus();
+		});
+	}
 	let left = false; // the page was hidden: another tab, or a locked phone
 	document.addEventListener('visibilitychange', () => {
 		if (document.hidden) left = true;
@@ -476,6 +718,9 @@ window.LofiLoader = (() => {
 		/** How many files the game has been given: it only looks for new ones when this has changed (late_art.gd). */
 		landed: () => landed,
 		phone: PHONE,
+		apple: APPLE,
+		/** 0, or 1 and 2 when the phone has just closed the page: do with less. */
+		light: () => light,
 		/** The songs of every scene (index.music.js), and one of them, from the browser's storage or the network. */
 		songs: () => list?.songs || {},
 		/** The sound effects' two files, and what is where in them (index.sound.js). */

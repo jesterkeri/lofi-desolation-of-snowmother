@@ -25,9 +25,13 @@
 //        look pictures of places at hours and in weathers: --spots=1500,1700,23 or 1500,1700,12,rain (several with)
 //        watch a place for some seconds, a picture every half second: --at=5080,1560 --shots=16 (--every=400 ms)
 //        first what somebody sees who starts a new game for the first time
+//        memory what the page holds in memory, piece by piece, from the loading screen to the forest and the wolves (an iPhone closes a page at
+//                about 1.5 GB, older ones earlier): node tools/web_probe.mjs memory --iphone
+//        fill phones: the "Full screen" button on the first screen, in the menus and not while he plays; with --iphone the browser can't do it, and it says how
+//        twice a second visit: does anything come over the network again? Then as if the phone had just closed the page: does it come back lighter?
 //        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
 //                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
-// --phone: an Android phone lying on its side, with touch. --ipad: an iPad, which calls itself a Mac. --slow=4: a processor four times slower.
+// --phone: an Android phone lying on its side, with touch. --iphone: an iPhone. --ipad: an iPad, which calls itself a Mac. --slow=4: a processor four times slower.
 // The profile is thrown away afterwards, and what earlier runs left behind when the next one starts. It stops itself after --most seconds: don't cut it off from outside, or its browser stays open.
 // Three at a time are plenty for one machine. Needs the localhost server (.claude/launch.json, lofi-game-web).
 import { spawn } from 'node:child_process';
@@ -40,7 +44,8 @@ const args = process.argv.slice(2);
 const what = args.find((a) => !a.startsWith('--')) || 'menu';
 const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${or}`).split('=').slice(1).join('=');
 const IPAD = args.includes('--ipad');
-const PHONE = IPAD || args.includes('--phone');
+const IPHONE = args.includes('--iphone');
+const PHONE = IPAD || IPHONE || args.includes('--phone');
 const SLOW = Number(opt('slow', 1));
 const URL_ = opt('url', 'http://localhost:4341/');
 const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
@@ -141,9 +146,10 @@ await send('Page.enable');
 await send('Runtime.enable');
 if (!PHONE) await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 if (PHONE) {
-	await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2.6, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } });
+	await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: IPHONE ? 3 : 2.6, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } });
 	await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 	if (IPAD) await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15', platform: 'MacIntel' });
+	else if (IPHONE) await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1', platform: 'iPhone' });
 	else await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', platform: 'Android' });
 }
 // --no=late_title: that file never arrives (what does it cost?)
@@ -161,6 +167,33 @@ if (what === 'cost') {
 				const real = P[f]; if (!real) continue;
 				P[f] = function (...a) { const t = performance.now(); const r = real.apply(this, a); const d = performance.now() - t;
 					const k = f + ' ' + (f === 'getParameter' ? names[a[0]] || a[0] : ''); const o = __ask[k] ||= { n: 0, ms: 0, stack: '' }; o.n++; o.ms += d; if (!o.stack || (o.n === 50)) o.stack = new Error().stack.split('\\n').slice(2, 9).map((s) => s.trim().replace(/https?:[^ )]*\\//g, '')).join(' < '); return r; }; } })();` });
+}
+if (what === 'fill' && IPHONE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const k of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) delete Element.prototype[k]; for (const k of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, k, { get: () => false, configurable: true });` });
+if (what === 'memory') {
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+		(() => {
+			const P = WebGL2RenderingContext.prototype, tex = new Map(), rb = new Map(), buf = new Map(), M = window.__m = { files: 0, audio: [], wasm: null, peak: 0, biggest: [] };
+			const BPP = { 0x8058: 4, 0x8C43: 4, 0x8229: 1, 0x822B: 2, 0x881A: 8, 0x8814: 16, 0x822F: 4, 0x822D: 2, 0x8C3A: 4, 0x8D62: 2, 0x8056: 2, 0x8057: 2, 0x8051: 3, 0x81A6: 4, 0x81A5: 2, 0x88F0: 4, 0x8CAC: 4, 0x1908: 4, 0x1907: 3, 0x1909: 1, 0x190A: 2, 0x8D48: 1, 0x8230: 8, 0x8227: 2 };
+			const now = {}; const at = (gl) => now[gl.getParameter(gl.ACTIVE_TEXTURE)] ||= {};
+			const sum = (m) => { let n = 0; for (const v of m.values()) for (const k in v) n += v[k].b; return n; };
+			let bound = new WeakMap(); const bind = P.bindTexture; P.bindTexture = function (t, x) { let u = bound.get(this) || {}; u[t] = x; bound.set(this, u); return bind.call(this, t, x); };
+			const cur = (gl, t) => (bound.get(gl) || {})[t >= 0x8515 && t <= 0x851A ? 0x8513 : t];
+			const put = (gl, t, level, b, w, h, f) => { const x = cur(gl, t); if (!x) return; const o = tex.get(x) || {}; o[t + '/' + level] = { b, w, h, f }; tex.set(x, o); };
+			const wrap = (n, f) => { const real = P[n]; if (real) P[n] = function (...a) { try { f(this, a); } catch (e) { M.err = String(e); } return real.apply(this, a); }; };
+			wrap('texImage2D', (g, a) => { const [t, l, f] = a; const w = a.length > 6 ? a[3] : a[5]?.width, h = a.length > 6 ? a[4] : a[5]?.height; put(g, t, l, w * h * (BPP[f] || 4), w, h, f); });
+			wrap('texImage3D', (g, a) => put(g, a[0], a[1], a[3] * a[4] * a[5] * (BPP[a[2]] || 4), a[3], a[4], a[2]));
+			wrap('texStorage2D', (g, a) => { let w = a[3], h = a[4]; for (let l = 0; l < a[1]; l++) { put(g, a[0], l, w * h * (BPP[a[2]] || 1), w, h, a[2]); w = Math.max(w >> 1, 1); h = Math.max(h >> 1, 1); } });
+			wrap('compressedTexImage2D', (g, a) => put(g, a[0], a[1], typeof a[6] === 'number' ? a[6] : (a[8] || a[6].byteLength), a[3], a[4], a[2]));
+			wrap('deleteTexture', (g, a) => tex.delete(a[0]));
+			let rbb = null; wrap('bindRenderbuffer', (g, a) => (rbb = a[1])); wrap('renderbufferStorage', (g, a) => rb.set(rbb, { 0: { b: a[2] * a[3] * (BPP[a[1]] || 4) } })); wrap('renderbufferStorageMultisample', (g, a) => rb.set(rbb, { 0: { b: a[1] * a[3] * a[4] * (BPP[a[2]] || 4) } })); wrap('deleteRenderbuffer', (g, a) => rb.delete(a[0]));
+			const bb = {}; wrap('bindBuffer', (g, a) => (bb[a[0]] = a[1])); wrap('bufferData', (g, a) => buf.set(bb[a[0]], { 0: { b: typeof a[1] === 'number' ? a[1] : a.length > 4 ? a[4] : a[1]?.byteLength || 0 } })); wrap('deleteBuffer', (g, a) => buf.delete(a[0]));
+			const dec = AudioContext.prototype.decodeAudioData; AudioContext.prototype.decodeAudioData = async function (...a) { const r = await dec.apply(this, a); M.audio.push([new WeakRef(r), r.length * r.numberOfChannels * 4]); return r; };
+			const Mem = WebAssembly.Memory; WebAssembly.Memory = function (o) { const m = new Mem(o); M.wasm = m; M.asked = o; return m; }; WebAssembly.Memory.prototype = Mem.prototype;
+			for (const n of ['instantiate', 'instantiateStreaming']) { const real = WebAssembly[n]; WebAssembly[n] = async (...a) => { const r = await real.apply(WebAssembly, a); const i = r.instance || r; for (const v of Object.values(i.exports || {})) if (v instanceof Mem) M.wasm = v; return r; }; }
+			const watch = setInterval(() => { if (!window.Engine) return; clearInterval(watch); const E = window.Engine, real = E.prototype?.copyToFS; if (real) E.prototype.copyToFS = function (p, b) { M.files += b.byteLength; return real.call(this, p, b); }; }, 5);
+			M.now = () => { const t = sum(tex); const big = [...tex.values()].map((v) => ({ b: Object.values(v).reduce((n, x) => n + x.b, 0), w: Object.values(v)[0].w, h: Object.values(v)[0].h, f: Object.values(v)[0].f, m: Object.keys(v).length })).sort((a, b) => b.b - a.b); const by = {}; for (const x of big) { const k = '0x' + (x.f || 0).toString(16); by[k] = (by[k] || 0) + x.b; }
+				return { textures: t, n: tex.size, render: sum(rb), buffers: sum(buf), audio: M.audio.reduce((n, [r, b]) => n + (r.deref() ? b : 0), 0), wasm: M.wasm?.buffer.byteLength || 0, asked: M.asked && { initial: M.asked.initial, maximum: M.asked.maximum }, files: M.files, js: performance.memory?.usedJSHeapSize || 0, by, big: big.slice(0, 14).map((x) => [x.w + 'x' + x.h, '0x' + x.f.toString(16), x.m, Math.round(x.b / 1e5) / 10]), canvas: [...document.querySelectorAll('canvas')].map((c) => c.width + 'x' + c.height), err: M.err }; };
+		})();` });
 }
 if (['pad', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -295,6 +328,119 @@ try {
 		await picture('2_hand_over');
 		await wait(1400);
 		await picture('3_menu');
+	}
+	if (what === 'twice') {
+		await send('Network.enable');
+		let bytes = 0;
+		let names = [];
+		ws.addEventListener('message', (m) => {
+			const d = JSON.parse(m.data);
+			if (d.method === 'Network.responseReceived' && /\.(pck|wasm|mp3)/.test(d.params.response.url)) names.push(d.params.response.url.replace(/.*\//, '').replace(/\?.*/, ''));
+			if (d.method === 'Network.loadingFinished') bytes += d.params.encodedDataLength;
+		});
+		const visit = async (label) => {
+			bytes = 0;
+			names = [];
+			const t = Date.now();
+			await send('Page.navigate', { url: URL_ });
+			while (!/ready|failed/.test(await js("document.getElementById('load')?.className || ''", false).catch(() => ''))) await wait(150);
+			const s = ((Date.now() - t) / 1000).toFixed(1);
+			await wait(300);
+			await picture(label.replace(/\W+/g, '_'));
+			console.log(`${label}: there after ${s} s, ${(bytes / 1e6).toFixed(1)} MB over the network, ${names.length} files (${names.slice(0, 4).join(' ')}) | ${await js("JSON.stringify({ light: LofiLoader.light(), dots: devicePixelRatio, canvas: canvas.width + 'x' + canvas.height, film: !!document.getElementById('load-film'), says: document.getElementById('load-note')?.textContent })", false)}`);
+			await press(W / 2, H * 0.3);
+		};
+		await visit('first visit');
+		for (let i = 0; i < 40 && (await js("LofiLoader.progress('late_turns.pck')", false)) !== 1; i++) await wait(500);
+		await wait(1500);
+		console.log('kept in the browser:', await js("caches.open('lofi-game').then((c) => c.keys()).then((k) => k.length + ' pieces')", false), '| note:', await js("localStorage.getItem('lofi-was-here')", false));
+		await visit('second visit');
+		await wait(1000);
+		await js("window.addEventListener('pagehide', (e) => { localStorage.setItem('lofi-was-here', JSON.stringify({ where: 'while the village woke up', light: 0, at: Date.now() })); })"); // (as if it had been closed there)
+		await visit('after it was closed');
+		await wait(2500);
+		await picture('light_menu');
+		await press(...word(0, 4));
+		await wait(3000);
+		await picture('light_village');
+	}
+	if (what === 'fill') {
+		const see = () => js("(() => { const f = document.getElementById('fill'), h = document.getElementById('fill-how'), r = f.getBoundingClientRect(); return { button: !f.hidden, at: [r.x + r.width / 2, r.y + r.height / 2].map(Math.round), size: [r.width, r.height].map(Math.round), how: !h.hidden, full: !!document.fullscreenElement, first: !!document.getElementById('load') && !document.getElementById('load').classList.contains('gone') }; })()", false);
+		const say = async (label) => { await wait(700); const s = await see(); console.log(label.padEnd(34), JSON.stringify(s)); return s; };
+		await send('Page.navigate', { url: URL_ });
+		while (!/ready|failed/.test(await js("document.getElementById('load')?.className || ''", false).catch(() => ''))) await wait(200);
+		let s = await say('first screen');
+		await picture('1_first');
+		await press(...s.at);
+		s = await say('pressed there');
+		await picture('2_pressed');
+		if (s.how) {
+			await js("document.querySelector('#fill-how button').click()");
+			s = await say('Got it');
+		}
+		if (s.first) await press(W / 2, H * 0.3);
+		s = await say('main menu');
+		await picture('3_menu');
+		if (s.full) {
+			await js('document.exitFullscreen()');
+			s = await say('he left the full screen');
+			await picture('4_left');
+			await press(...s.at);
+			s = await say('pressed again');
+		}
+		await press(...word(0, 4));
+		await wait(2500);
+		await say('he plays');
+		if (s.full) await js('document.exitFullscreen()');
+		await say('he plays, with the bars');
+		await press(0.885 * W, 0.072 * H);
+		await say('pause menu');
+		await picture('5_pause');
+	}
+	if (what === 'memory') {
+		// the browser's own processes: this page's, and the one that draws
+		const { execFileSync } = await import('node:child_process');
+		const whole = async () => {
+			const keep = session;
+			session = undefined;
+			const { processInfo } = await send('SystemInfo.getProcessInfo');
+			session = keep;
+			const ids = processInfo.filter((p) => ['renderer', 'GPU'].includes(p.type));
+			const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${ids.map((p) => p.id).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.PrivateMemorySize64)" }`]).toString().trim().split(/\r?\n/).map((l) => l.split(' ').map(Number));
+			const of = (kind) => Math.max(0, ...out.filter(([id]) => ids.find((p) => p.id === id)?.type === kind).map(([, n]) => n));
+			return [of('renderer'), of('GPU')];
+		};
+		const mb = (n) => String(Math.round(n / 1e6)).padStart(4);
+		const tell = async (label, more = false) => {
+			const m = await js('__m.now()', false);
+			const [page, gpu] = await whole();
+			console.log(`${label.padEnd(34)} page process ${mb(page)} MB, drawing process ${mb(gpu)} | game ${mb(m.wasm)}  files ${mb(m.files)}  sound ${mb(m.audio)}  pictures ${mb(m.textures)} in ${m.n}  screens ${mb(m.render)}  shapes ${mb(m.buffers)}${m.err ? ' ERR ' + m.err : ''}`);
+			if (more) console.log('     canvas', m.canvas.join(' '), '| kinds', JSON.stringify(Object.fromEntries(Object.entries(m.by).map(([k, v]) => [k, Math.round(v / 1e6)]))), '| biggest', JSON.stringify(m.big), '| memory asked', JSON.stringify(m.asked));
+			return m;
+		};
+		await send('Page.navigate', { url: URL_ });
+		let peak = 0;
+		for (const t = Date.now(); ; ) {
+			await wait(900);
+			const [page] = await whole();
+			peak = Math.max(peak, page);
+			const c = await js("document.getElementById('load')?.className || ''", false).catch(() => '');
+			if (/ready|failed/.test(c)) {
+				console.log(`the first screen after ${((Date.now() - t) / 1000).toFixed(0)} s: ${c}; most until then: page process ${mb(peak)} MB`);
+				break;
+			}
+		}
+		await tell('before the first tap', true);
+		await press(W / 2, H / 2);
+		await wait(3000);
+		await tell('main menu', true);
+		await press(...word(0, 4));
+		await wait(4000);
+		await tell('in the village', true);
+		for (let i = 0; i < 40 && !(await js("['late_open.pck', 'late_turns.pck'].every((n) => LofiLoader.progress(n) === 1)", false)); i++) await wait(1000);
+		await wait(1500);
+		await tell('everything has come in', true);
+		await picture('1');
 	}
 	if (what === 'menu') {
 		await start(URL_);

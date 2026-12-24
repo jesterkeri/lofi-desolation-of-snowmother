@@ -27,7 +27,7 @@ for n in MUST + LATER + ASKED:
     files[n] = entry(n)
     small = n.replace('.pck', '_s.pck')
     if small != n and os.path.exists(os.path.join(D, small)):
-        files[n]['phone'] = dict(file=small, **entry(small))
+        files[n]['apple' if n == 'index.pck' else 'phone'] = dict(file=small, **entry(small))      # (the main file with the smaller village: only iPhones and iPads need it)
 # the songs (index.music.js), as the score's own tool lists them (scene -> its songs), with what the loader wants to know about a file
 songs = {}
 if os.path.exists(os.path.join(D, 'index.music.json')):
@@ -41,7 +41,7 @@ if sounds and os.path.exists(os.path.join(D, 'index.voice.json')):
     v = json.load(open(os.path.join(D, 'index.voice.json'))); sounds['voice'] = dict(name=v['file'], **v, **entry(v['file']))
 json.dump(dict(must=MUST, later=LATER, asked=ASKED, files=files, songs=songs, sounds=sounds), open(os.path.join(D, 'index.files.json'), 'w'), indent=1)
 w = lambda f: f.get('down', f['size']) / 1e6
-for who, pick in (('computer', lambda f: f), ('phone', lambda f: f.get('phone', f))):
+for who, pick in (('computer', lambda f: f), ('Android', lambda f: f.get('phone', f)), ('iPhone', lambda f: f.get('apple', f.get('phone', f)))):
     print('%-9s before the start %5.1f MB, after it %5.1f MB, only when he gets there %5.1f MB' % (who, *(sum(w(pick(files[n])) for n in l) for l in (MUST, LATER, ASKED))))
 if sounds: print('effects   %d, %.1f MB' % (len(sounds['map']['takes']), sum(s['size'] for s in sounds['list']) / 1e6))
 if songs: print('songs     %s, %.1f MB' % ('  '.join('%s: %s' % (k, ' '.join(s['name'] for s in l)) for k, l in songs.items()), sum(s['size'] for l in songs.values() for s in l) / 1e6))

@@ -9,8 +9,9 @@
 'use strict';
 window.LofiMusic = (() => {
 	const AC = window.AudioContext || window.webkitAudioContext;
-	const HELD = 3; // decoded songs kept at once: one takes 20 to 35 MB
 	const PHONE = window.LofiLoader?.phone;
+	const APPLE = window.LofiLoader?.apple; // iPhones have little room for a page
+	const HELD = APPLE ? (window.LofiLoader.light() ? 1 : 2) : 3; // decoded songs kept at once: one takes 20 to 35 MB
 	const BLEND = 3; // seconds in which one song of a scene gives way to the next
 
 	let ctx = null; // nothing sounds before the player has touched something: browsers don't allow it
@@ -30,7 +31,7 @@ window.LofiMusic = (() => {
 
 	function open() {
 		if (ctx || !AC) return;
-		ctx = new AC(PHONE ? { latencyHint: 'playback', sampleRate: 32000 } : { latencyHint: 'playback' });
+		ctx = new AC(PHONE ? { latencyHint: 'playback', sampleRate: APPLE ? 24000 : 32000 } : { latencyHint: 'playback' });
 		main = ctx.createGain();
 		main.gain.value = 0;
 		veil = ctx.createBiquadFilter();
@@ -178,6 +179,8 @@ window.LofiMusic = (() => {
 			veiled = on;
 			set(0.8);
 		},
+		/** Is a menu open: the main one, or one that lies over the game? */
+		menu: () => want === 'title' || veiled,
 		/** Something loud happens: the music steps back to `depth` and returns within about `seconds`. */
 		dip(depth, seconds) {
 			if (!ctx) return;

@@ -13,6 +13,8 @@ html, body, #canvas {
 }
 
 body {
+	/* one unit = a hundredth of the shorter side, so a phone and a wide screen look the same */
+	--u: min(1vh, 0.62vw);
 	color: #f1ead9;
 	background: #0e1420;
 	overflow: hidden;
@@ -31,8 +33,6 @@ body {
 }
 
 #load {
-	/* one unit = a hundredth of the shorter side, so a phone and a wide screen look the same */
-	--u: min(1vh, 0.62vw);
 	position: fixed;
 	inset: 0;
 	z-index: 1;
@@ -188,4 +188,70 @@ body {
 @media (prefers-reduced-motion: reduce) {
 	#load-lofi-strip, #load.ready #load-lofi-strip, #load.ready #load-text { animation: none; }
 	#load-film { display: none; }
+}
+
+/* phones: the button for the whole screen, on the kit's plate like the game's own buttons */
+#fill, #fill-how button {
+	border: 0;
+	padding: 0;
+	width: calc(var(--u) * 34);
+	height: calc(var(--u) * 9);
+	font: 600 calc(var(--u) * 4) / 1 'Crimson Pro', Georgia, serif;
+	color: #f1ead9;
+	background: url('index.plate.webp') center / 100% 100% no-repeat;
+	touch-action: manipulation;
+}
+
+#fill:active, #fill-how button:active {
+	color: #e6c68c;
+}
+
+#fill {
+	position: fixed;
+	z-index: 2;
+	top: calc(var(--u) * 3.5 + env(safe-area-inset-top));
+	left: calc(var(--u) * 4 + env(safe-area-inset-left));
+}
+
+/* a finger needs more room than the plate has */
+#fill::before {
+	content: '';
+	position: absolute;
+	inset: calc(var(--u) * -3);
+}
+
+#fill-how {
+	position: fixed;
+	inset: 0;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	background: #0a1020e6;
+	font: 600 calc(var(--u) * 5) / 1.45 'Crimson Pro', Georgia, serif;
+}
+
+#fill[hidden], #fill-how[hidden] {
+	display: none;
+}
+
+#fill-how > div {
+	max-width: min(86vw, calc(var(--u) * 110));
+}
+
+#fill-how h2 {
+	margin: 0 0 calc(var(--u) * 3);
+	font: 600 calc(var(--u) * 7.5) / 1.2 'Crimson Pro', Georgia, serif;
+	color: #e6c68c;
+}
+
+#fill-how ol {
+	margin: 0 0 calc(var(--u) * 6);
+	padding-left: 1.3em;
+}
+
+/* a phone held upright: the shorter side is the width */
+@media (orientation: portrait) {
+	#fill, #fill-how {
+		--u: 1.2vw;
+	}
 }

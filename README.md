@@ -344,6 +344,7 @@ A missing or malformed setting stops all sponsoring.
 - [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
 - Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
 - Phones get their own, smaller drawings: 60 MB before the menu opens instead of 97 MB on a computer. After that, 58 or 153 MB come in the background.
+- iPhones close a page that takes too much memory, so they get a lighter one: smaller pictures of the village ([`pack_phone.py`](tools/pack_phone.py)), every file handed straight to the game without a second copy, and the rest only after the start has settled. Measured in Safari's own engine, the page takes about a third less than before and the drawing 60% less, not counting what an empty game needs. If a phone still closes the page, it comes back by itself with less ([`index.loader.js`](tools/web/index.loader.js)).
 - What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (53 MB on a phone, 158 MB on a computer).
 
 </details>

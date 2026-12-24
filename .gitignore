@@ -21,6 +21,7 @@ Thumbs.db
 # phone-size copies of the character sheets, made by tools/art/make_small.py
 art/characters_small/
 art/world_small/
+art/ui_small/
 
 # Local
 __pycache__/
