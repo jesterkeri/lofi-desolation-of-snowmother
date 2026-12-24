@@ -1,0 +1,47 @@
+"""Writes index.files.json for the page's loader (index.loader.js): which files the game needs before it starts, which come
+after, how big each one is and a fingerprint of its contents. A file that did not change keeps its fingerprint, so a player who
+has it never downloads it again.   python tools/web/files_json.py build/web"""
+import hashlib, json, os, sys, zlib
+D = sys.argv[1]
+MUST = ['index.wasm', 'index.pck', 'late_title.pck', 'late_body.pck', 'late_attacks.pck', 'late_villagers.pck']  # all on the loading screen's slider
+GAME = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+if 'ROLL_LIVE := true' in open(os.path.join(GAME, 'scripts', 'player', 'sprite_view.gd'), encoding='utf-8').read():
+    MUST.append('late_roll.pck')
+if os.path.exists(os.path.join(D, 'late_story.pck')): MUST.append('late_story.pck')          # the opening, for New Game
+LATER = ['late_wolves.pck', 'late_pass.pck', 'late_spar.pck', 'late_road.pck', 'late_ends.pck', 'late_yeti.pck', 'late_shield.pck', 'late_open.pck', 'late_mammoth.pck', 'late_band.pck', 'late_turns.pck']      # in the order he needs them (the wolves first: Survival can be chosen as soon as the menu is there)
+# only fetched when he comes near them (LateArt.want): whoever just plays survival never downloads the hunter of the yard or the boss
+ASKED = [n for n in ('late_vine.pck', 'late_yeti_shield.pck', 'late_yeti_dagger.pck', 'late_hunters.pck', 'late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck', 'late_arena.pck') if os.path.exists(os.path.join(D, n))]
+LATER = [n for n in LATER if n not in ('late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck')]
+
+
+def entry(name):
+    b = open(os.path.join(D, name), 'rb').read()
+    e = dict(size=len(b), hash=hashlib.sha256(b).hexdigest()[:16])
+    if name.endswith('.wasm'):
+        e['down'] = len(zlib.compress(b, 6))            # the server squeezes this one; the drawings are squeezed already
+    return e
+
+
+files = {}
+for n in MUST + LATER + ASKED:
+    files[n] = entry(n)
+    small = n.replace('.pck', '_s.pck')
+    if small != n and os.path.exists(os.path.join(D, small)):
+        files[n]['phone'] = dict(file=small, **entry(small))
+# the songs (index.music.js), as the score's own tool lists them (scene -> its songs), with what the loader wants to know about a file
+songs = {}
+if os.path.exists(os.path.join(D, 'index.music.json')):
+    songs = {scene: [dict(s, **entry(s['file'])) for s in l] for scene, l in json.load(open(os.path.join(D, 'index.music.json'))).items()}
+# the sound effects: two files, and what is where in them (index.sound.js)
+sounds = None
+if os.path.exists(os.path.join(D, 'index.sound.json')):
+    where = json.load(open(os.path.join(D, 'index.sound.json'))); sounds = dict(list=[dict(name=f, file=f, **entry(f)) for f in where.pop('files')], map=where)
+# the storyteller's lines (index.voice.json from CLAY_Hackathon_III/intro/ship.py): one file, and where each line is in it
+if sounds and os.path.exists(os.path.join(D, 'index.voice.json')):
+    v = json.load(open(os.path.join(D, 'index.voice.json'))); sounds['voice'] = dict(name=v['file'], **v, **entry(v['file']))
+json.dump(dict(must=MUST, later=LATER, asked=ASKED, files=files, songs=songs, sounds=sounds), open(os.path.join(D, 'index.files.json'), 'w'), indent=1)
+w = lambda f: f.get('down', f['size']) / 1e6
+for who, pick in (('computer', lambda f: f), ('phone', lambda f: f.get('phone', f))):
+    print('%-9s before the start %5.1f MB, after it %5.1f MB, only when he gets there %5.1f MB' % (who, *(sum(w(pick(files[n])) for n in l) for l in (MUST, LATER, ASKED))))
+if sounds: print('effects   %d, %.1f MB' % (len(sounds['map']['takes']), sum(s['size'] for s in sounds['list']) / 1e6))
+if songs: print('songs     %s, %.1f MB' % ('  '.join('%s: %s' % (k, ' '.join(s['name'] for s in l)) for k, l in songs.items()), sum(s['size'] for l in songs.values() for s in l) / 1e6))

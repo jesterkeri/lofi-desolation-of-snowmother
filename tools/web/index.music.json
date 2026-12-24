@@ -1,0 +1,94 @@
+{
+ "title": [
+  {
+   "name": "title",
+   "file": "index.music_title.mp3",
+   "pre": 1.0,
+   "loop": 98.18181,
+   "bar": 2.727273,
+   "clock": false
+  }
+ ],
+ "village": [
+  {
+   "name": "village_o",
+   "file": "index.music_village_o.mp3",
+   "pre": 1.0,
+   "loop": 53.33333,
+   "bar": 1.666667,
+   "clock": false
+  },
+  {
+   "name": "village_o2",
+   "file": "index.music_village_o2.mp3",
+   "pre": 1.0,
+   "loop": 53.33333,
+   "bar": 1.666667,
+   "clock": false
+  }
+ ],
+ "explore": [
+  {
+   "name": "explore",
+   "file": "index.music_explore.mp3",
+   "pre": 1.0,
+   "loop": 91.42857,
+   "bar": 2.857143,
+   "clock": true
+  },
+  {
+   "name": "explore_o",
+   "file": "index.music_explore_o.mp3",
+   "pre": 1.0,
+   "loop": 91.42857,
+   "bar": 2.857143,
+   "clock": true
+  },
+  {
+   "name": "explore_w",
+   "file": "index.music_explore_w.mp3",
+   "pre": 1.0,
+   "loop": 91.42857,
+   "bar": 2.857143,
+   "clock": true
+  }
+ ],
+ "fight": [
+  {
+   "name": "fight_o",
+   "file": "index.music_fight_o.mp3",
+   "pre": 1.0,
+   "loop": 57.14286,
+   "bar": 1.428571,
+   "clock": true
+  },
+  {
+   "name": "fight_o2",
+   "file": "index.music_fight_o2.mp3",
+   "pre": 1.0,
+   "loop": 57.14286,
+   "bar": 1.428571,
+   "clock": true
+  }
+ ],
+ "story": [
+  {
+   "name": "story",
+   "file": "index.music_story.mp3",
+   "pre": 1.0,
+   "loop": 112.8,
+   "bar": 2.4,
+   "clock": false
+  }
+ ],
+ "boss": [
+  {
+   "name": "boss",
+   "file": "index.music_boss.mp3",
+   "pre": 1.0,
+   "loop": 76.36363,
+   "bar": 2.727273,
+   "clock": false
+  }
+ ]
+}

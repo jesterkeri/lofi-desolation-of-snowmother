@@ -1,0 +1,10 @@
+{
+	"name": "Lofi: Desolation of Snowmother",
+	"short_name": "Lofi",
+	"start_url": ".",
+	"display": "fullscreen",
+	"orientation": "landscape",
+	"background_color": "#0e1420",
+	"theme_color": "#0e1420",
+	"icons": [{ "src": "index.apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}

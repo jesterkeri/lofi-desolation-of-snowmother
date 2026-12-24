@@ -1,0 +1,191 @@
+/* The loading screen: the title painting, Lofi running along the kit's stone bar as it fills. */
+@font-face {
+	font-family: 'Crimson Pro';
+	src: url('index.font.woff') format('woff');
+	font-weight: 600;
+	font-display: block;
+}
+
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: #f1ead9;
+	background: #0e1420;
+	overflow: hidden;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#load {
+	/* one unit = a hundredth of the shorter side, so a phone and a wide screen look the same */
+	--u: min(1vh, 0.62vw);
+	position: fixed;
+	inset: 0;
+	z-index: 1;
+	overflow: hidden;
+	background: #0e1420;
+	font: 600 calc(var(--u) * 2.9) / 1.3 'Crimson Pro', Georgia, serif;
+	transition: opacity 0.7s ease;
+}
+
+#load.gone {
+	opacity: 0;
+	pointer-events: none;
+}
+
+#load.ready {
+	cursor: pointer;
+}
+
+#load-picture, #load-film {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 50% 45%; /* as in scripts/ui/title_screen.gd: the menu's painting takes over at the same place */
+}
+
+/* the same picture alive (its first moment is the still one); it shows once the browser really plays it */
+#load-film {
+	opacity: 0;
+	transition: opacity 0.4s ease;
+}
+
+#load-film.on {
+	opacity: 1;
+}
+
+/* dark at the bottom, so the words can be read on the snow */
+#load::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(#0a102000 58%, #0a1020b3 80%, #0a1020f2);
+	pointer-events: none;
+}
+
+#load-foot {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: max(calc(var(--u) * 5), env(safe-area-inset-bottom));
+	z-index: 1;
+	text-align: center;
+}
+
+#load-foot p {
+	margin: 0;
+	text-wrap: balance;
+	font-variant-numeric: lining-nums tabular-nums;
+}
+
+#load-text {
+	padding-top: calc(var(--u) * 1.8);
+	min-height: 1.3em;
+}
+
+#load-note {
+	min-height: 1.3em;
+	font-size: calc(var(--u) * 2.3);
+	color: #b9c6d6;
+	padding: 0 6vw;
+}
+
+#load-way {
+	--long: min(76vw, calc(var(--u) * 78));
+	--p: 0;
+	position: relative;
+	width: var(--long);
+	margin: 0 auto;
+}
+
+/* the kit's track is 831 x 64 */
+#load-bar {
+	position: relative;
+	height: calc(var(--long) * 0.048);
+	background: url('index.track.webp') center / 100% 100% no-repeat;
+}
+
+#load-done {
+	position: absolute;
+	top: 12%;
+	bottom: 12%;
+	left: 0.5%;
+	width: calc(var(--p) * 99%);
+	overflow: hidden;
+	transition: width 0.25s linear;
+}
+
+#load-fill {
+	height: 100%;
+	width: calc(var(--long) * 0.99);
+	background: url('index.fill.webp') center / 100% 100% no-repeat;
+}
+
+/* Lofi: one frame is a window on the strip, and the strip slides under it frame by frame (the browser keeps this going
+   even while the game is busy starting) */
+#load-lofi {
+	--high: calc(var(--u) * 15);
+	--wide: calc(var(--high) * 0.875);
+	position: absolute;
+	z-index: 1;
+	bottom: calc(100% - var(--high) * 0.094);
+	left: calc(var(--p) * 100% - var(--wide) * 0.5);
+	width: var(--wide);
+	height: var(--high);
+	overflow: hidden;
+	transition: left 0.25s linear;
+}
+
+#load-lofi-strip {
+	width: 1600%;
+	height: 200%;
+	background: url('index.lofi.webp') 0 0 / 100% 100% no-repeat;
+	animation: lofi-run 0.5333s steps(16) infinite;
+}
+
+#load.ready #load-lofi-strip {
+	margin-top: calc(var(--high) * -1);
+	animation: lofi-stand 1.6s steps(12) infinite;
+}
+
+@keyframes lofi-run {
+	to { transform: translateX(-100%); }
+}
+
+@keyframes lofi-stand {
+	to { transform: translateX(-75%); }
+}
+
+#load.ready #load-text {
+	font-size: calc(var(--u) * 3.6);
+	animation: call 1.8s ease-in-out infinite;
+}
+
+@keyframes call {
+	50% { opacity: 0.55; }
+}
+
+#load.failed #load-lofi, #load.failed #load-bar {
+	visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#load-lofi-strip, #load.ready #load-lofi-strip, #load.ready #load-text { animation: none; }
+	#load-film { display: none; }
+}

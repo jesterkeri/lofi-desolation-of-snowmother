@@ -1,0 +1,788 @@
+extends SceneTree
+## Tests of the leaderboard side of the game: the run's numbers against the contract's limits, the end-of-run card,
+## sign-in and the board, all with the stand-in (PretendSui). Run: tools as in run_tests.ps1, or
+##   <godot console> --headless --fixed-fps 60 --path. --script res://tests/test_sui.gd
+
+var _passes := 0
+var _failures := 0
+var surv: Survival
+var screens: ScoreScreens
+var sui: PretendSui
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	sui = SuiLink.pretend()
+	sui.delay = 0.05
+	for who in [0xa11ce, 0x51054]:                 # (the first-time setup has its own test)
+		sui.profiles["0x%064x" % who] = {"name": "Tester", "face": 2}
+	SurvivalTips.file = "user://test_tips.json"
+	if FileAccess.file_exists(SurvivalTips.file):
+		DirAccess.remove_absolute(SurvivalTips.file)
+	surv = load("res://scenes/survival/Survival.tscn").instantiate()
+	root.add_child(surv)
+	screens = surv.hud._over
+	await _frames(3)
+	await _test_clock()
+	_test_limits()
+	await _test_run_result()
+	await _test_guest_signs_in_and_sends()
+	await _test_signed_in()
+	await _test_errors()
+	await _test_no_answer()
+	await _test_touch()
+	await _test_board_alone()
+	await _test_sign_in_from_menus()
+	await _test_controller_sign_in()
+	await _test_profile()
+	await _test_challenge()
+	_test_first_wave()
+	await _test_mammoths()
+	await _test_yetis()
+	_test_tips()
+	_test_outside_text()
+	await _test_back_to_menu()                  # last: it leaves the run for good
+	print("\n%d passed, %d failed" % [_passes, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+## Every tenth wave: the mammoth, and from the thirtieth on two of them.
+func _test_mammoths() -> void:
+	print("The mammoth in survival")
+	_check([1, 9, 10, 11, 20, 29, 30, 40, 45].map(func(n: int) -> int: return Survival.mammoths(n)) == [0, 0, 1, 0, 1, 0, 2, 2, 0], "one in waves 10 and 20, two in every tenth from 30 on")
+	var space := surv.lofi.get_world_2d().direct_space_state
+	var close := []
+	var round_ := CircleShape2D.new()
+	round_.radius = 140.0                             # (its flanks and a hand's breadth: 125 floor px)
+	for p in Survival.GROUND:
+		var q := PhysicsShapeQueryParameters2D.new()
+		q.shape = round_
+		q.transform = Transform2D(0.0, p)
+		q.collision_mask = 1
+		if not space.intersect_shape(q, 1).is_empty():
+			close.append(p)
+	_check(close.is_empty(), "its ground in the yard is clear of the fences and stones %s" % [close])
+	var was := [surv.over, surv._in_break, surv._break_t, surv.run_time, surv.wave, surv.score, surv.kills, surv.cleared]
+	var hp := surv.lofi.max_hp
+	surv.over = false
+	surv.lofi.max_hp = 100000
+	surv.lofi.hp = 100000
+	var lay := surv.lofi.state
+	surv.lofi.state = Lofi.State.IDLE                 # (an earlier test has left him lying there)
+	surv.wave = 9
+	surv.score = 0
+	surv.kills = 0
+	surv._start_wave()
+	_check(surv._to_spawn == ["mammoth", "wolf", "wolf", "wolf"], "wave 10 is the mammoth and three wolves, not the usual crowd")
+	await _until(func() -> bool: return surv._giants.size() == 1)
+	var one: Mammoth = surv._giants[0]
+	await _frames(20)
+	_check(surv.alive() == 1 and surv._pending == 0 and one.max_hp == roundi(surv.mammoth_hp * Survival.tougher(10) / Growth.lofi_blow()) and one.max_hp < 150, "first it comes alone, with less health than in the story (%d)" % one.max_hp)
+	_check(surv.hud.story.boss != "" and float(surv.room.get("wide")) < 1.0, "its health is shown and the camera sits further back")
+	surv._to_spawn.clear()
+	_beat(one)
+	_check(surv.score == surv.mammoth_points and surv.kills == 1, "beating it gives %d points" % surv.score)
+	await _until(func() -> bool: return surv._in_break)
+	_check(surv.hud.story.boss == "" and surv.room.get("wide") == 1.0 and surv.room.get("guest") == Vector2.INF and get_nodes_in_group("ice_fall").all(func(n: Node) -> bool: return n.is_queued_for_deletion()), "then the bar, the ice and the camera are gone")
+	# the two of them
+	surv.wave = 29
+	surv._start_wave()
+	surv._to_spawn = ["mammoth", "mammoth"]
+	await _until(func() -> bool: return surv._giants.size() == 2)
+	var a: Mammoth = surv._giants[0]
+	var b: Mammoth = surv._giants[1]
+	_check(Mammoth._floor(a.global_position - b.global_position).length() > 900.0, "two come in, far from each other")
+	var strikes := [Mammoth.S.TUSK, Mammoth.S.BRACE, Mammoth.S.CHARGE, Mammoth.S.TOSS, Mammoth.S.STOMP]
+	var together := 0
+	var nearest := INF
+	var fought := {}
+	for i in 60 * 25:
+		await physics_frame
+		together += 1 if a.state in strikes and b.state in strikes else 0
+		nearest = minf(nearest, Mammoth._floor(a.global_position - b.global_position).length())
+		for m: Mammoth in [a, b]:
+			if m.state in strikes:
+				fought[m] = true
+	_check(together == 0 and fought.size() == 2, "they take turns: never both at once (%d steps, %d fought, Lofi %s)" % [together, fought.size(), Lofi.State.keys()[surv.lofi.state]])
+	_check(nearest > 850.0, "and never walk through each other (%d)" % nearest)
+	_beat(a)
+	await _frames(5)
+	_check(b.pair.may(b) and surv.alive() == 1, "when one has fallen the other fights on")
+	_beat(b)
+	await _until(func() -> bool: return surv._in_break)
+	# their drawings come too late: an ordinary wave, and they come with the next one
+	var live := Mammoth.live
+	Mammoth.live = false
+	surv.wave = 9
+	surv._start_wave()
+	var usual := surv._to_spawn.duplicate()
+	Mammoth.live = true
+	surv.wave = 10
+	surv._start_wave()
+	_check(not "mammoth" in usual and usual.size() > 4 and surv._to_spawn.count("mammoth") == 1, "without its drawings wave 10 is an ordinary one, and it comes in wave 11")
+	Mammoth.live = live
+	surv._to_spawn.clear()
+	surv._leave_the_giants()
+	surv.over = was[0]
+	surv._in_break = true
+	surv._break_t = was[2]
+	surv.run_time = was[3]
+	surv.wave = was[4]
+	surv.score = was[5]
+	surv.kills = was[6]
+	surv.cleared = was[7]
+	surv.lofi.max_hp = hp
+	surv.lofi.hp = hp
+	surv.lofi.state = lay
+	surv.over = was[0]
+
+
+## The shield yeti and the dagger yeti come too, and every run deals other ones.
+func _test_yetis() -> void:
+	print("All of Ullr's yetis in the waves")
+	var waves: Array = JSON.parse_string(FileAccess.get_file_as_string(Survival.WAVES))
+	var all := ["yeti", "shield", "dagger"]
+	var off := []
+	var first := true
+	var hands := {}
+	for n in range(1, 101):
+		var who := Survival.who_comes(waves, n)
+		var strong := who.x * 2 + who.y
+		for k in 12:
+			var out := Survival.deal(who, n, all)
+			var left := strong - Survival.strength_of(out)
+			if left < 0 or out.size() + left > 2 * n + 6 or out.any(func(y: String) -> bool: return n < int(Survival.FROM[y])) or n <= 3 and (out.size() != who.x or out.any(func(y: String) -> bool: return y != "yeti")):
+				off.append([n, out, left])
+			first = first and (n != 5 or "dagger" in out) and (n != 7 or "shield" in out)
+			if n == 9:
+				out.sort()
+				hands[str(out)] = true
+	_check(off.is_empty(), "each kind only from its wave on, and no wave stronger or larger than it may be %s" % [off.slice(0, 2)])
+	_check(first, "in wave 5 a dagger yeti is there, in wave 7 a shield yeti")
+	_check(hands.size() >= 4, "the same wave brings others every time (wave 9: %d different ones in 12)" % hands.size())
+	_check(Survival.deal(Vector2i(2, 6), 8, ["yeti"]).all(func(k: String) -> bool: return k == "yeti") and Survival.deal(Vector2i(2, 6), 8, []).is_empty(), "whose drawings are not here yet stays away, and no wave waits")
+	var was := [surv.over, surv.wave, surv.score, surv.kills, surv.cleared, surv.run_time, surv.lofi.state, surv.lofi.hp, surv.lofi.max_hp]
+	surv.over = false
+	surv.lofi.state = Lofi.State.IDLE
+	surv.lofi.max_hp = 100000
+	surv.lofi.hp = 100000
+	surv.wave = 12
+	surv.score = 0
+	surv._start_wave()
+	surv._max_alive = 9
+	surv._gap = 0.1
+	surv._to_spawn.assign(["shield", "dagger", "yeti"])
+	await _until(func() -> bool: return surv.alive() == 3)
+	var by := {}
+	for e in get_nodes_in_group("enemies"):
+		by[e.get("who")] = e
+	var k_hp := Survival.tougher(13) / Growth.lofi_blow()
+	var k_blow := Survival.harder(13)
+	var plain := {"shield": YetiMob.make("shield"), "dagger": YetiMob.make("dagger")}
+	_check(by.size() == 3 and by["yeti_shield"].shield == roundi(plain["shield"].shield * k_hp) and by["yeti_shield"].harder == k_blow and by["yeti_dagger"].stab_damage == roundi(plain["dagger"].stab_damage * k_blow) and by["yeti_dagger"].cut_damage > plain["dagger"].cut_damage,
+		"all three come in, and the wave makes the shield thicker and every blow harder")
+	for who: Node in plain.values():
+		who.free()
+	for e: YetiMob in by.values():
+		e.set("broken", true)
+		e.hp = 1
+		e.take_hit(1, surv.lofi.global_position, Vector2.RIGHT)
+	_check(surv.score == 200 + 250 + 300, "and give 200, 250 and 300 points (%d)" % surv.score)
+	await _until(func() -> bool: return surv._in_break)
+	surv.over = was[0]
+	surv._break_t = 60.0
+	surv.wave = was[1]
+	surv.score = was[2]
+	surv.kills = was[3]
+	surv.cleared = was[4]
+	surv.run_time = was[5]
+	surv.lofi.state = was[6]
+	surv.lofi.hp = was[7]
+	surv.lofi.max_hp = was[8]
+
+
+func _beat(m: Mammoth) -> void:
+	m.hp = 1
+	if m.state in [Mammoth.S.WAIT, Mammoth.S.ACT]:
+		m._go(Mammoth.S.STALK)
+	m.take_hit(1, m.global_position + Vector2(0, 200), Vector2.UP)
+
+
+## On a first visit the enemies' drawings are still on their way when survival starts.
+func _test_first_wave() -> void:
+	print("The first wave while drawings are still coming")
+	var wolves: bool = surv._wolves_in
+	var yetis: bool = surv._yetis_in
+	surv._wolves_in = false
+	surv._yetis_in = false
+	_check(not surv._all_in(1), "without the wolves it waits")
+	surv._wolves_in = true
+	_check(surv._all_in(1) and surv._all_in(2) and not surv._all_in(3), "two waves of wolves don't wait for the yetis, the third does")
+	surv._yetis_in = true
+	_check(surv._all_in(3) and surv._all_in(99), "and with both every wave may come")
+	var was := [surv.over, surv._in_break, surv._break_t, surv.run_time, surv._waited]
+	surv._wolves_in = false
+	surv.over = false
+	surv._in_break = true
+	surv._break_t = surv.wave_break
+	surv.run_time = 0.0
+	for k in 50:
+		surv._physics_process(0.1)
+	_check(is_equal_approx(surv._break_t, 0.3) and is_equal_approx(surv.run_time, surv.wave_break - 0.3), "a wait uses up the break and counts as play that long, no longer (%.2f s)" % surv.run_time)
+	surv.over = was[0]
+	surv._in_break = was[1]
+	surv._break_t = was[2]
+	surv.run_time = was[3]
+	surv._waited = was[4]
+	surv._wolves_in = wolves
+	surv._yetis_in = yetis
+
+
+func _test_back_to_menu() -> void:
+	print("From the card back to the main menu")
+	current_scene = surv
+	await _card()
+	screens.focus = _names().find("Main menu")
+	screens.activate()
+	_check(TitleScreen.is_open(self) and screens.view == "", "the card closes and the menu comes up")
+	await _until(func() -> bool: return not is_instance_valid(surv) and current_scene != null)
+	_check(not is_instance_valid(surv), "the run is gone")
+	await _until(func() -> bool: return paused)
+	_check(paused and TitleScreen.is_open(self), "the menu waits over the village")
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		_passes += 1
+	else:
+		_failures += 1
+	print("  %s  %s" % ["PASS" if cond else "FAIL", label])
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _until(what: Callable, most := 600) -> void:
+	for i in most:
+		if what.call():
+			return
+		await process_frame
+
+
+func _action(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	root.push_input(e, true)
+
+
+func _names() -> Array:
+	return screens.rows().map(func(r: Dictionary) -> String: return r["name"])
+
+
+## The card as it is after a fall, past the moment in which presses don't count.
+func _card(score := 1500) -> void:
+	screens.show_run({"score": score, "wave": 3, "waves": 2, "kills": 5, "time_ms": 65_000})
+	await _frames(50)
+
+
+# --- The run ---------------------------------------------------------------------------------------------------------
+
+func _test_clock() -> void:
+	print("The run's clock")
+	await _until(func() -> bool: return surv.run_time > 0.0)   # (the drawings are in)
+	var before := surv.run_time
+	for i in 30:
+		await physics_frame
+	_check(absf(surv.run_time - before - 0.5) < 0.04, "counts play time from the first wait (%.2f s in half a second)" % (surv.run_time - before))
+
+
+## Every run the game can produce must fit the contract, which can't be changed once it is out. The limits are read from
+## its source, the waves from the game itself.
+func _test_limits() -> void:
+	print("The contract's limits against today's waves and points")
+	var src := FileAccess.get_file_as_string("res://move/sources/leaderboard.move")
+	var limit := func(name: String) -> int:
+		var m := RegEx.create_from_string("const %s: u64 = ([\\d_]+);" % name).search(src)
+		return int(m.get_string(1).replace("_", ""))
+	var per_kill: int = limit.call("MAX_POINTS_PER_KILL")
+	var per_wave: int = limit.call("POINTS_PER_WAVE")
+	var least_wave: int = limit.call("LEAST_WAVE_MS")
+	var first_less: int = limit.call("FIRST_BREAK_SAVES_MS")
+	var least_enemy: int = limit.call("LEAST_ENEMY_MS")
+	var slack: int = limit.call("TIME_SLACK_PERCENT")
+	var many := func(w: int) -> int: return int(limit.call("ENEMIES_PER_WAVE_NUMBER")) * w * (w + 1) / 2 + int(limit.call("ENEMIES_IN_EVERY_WAVE")) * w
+	_check(per_kill == 400 and per_wave == 250, "the limits are found in the source (%d a kill, %d a wave)" % [per_kill, per_wave])
+
+	var least := func(waves: int, k: int) -> float:       # min_time_ms() in the contract
+		return (maxi(waves, 1) * least_wave - first_less + (k - 1) * least_enemy) * slack / 100.0
+	var kills := 0
+	var score := 0
+	var ms := 1200.0                                     # the first wait
+	var bad := []
+	var tightest := INF
+	for n in range(1, 101):
+		surv.wave = n - 1
+		surv._start_wave()
+		ms += 300.0 + 500.0                              # its first wait and the puff of snow
+		var who := surv._to_spawn.duplicate()
+		for i in who.size():
+			ms += surv._gap * 1000.0 if i > 0 else 0.0
+			kills += 1
+			score += surv.worth(who[i]) + surv.slam_bonus
+			# he falls right after this kill, at the fastest anyone could get here
+			var cleared := n - 1
+			var fastest: float = least.call(cleared, kills)
+			tightest = minf(tightest, ms / fastest)
+			if kills > int(many.call(n)) or kills < cleared or score > kills * per_kill + per_wave * cleared * n / 2 or ms < fastest:
+				bad.append([n, kills, score, int(ms)])
+		score += surv.wave_points * n
+		tightest = minf(tightest, ms / float(least.call(n, kills)))
+		if score > kills * per_kill + per_wave * n * (n + 1) / 2 or ms < least.call(n, kills):
+			bad.append([n, "cleared", score])
+		ms += surv.wave_break * 1000.0
+	_check(bad.is_empty(), "the best and fastest run through 100 waves is accepted at every kill %s" % [bad.slice(0, 3)])
+	_check(tightest > 1.1, "with time to spare (the fastest run takes %.2f times the least)" % tightest)
+	surv.wave = 0
+	surv._to_spawn.clear()
+	surv._in_break = true
+	surv._break_t = 60.0
+
+
+func _test_run_result() -> void:
+	print("What a run sends")
+	surv.score = 0
+	surv.kills = 0
+	surv.wave = 2
+	surv.cleared = 0
+	surv._wave_cleared()
+	surv._break_t = 60.0
+	surv._on_kill(200, true)
+	surv.run_time = 12.3456
+	var r := surv.result()
+	_check(r["waves"] == 1 and r["wave"] == 2 and r["kills"] == 1 and r["score"] == 750 and r["time_ms"] == 12346, "score, waves CLEARED, kills and time (%s)" % r)
+	surv.lofi._invuln = 0.0
+	surv.lofi.invincible = false
+	surv.lofi.take_hit(999, surv.lofi.global_position + Vector2(100, 0), Vector2.LEFT)
+	surv._on_kill(200, false)
+	_check(surv.result()["score"] == 750, "a kill after he fell doesn't count")
+	Engine.time_scale = 1.0
+	await _until(surv.hud.is_game_over_showing)
+	_check(screens.view == "over" and paused, "his fall opens the card and stops the game")
+	_action("attack")
+	_check(screens.view == "over", "a swing he was still making doesn't skip the card")
+
+
+# --- The screens --------------------------------------------------------------------------------------------------------
+
+func _test_guest_signs_in_and_sends() -> void:
+	print("A guest")
+	await _card(9100)
+	_check(_names() == ["Try again", "Sign in to put this score on the leaderboard", "See the leaderboard", "Main menu"], "is offered to sign in, never to send")
+	_action("ui_down")
+	_action("ui_accept")
+	_check(screens.view == "sign_in" and _names() == ["Google", "Slush"], "sees Google and his wallets")
+	_action("ui_cancel")
+	_check(screens.view == "over", "can go back")
+	screens.focus = 1
+	await _frames(50)
+	_action("ui_accept")
+	_action("ui_accept")
+	_check(screens.busy != "", "chose Google: the card says it is waiting")
+	await _until(func() -> bool: return screens.rank >= 0)
+	_check(screens.view == "over" and screens.rank == 6 and int(screens.run["score"]) == 9100, "signing in keeps the score and sends it: number %d" % screens.rank)
+	_check(not _names().has("Put it on the leaderboard"), "a run is sent once")
+
+
+func _test_signed_in() -> void:
+	print("A signed-in player")
+	await _card(5000)
+	_check(_names()[1] == "Put it on the leaderboard", "sends straight from the card")
+	screens.focus = 1
+	_action("attack")
+	_action("attack")
+	await _until(func() -> bool: return screens.rank >= 0)
+	_check(screens.rank == 0, "a run below his best leaves the board alone")
+	screens.focus = _names().find("See the leaderboard")
+	_action("ui_accept")
+	await _until(func() -> bool: return screens.board_state == "ready")
+	var mine := screens.entries.filter(func(e: Dictionary) -> bool: return e["you"])
+	_check(mine.size() == 1 and mine[0]["score"] == 9100 and mine[0]["rank"] == 6, "finds himself on the board, once")
+	_action("ui_cancel")
+	_check(screens.view == "over", "and comes back to the card")
+	await _card(0)
+	_check(not _names().has("Put it on the leaderboard"), "a run with no points has nothing to send")
+
+
+func _test_errors() -> void:
+	print("When something goes wrong")
+	await _card(9900)
+	for code in ["cancelled", "popup_blocked", "not_signed_in", "offline", "slow_down", "daily_limit", "game_daily_limit", "month_full", "impossible_run", "expired", "something_new"]:
+		sui.fail = code
+		screens.focus = 1
+		_action("ui_accept")
+		await _until(func() -> bool: return screens.busy == "")
+		_check(screens.note == SuiLink.words(code) and screens.rank == -1 and _names()[1] == "Put it on the leaderboard",
+			"%s: \"%s\"" % [code, screens.note])
+	_check(SuiLink.words("something_new") != SuiLink.words("offline"), "each has its own words")
+	var again := [false]
+	screens.retry.connect(func() -> void: again[0] = true, CONNECT_ONE_SHOT)
+	for c in screens.retry.get_connections():
+		if c["callable"].get_object() == surv.hud:
+			screens.retry.disconnect(c["callable"])         # (restarting would take this scene away)
+	screens.focus = 0
+	_action("ui_accept")
+	_check(again[0] and not paused and screens.view == "", "\"Try again\" always works")
+
+
+func _test_no_answer() -> void:
+	print("With the network gone")
+	await _card(9950)
+	sui.silent = true
+	screens.focus = 1
+	_action("ui_accept")
+	_check(screens.busy != "" and _names()[0] == "Try again", "sending waits")
+	screens.focus = 2
+	_action("ui_accept")
+	_check(screens.view == "board", "the rest of the card still works")
+	_action("ui_cancel")
+	screens.focus = 0
+	await _frames(50)
+	_action("ui_accept")
+	_check(screens.view == "", "and he can play again meanwhile")
+	var late := await SuiLink._ask(0.2, func(_r: SuiLink.Reply) -> void: pass)
+	_check(late == {"ok": false, "error": "no_answer"}, "a question nobody answers ends by itself")
+	sui.silent = false
+
+
+func _test_touch() -> void:
+	print("Fingers and the mouse")
+	await _card(9960)
+	screens._hits = [{"r": Rect2(100, 100, 200, 40), "do": "row:1"}, {"r": Rect2(100, 200, 200, 40), "do": "row:0"}] as Array[Dictionary]
+	var touch := func(at: Vector2, down: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.position = at
+		e.pressed = down
+		screens._unhandled_input(e)
+	touch.call(Vector2(150, 120), true)
+	_check(screens.busy == "", "nothing happens while the finger is down (phones refuse the Google window then)")
+	touch.call(Vector2(150, 220), false)
+	_check(screens.busy == "" and screens.view == "over", "sliding off the row cancels")
+	touch.call(Vector2(150, 120), true)
+	touch.call(Vector2(150, 120), false)
+	_check(screens.busy != "", "letting go on the row does it")
+	await _until(func() -> bool: return screens.busy == "")
+	screens.close()
+
+
+func _test_board_alone() -> void:
+	print("The board from a menu")
+	await SuiLink.sign_out()
+	_check(SuiLink.address() == "", "signed out")
+	var b := ScoreScreens.open_board(self)
+	_check(b.view == "board" and paused, "opens on its own, for guests")
+	await _until(func() -> bool: return b.board_state == "ready")
+	_check(b.entries.size() == 13 and b.entries.all(func(e: Dictionary) -> bool: return not e["you"]), "a guest reads every row")
+	b.back()
+	await _frames(3)
+	_check(not is_instance_valid(b) and not paused, "Back closes it and the game goes on")
+
+
+## Sign-in with no run to send, and Back finding its way home through every screen.
+func _test_sign_in_from_menus() -> void:
+	print("Signing in from a menu")
+	_check(ScoreScreens.account_word() == "Sign in", "a guest's menu entry says Sign in")
+	var a := ScoreScreens.open_sign_in(self)
+	_check(a.view == "sign_in" and a.rows().size() == 2, "opens the list of wallets")
+	a.activate()
+	await _until(func() -> bool: return SuiLink.address() != "" and a.busy == "")
+	var pick := func(what: String) -> void:
+		a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == what)
+		a.activate()
+	_check(a.view == "profile" and a.draft_name == "Tester" and a.rows().any(func(r: Dictionary) -> bool: return r["do"] == "sign_out"),
+		"then shows his profile, with nothing sent")
+	_check(ScoreScreens.account_word() == "Profile", "and the menu entry says so")
+	pick.call("board")
+	_check(a.view == "board", "the board opens from there")
+	await _until(func() -> bool: return a.board_state == "ready")
+	a.activate()
+	_check(a.rows().is_empty() and SuiLink.address() != "", "a habitual Enter on the board doesn't sign him out")
+	a.back()
+	pick.call("sign_out")
+	await _until(func() -> bool: return SuiLink.address() == "" and a.view == "sign_in")
+	_check(a.view == "sign_in" and a.rows().size() == 2, "Sign out brings the list of wallets back")
+	a.show_board()
+	await _until(func() -> bool: return a.board_state == "ready")
+	_check(a.rows()[0]["name"] == "Sign in to take part", "a guest's board offers to sign in")
+	a.activate()
+	_check(a.view == "sign_in", "which opens the list")
+	a.activate()
+	await _until(func() -> bool: return a.view == "board" and a.board_state == "ready")
+	_check(a.entries.any(func(e: Dictionary) -> bool: return e["you"]), "and comes back to the board with his own row marked")
+	a.back()
+	_check(a.view == "sign_in", "Back goes one step at a time")
+	a.back()
+	await _frames(3)
+	_check(not is_instance_valid(a) and not paused, "Back leads out again")
+	await SuiLink.sign_out()
+	await _card(9970)
+	screens.show_board()
+	screens._ask_sign_in(false)
+	screens.back()
+	screens.back()
+	_check(screens.view == "over" and int(screens.run["score"]) == 9970, "from the card to the board to the list, Back still finds the card")
+	screens.close()
+
+
+func _test_controller_sign_in() -> void:
+	print("Signing in with a controller")
+	await SuiLink.sign_out()
+	var press := func(pressed: bool) -> void:
+		var e := InputEventJoypadButton.new()
+		e.button_index = JOY_BUTTON_A
+		e.pressed = pressed
+		root.push_input(e, true)
+	var click := func(at: Vector2) -> void:
+		for down in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.position = at
+			e.pressed = down
+			root.push_input(e, true)
+	var a := ScoreScreens.open_sign_in(self)
+	await _frames(3)
+	press.call(true)
+	press.call(false)
+	_check(a.busy == "" and a.note == ScoreScreens.NEEDS_CLICK, "a button can't open Google, so the game says what to do")
+	click.call(Vector2(900, 600))
+	_check(a.busy != "" and a.note == "", "then a click anywhere opens it")
+	await _until(func() -> bool: return a.busy == "")
+	_check(SuiLink.address() != "", "and he is signed in")
+	await SuiLink.sign_out()
+	a._go("sign_in")
+	press.call(true)
+	_action("ui_accept")
+	await _until(func() -> bool: return a.busy == "")
+	_check(SuiLink.address() != "", "Enter works too")
+	await SuiLink.sign_out()
+	a._go("sign_in")
+	click.call(Vector2(900, 600))
+	_check(a.busy == "", "without a controller press before it, a click beside the list does nothing")
+	a.focus = 1
+	press.call(true)
+	_check(a.busy != "", "other wallets open as before")
+	await _until(func() -> bool: return a.busy == "")
+	a.close()
+	await SuiLink.sign_out()
+
+
+func _key(code: Key, letter := "") -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.unicode = letter.unicode_at(0) if letter != "" else 0
+	e.pressed = true
+	root.push_input(e, true)
+
+
+func _test_profile() -> void:
+	print("The player's profile")
+	await SuiLink.sign_out()
+	sui.profiles = {}
+	await _card(8000)
+	var row := func(what: String) -> void:
+		screens.focus = screens.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == what)
+		_check(screens.focus >= 0, "(there is a row for %s)" % what)
+		screens.activate()
+	row.call("sign_in")
+	screens.activate()
+	await _until(func() -> bool: return screens.view == "profile")
+	_check(screens.view == "profile" and screens._setup and screens.draft_name.length() >= 3, "the first sign-in leads to the setup, with a made-up name (%s)" % screens.draft_name)
+	var first := screens.draft_name
+	row.call("other_name")
+	_check(screens.draft_name != first and screens.draft_name.length() <= SuiLink.NAME_MAX, "another made-up name (%s)" % screens.draft_name)
+	row.call("name")
+	_check(screens.typing, "the name can be typed")
+	for i in 20:
+		_key(KEY_BACKSPACE)
+	for c in "  Wadé  J<\n7":
+		_key(KEY_W if c == "W" else KEY_A, c)
+	_check(screens.draft_name == "Wadé J7" and screens.view == "profile", "letters that move or strike are letters here, odd signs stay out (%s)" % screens.draft_name)
+	for c in "abcdefghijklmnop":
+		_key(KEY_A, c)
+	_check(screens.draft_name.length() == SuiLink.NAME_MAX, "16 letters at most")
+	for i in 20:
+		_key(KEY_BACKSPACE)
+	for c in "Wa":
+		_key(KEY_A, c)
+	_key(KEY_ENTER)
+	_check(not screens.typing, "Enter ends it")
+	row.call("save")
+	_check(screens.note == SuiLink.words("bad_name") and screens.busy == "", "two letters are too few")
+	screens.draft_name = "Snow Tusk"
+	screens.focus = 2
+	_action("ui_left")
+	var face := screens.draft_face
+	_action("ui_right")
+	_check(screens.draft_face == posmod(face + 1, ScoreScreens.FACE_NAMES.size()), "left and right change the picture")
+	screens._hits = [{"r": Rect2(700, 300, 70, 70), "do": "face:14"}] as Array[Dictionary]
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = Vector2(730, 330)
+		e.pressed = down
+		root.push_input(e, true)
+	_check(screens.draft_face == 14, "a click picks one")
+	row.call("save")
+	await _until(func() -> bool: return screens.view == "over" and screens.rank >= 0)
+	_check(screens.rank >= 0 and SuiLink.me["name"] == "Snow Tusk", "saving goes back to the card and sends the score he signed in for")
+	screens.show_board()
+	await _until(func() -> bool: return screens.board_state == "ready")
+	var mine := screens.entries.filter(func(e: Dictionary) -> bool: return e["you"])
+	_check(screens.entries[0]["wave"] == int(sui.entries[0]["waves"]) + 1, "with the wave each one fell in, not the waves cleared")
+	_check(mine.size() == 1 and mine[0]["name"] == "Snow Tusk" and mine[0]["face"] == 14, "the board shows his name and picture")
+	_check(screens.entries.all(func(e: Dictionary) -> bool: return e["face"] >= 0 and e["face"] < SuiLink.FACES), "and everyone else has a picture too")
+	screens.close()
+
+	var a := ScoreScreens.open_sign_in(self)
+	_check(a.view == "profile" and not a._setup and not a.rows().any(func(r: Dictionary) -> bool: return r["do"] == "save"), "later the menu opens the profile, with nothing to save")
+	a._next_face(1)
+	_check(a.rows().any(func(r: Dictionary) -> bool: return r["do"] == "save"), "until something is changed")
+	await _until(func() -> bool: return a.board_state == "ready")
+	sui.fail = "name_refused"
+	a._save_profile()
+	await _until(func() -> bool: return a.busy == "")
+	_check(a.note == SuiLink.words("name_refused") and SuiLink.me["face"] == 14, "a refusal is said, and nothing changes")
+	a._save_profile()
+	await _until(func() -> bool: return a.busy == "")
+	_check(SuiLink.me["face"] == 0 and a.view == "profile", "the second try works")
+	a.close()
+
+	await SuiLink.sign_out()
+	_check(SuiLink.me.is_empty(), "signing out forgets him")
+	sui.profiles = {}
+	await _card(8100)
+	screens._ask_sign_in(true)
+	screens.activate()
+	await _until(func() -> bool: return screens.view == "profile")
+	row.call("skip")
+	await _until(func() -> bool: return screens.rank >= 0)
+	_check(screens.rank >= 0 and _names().has("Choose your name and picture"), "\"Not now\" sends the score too, and the card still offers it")
+	screens.close()
+	await SuiLink.sign_out()
+	await _card(8200)
+	sui.silent = true
+	screens._ask_sign_in(true)
+	screens.back()
+	sui.silent = false
+	screens.close()
+	InputDevice.reset()
+	sui.typed = "Ọlá\n<b>x"
+	_check(SuiLink.name_letter("Ọ") and SuiLink.name_letter("ñ") and not SuiLink.name_letter("<") and not SuiLink.name_letter("你"), "Yoruba's letters are letters")
+
+
+func _test_challenge() -> void:
+	print("A friend's score to beat")
+	await SuiLink.sign_out()
+	_check(ScoreScreens.open_challenge(self) == null, "without a challenge nothing opens")
+	Challenge.pretend = {"target": {"score": 1200.0, "name": "Snow <b>Tusk\n", "face": 5.0}, "answer": "copied"}
+	var t := Challenge.target()
+	_check(t["score"] == 1200 and t["name"] == "Snow bTusk" and t["face"] == 5, "the name is cleaned up again (%s)" % t["name"])
+	var a := ScoreScreens.open_challenge(self)
+	_check(a != null and a.view == "challenge" and a.rows().map(func(r: Dictionary) -> String: return r["do"]) == ["take", "leave"], "it opens once, with a way in and a way out")
+	a.focus = 1
+	a.activate()
+	await _frames(2)
+	_check(not is_instance_valid(a) and ScoreScreens.open_challenge(self) == null, "and not a second time")
+	ScoreScreens._challenge_shown = false
+	var title := TitleScreen.open(self)
+	a = ScoreScreens.open_challenge(self)
+	Sound.listening = true
+	Sound.heard.clear()
+	_key(KEY_DOWN)
+	_key(KEY_UP)
+	_check(a.focus == 0 and Sound.heard == ["ui_move", "ui_move"], "the score screens have the menu's sounds")
+	_key(KEY_ENTER)
+	_check(title.leaving and Sound.heard.back() == "ui_choose", "\"Take it\" starts survival from the main menu")
+	Sound.listening = false
+	title.queue_free()                                 # (before it changes the scene)
+	await _frames(2)
+	surv.hud.show_survival(600, 2)
+	_check((surv.room.get("hud") as StoryHud).objective.ends_with("Beat 1,200"), "the run shows what to beat")
+	surv.hud.show_survival(1200, 2)
+	_check(not surv.hud._beaten, "as many points are not more points")
+	surv.hud.show_survival(1300, 3)
+	await _until(func() -> bool: return surv.hud._banner.text.begins_with("You beat"))
+	_check(surv.hud._banner.text == "You beat Snow bTusk!" and not (surv.room.get("hud") as StoryHud).objective.contains("Beat"), "and says when it is done")
+	await _card(1500)
+	var at := _names().find("Challenge a friend")
+	_check(at > 0, "the card offers to challenge a friend, to guests too")
+	screens.focus = at
+	screens.activate()
+	await _frames(2)
+	_check(screens.note.begins_with("Copied"), "the link is copied")
+	screens.activate(true)
+	_check(screens.note == ScoreScreens.NEEDS_CLICK_LINK and screens._at_click.is_valid(), "a controller is asked for a click or Enter first")
+	screens._at_click.call()
+	await _frames(2)
+	_check(screens.note.begins_with("Copied") and not screens._at_click.is_valid(), "which then copies it")
+	await _card(0)
+	_check(not _names().has("Challenge a friend"), "a run with no points is no challenge")
+	Challenge.pretend = {"target": {"score": -5.0}}
+	_check(Challenge.target().is_empty(), "a senseless number is no challenge")
+	_check([50, 1, 0, -1].map(func(n: int) -> String: return ScoreScreens.versus(n, "Ada's 50")) == ["50 points short of Ada's 50", "1 point short of Ada's 50", "Level with Ada's 50", "You beat Ada's 50!"],
+		"the end card counts the missing points right")
+	Challenge.pretend = {}
+	screens.close()
+
+
+func _test_tips() -> void:
+	print("Tips in the first run")
+	var tips := SurvivalTips.new()
+	root.add_child(tips)
+	tips.start()
+	tips._process(1.7)
+	_check(tips.tip == "attack", "first how to attack")
+	for i in 3:
+		tips._did("attack")
+	tips._process(1.0)
+	_check(tips.tip == "attack", "it stays long enough to read")
+	tips._process(1.5)
+	_check(tips.tip == "" and tips.seen.has("attack"), "and goes once he has done it")
+	tips._did("flash")
+	tips._process(1.3)
+	_check(tips.tip == "roll", "then the roll")
+	tips._process(0.5)
+	tips.stop()
+	_check(tips.tip == "" and tips._alpha == 0.0, "none stays behind the end card, which pauses the game")
+	tips.start()
+	tips._process(1.7)
+	tips._process(SurvivalTips.SHOW + 0.1)
+	tips._process(1.3)
+	_check(tips.tip == "" and tips.seen.has("flash") and not tips._on, "what he found out alone is not explained")
+	var again := SurvivalTips.new()
+	root.add_child(again)
+	again.start()
+	again._process(1.7)
+	_check(again.tip == "", "and the next run is left in peace")
+	InputDevice.reset()
+	_check(SurvivalTips.words("roll")[0] == "Space" and SurvivalTips.words("flash")[0] == "Q", "with the keys he plays with")
+	var touch := TouchControls.active
+	TouchControls.active = true
+	_check(SurvivalTips.TIPS.all(func(row: Array) -> bool: return SurvivalTips.words(row[0]) == PackedStringArray(["", row[2]])), "and none on a phone, which has no keys")
+	TouchControls.active = touch
+	tips.queue_free()
+	again.queue_free()
+	DirAccess.remove_absolute(SurvivalTips.file)
+
+
+func _test_outside_text() -> void:
+	print("Text from outside")
+	_check(SuiLink._plain("a\nb\u202Ec[url]" + "x".repeat(99), 24).length() <= 24, "names are cut short")
+	_check(SuiLink._plain("a\nb\u202Ec", 24) == "abc", "and lose hidden characters")
+	_check(SuiLink._whole("99") == 0 and SuiLink._whole(-5.0) == 0 and SuiLink._whole(7.0) == 7, "numbers must be numbers")
+	_check(ScoreScreens.commas(1234567) == "1,234,567" and ScoreScreens.commas(999) == "999", "big scores get commas")

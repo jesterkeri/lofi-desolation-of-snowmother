@@ -1,0 +1,852 @@
+// Plays the exported game in its own, invisible Chrome and says how it went, so nobody's browser is touched.
+//   node tools/web_probe.mjs <what> [--phone] [--slow=4] [--no=late_title] [--url=http://localhost:4341/] [--out=build/clips]
+// what: loading what a first visit looks like while the files come in (a picture)
+//        menu the living main menu: how long each frame takes
+//        pause New Game, Esc, Save, Main menu, Continue; full screen; coming back from another tab
+//        talk the hunter in his camp, from the first line to the last: by touch with --phone
+//        hunt Survival, The hunt: he runs and strikes for --for=40 seconds, then the map
+//        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend)
+//        again Survival, Start again, a strike; back to the main menu, New Game, a strike: is he drawn the second time too?
+//        full main menu, Settings, Full screen on and off
+//        pad from the first screen on with a (pretend) controller only: the menus, and is there music and sound? --strict: in a browser
+//                that does not count a controller's button as a press
+//        spar by controller alone: up to the hunter in the training yard, his few words, and a bout with him
+//        ice by controller alone: over the frozen lake and back, "Break the ice", one press
+//        boss by controller alone: in through the cleft at the end of the trail, the scene with the hunters, and half a minute of the fight
+//                (--url=...?weak=1: one blow is enough, and it goes on to the last page and the menu)
+//        roll a dodge roll on the snowfield, and a flash step from the same spot
+//        fight starts on the road before the wolves and measures frames while they come
+//        boot where the time goes until the menu is there ("args":["--verbose"] in the page tells more). --shaders: what each one costs
+//        land runs from the hunter's camp out into the open land and lists every frame that took long: does new land hold the game up?
+//        music which song plays in the menu, the village, on the road, with the wolves and in survival, how loud, and how it goes over
+//        sound which effects sound in the menu, the village, on the snow and with the wolves, and how loud the wind, fires and brook are
+//        story the opening on New Game: is the voice there when the words are, does the music play, does Skip work
+//        look pictures of places at hours and in weathers: --spots=1500,1700,23 or 1500,1700,12,rain (several with ;)
+//        first what somebody sees who starts a new game for the first time
+//        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
+//                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
+// --phone: an Android phone lying on its side, with touch. --ipad: an iPad, which calls itself a Mac. --slow=4: a processor four times slower.
+// The profile is thrown away afterwards, and what earlier runs left behind when the next one starts. It stops itself after --most seconds: don't cut it off from outside, or its browser stays open.
+// Three at a time are plenty for one machine. Needs the localhost server (.claude/launch.json, lofi-game-web).
+import { spawn } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const args = process.argv.slice(2);
+const what = args.find((a) => !a.startsWith('--')) || 'menu';
+const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${or}`).split('=').slice(1).join('=');
+const IPAD = args.includes('--ipad');
+const PHONE = IPAD || args.includes('--phone');
+const SLOW = Number(opt('slow', 1));
+const URL_ = opt('url', 'http://localhost:4341/');
+const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
+const TAG = `web_${what}${PHONE ? '_phone' : ''}`;
+const W = IPAD ? 1180 : PHONE ? 844 : 1600;
+const H = IPAD ? 820 : PHONE ? 390 : 900;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+mkdirSync(OUT, { recursive: true });
+sweep();
+const home = mkdtempSync(join(tmpdir(), 'lofi-probe-'));
+const chrome = spawn(CHROME, [
+	'--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--no-default-browser-check',
+	'--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', `--window-size=${W},${H}`, 'about:blank',
+]);
+
+// Cut off from outside (Ctrl+C, a time limit): take the browser along.
+for (const sign of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sign, () => goAway(3));
+
+// Profiles of earlier runs that could not be thrown away (cut off, or the browser still held a file): 300 MB each, 19 GB in one day.
+// A running Chrome holds its "lockfile" open, so it can't be removed: that profile is in use. Young ones may only just be starting.
+function sweep() {
+	let gone = 0;
+	for (const d of readdirSync(tmpdir(), { withFileTypes: true })) {
+		if (!d.isDirectory() || !/^lofi-probe-\w{6}$/.test(d.name)) continue;
+		const old = join(tmpdir(), d.name);
+		try {
+			if (Date.now() - statSync(old).birthtimeMs < 10 * 60 * 1000) continue;
+			rmSync(join(old, 'lockfile'), { force: true });
+			rmSync(old, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
+			gone++;
+		} catch {} // in use: a later run gets it
+	}
+	if (gone) console.log(`(cleared ${gone} old browser profile${gone > 1 ? 's' : ''})`);
+}
+
+function goAway(code) {
+	chrome.once('exit', () => {
+		try {
+			rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+		} catch {}
+		process.exit(code);
+	});
+	chrome.kill();
+	setTimeout(() => process.exit(code), 20000); // (after a heavy run Chrome can take longer than 5 s to close, and its profile stayed behind)
+}
+process.on('uncaughtException', (err) => {
+	console.log('STOPPED:', err.message);
+	goAway(1);
+});
+setTimeout(() => {
+	console.log('TOO LONG, stopped');
+	goAway(2);
+}, Number(opt('most', 100)) * 1000);
+
+const address = await new Promise((ok) => {
+	let said = '';
+	chrome.stderr.on('data', (d) => {
+		said += d;
+		const hit = said.match(/DevTools listening on (ws:\S+)/);
+		if (hit) ok(hit[1]);
+	});
+});
+const ws = new WebSocket(address);
+await new Promise((ok) => (ws.onopen = ok));
+let next = 1;
+const open = new Map();
+const problems = [];
+const said = []; // everything the game wrote, and when (the 'land' probe: with "args":["--verbose"] in the page it names each file as it loads)
+let step = 'loading'; // the last picture taken: where in the run a message came
+ws.onmessage = (m) => {
+	const d = JSON.parse(m.data);
+	if (d.id && open.has(d.id)) {
+		open.get(d.id)(d);
+		open.delete(d.id);
+	}
+	if (d.method === 'Runtime.consoleAPICalled') said.push([d.params.timestamp, d.params.args.map((a) => a.value ?? '').join(' ')]);
+	if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(d.params.type)) {
+		problems.push(`[after ${step}] ${d.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 700)}`);
+	}
+	if (d.method === 'Runtime.exceptionThrown') problems.push(`EXCEPTION ${d.params.exceptionDetails.exception?.description?.slice(0, 6000) || d.params.exceptionDetails.text}`);
+};
+let session;
+const send = (method, params = {}) =>
+	new Promise((ok, no) => {
+		const id = next++;
+		open.set(id, (d) => (d.error ? no(new Error(`${method}: ${d.error.message}`)) : ok(d.result)));
+		ws.send(JSON.stringify({ id, method, params, ...(session ? { sessionId: session } : {}) }));
+	});
+const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, width: W, height: H });
+session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+const js = async (code, touched = true) => { // touched: the browser takes it for the player's own press, as it does for a click
+	const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: touched });
+	if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+	return r.result.value;
+};
+await send('Page.enable');
+await send('Runtime.enable');
+if (!PHONE) await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+if (PHONE) {
+	await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2.6, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } });
+	await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+	if (IPAD) await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15', platform: 'MacIntel' });
+	else await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', platform: 'Android' });
+}
+// --no=late_title: that file never arrives (what does it cost?)
+if (opt('no', '')) {
+	await send('Network.enable');
+	await send('Network.setBlockedURLs', { urls: [`*${opt('no', '')}*`] });
+}
+if (what === 'cost') {
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+		(() => { const P = WebGL2RenderingContext.prototype; window.__ask = {}; const names = {};
+			for (const k in P) { try { const v = P[k]; if (typeof v === 'number' && !(v in names)) names[v] = k; } catch {} }
+			for (const f of ['getParameter', 'getSyncParameter', 'getError', 'clientWaitSync', 'getBufferSubData', 'readPixels', 'finish', 'getQueryParameter', 'checkFramebufferStatus', 'getInternalformatParameter']) {
+				const real = P[f]; if (!real) continue;
+				P[f] = function (...a) { const t = performance.now(); const r = real.apply(this, a); const d = performance.now() - t;
+					const k = f + ' ' + (f === 'getParameter' ? names[a[0]] || a[0] : ''); const o = __ask[k] ||= { n: 0, ms: 0, stack: '' }; o.n++; o.ms += d; if (!o.stack || (o.n === 50)) o.stack = new Error().stack.split('\\n').slice(2, 9).map((s) => s.trim().replace(/https?:[^ )]*\\//g, '')).join(' < '); return r; }; } })();` });
+}
+if (['pad', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+		window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+		navigator.getGamepads = () => [window.__pad, null, null, null];` });
+}
+// how long the game works on each frame, and how far apart the frames are
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.requestAnimationFrame.bind(window); window.__f = []; window.requestAnimationFrame = (cb) => real((t) => { const a = performance.now(); cb(t); __f.push([t, performance.now() - a]); if (__f.length > 6000) __f.shift(); }); })()` });
+
+// --shaders: how long the browser takes over each shader program the engine makes
+if (args.includes('--shaders')) {
+	await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+		const P = WebGL2RenderingContext.prototype, src = new WeakMap(), of = new WeakMap(), cost = new WeakMap(); window.__sh = [];
+		const timed = (name, pick) => { const real = P[name]; P[name] = function (...a) { const t = performance.now(); const r = real.apply(this, a); const d = performance.now() - t; pick(d, a, r); return r; }; };
+		const add = (p, d, what) => { let c = cost.get(p); if (!c) { c = { ms: 0, by: {}, at: performance.now(), v: '', f: '' }; cost.set(p, c); __sh.push(c); } c.ms += d; c.by[what] = (c.by[what] || 0) + d; return c; };
+		timed('shaderSource', (d, a) => src.set(a[0], a[1]));
+		timed('attachShader', (d, a) => { const c = add(a[0], d, 'attach'); const s = src.get(a[1]) || ''; if (/gl_Position/.test(s)) c.v = s; else c.f = s; of.set(a[1], a[0]); });
+		timed('compileShader', (d, a) => src.set(a[0], (src.get(a[0]) || '') + '\\n//compile ' + d.toFixed(0)));
+		for (const n of ['linkProgram', 'getProgramParameter', 'getProgramInfoLog', 'useProgram', 'getUniformLocation', 'getUniformBlockIndex']) timed(n, (d, a) => a[0] && add(a[0], d, n));
+		window.__other = {}; for (const n of ['getShaderParameter', 'getShaderInfoLog', 'texImage2D', 'texSubImage2D', 'compressedTexImage2D', 'drawArraysInstanced', 'drawElementsInstanced', 'drawArrays', 'readPixels', 'bufferData', 'clientWaitSync', 'getError', 'checkFramebufferStatus', 'generateMipmap']) timed(n, (d) => { __other[n] = (__other[n] || 0) + d; });
+	})()` });
+}
+
+const picture = async (name) => {
+	step = name;
+	const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+	writeFileSync(join(OUT, `${TAG}_${name}.jpg`), Buffer.from(data, 'base64'));
+};
+const key = async (name, code, vk) => {
+	for (const type of ['keyDown', 'keyUp']) {
+		await send('Input.dispatchKeyEvent', { type, key: name, code, windowsVirtualKeyCode: vk });
+		await wait(70);
+	}
+	await wait(250);
+};
+const press = async (x, y) => {
+	if (PHONE) {
+		await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+		await wait(60);
+		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	} else {
+		await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+		await wait(60);
+		await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+		await wait(60);
+		await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+	}
+	await wait(350);
+};
+/** Frames for some seconds: gaps and work in ms. */
+async function frames(label, seconds) {
+	await js('window.__f.length = 0');
+	await wait(seconds * 1000);
+	const f = await js('window.__f.slice(1)');
+	const q = (a, p) => a.sort((x, y) => x - y)[Math.floor((a.length - 1) * p)]?.toFixed(1);
+	const gaps = f.slice(1).map((x, i) => x[0] - f[i][0]);
+	const work = f.map((x) => x[1]);
+	console.log(`${label}: ${(f.length / seconds).toFixed(0)} frames a second | gap p50 ${q(gaps, 0.5)} p95 ${q(gaps, 0.95)} worst ${q(gaps, 1)} ms | work p50 ${q(work, 0.5)} p95 ${q(work, 0.95)} worst ${q(work, 1)} ms`);
+}
+/** The pretend controller. Chrome counts a real one's button as the player's press, though the page gets no event: so does js() here. */
+const hit = async (button, held = 130) => {
+	for (const v of [1, 0]) {
+		await js(`__pad.buttons[${button}] = { pressed: ${!!v}, touched: ${!!v}, value: ${v} }; __pad.timestamp = performance.now(); 1`, !args.includes('--strict'));
+		await wait(held);
+	}
+	await wait(350);
+};
+/** Loads the page and waits for its own "ready". byPad: nobody touches a key or the mouse. */
+async function start(url, byPad = false) {
+	const t = Date.now();
+	let told = 0;
+	await send('Page.navigate', { url });
+	for (;;) {
+		await wait(200);
+		const [c, says] = await js("(() => { const l = document.getElementById('load'); return l ? [l.className, document.getElementById('load-text').textContent] : [document.readyState === 'complete' && window.LofiLoader ? 'removed' : '', '']; })()", false).catch(() => ['', '']);
+		if (Date.now() - t > told + 15000) {
+			told = Date.now() - t;
+			console.log(`  after ${Math.round(told / 1000)} s: ${says}`);
+		}
+		if (/gone|removed|ready|failed/.test(c)) {
+			console.log(`${c === 'failed' ? 'FAILED' : 'ready'} after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+			if (c === 'ready' && !byPad) await press(W / 2, H / 2);
+			if (c === 'ready' && byPad) {
+				await hit(0);
+				const still = await js("document.getElementById('load') && !document.getElementById('load').classList.contains('gone') ? document.getElementById('load-text').textContent : ''", false);
+				if (still) {
+					console.log(`  after the controller's button the page says: ${still}`);
+					await picture('0_no_sound_yet');
+					await hit(0);
+				}
+			}
+			break;
+		}
+	}
+	if (SLOW > 1) await send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+	await wait(1500);
+}
+
+/** Waits until a later file is there; says how long that took. */
+async function here(name) {
+	const t = Date.now();
+	while ((await js(`LofiLoader.progress('${name}')`, false)) !== 1) await wait(200);
+	console.log(`${name} was there after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+}
+
+// where the main menu's words are (title_screen.gd): the painting covers the screen, first word at 478, one every 50 / 58
+function word(i, rows) {
+	const vh = 720;
+	const vw = Math.max((W / H) * vh, 1280);
+	const k = Math.max(vw / 1536, vh / 1024);
+	const top = (vh - 1024 * k) * 0.45 + 478 * k;
+	const step = Math.min(PHONE ? 58 : 50, (vh - 34 - top) / rows);
+	return [((vw - 1536 * k) / 2 + 740 * k) * (W / vw), (top + step * i) * (H / vh)];
+}
+// a row of the pause menu (pause_menu.gd): one block, centred on the height
+const row = (i, rows) => [200 * (H / 720), ((720 - (96 + (rows - 1) * 47)) / 2 + 78 + 47 * i) * (H / 720)];
+
+try {
+	const gl = "(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })()";
+	console.log(`${W}x${H}${PHONE ? ' phone' : ''}, processor ${SLOW}x slower | ${await js(gl)}`);
+	if (what === 'loading') {
+		await send('Network.enable');
+		await send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 12e6, uploadThroughput: 5e6 });
+		await send('Page.navigate', { url: URL_ });
+		await wait(5200);
+		await picture('1');
+		await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+		while (!/gone|ready|failed/.test(await js("document.getElementById('load')?.className || 'gone'", false))) await wait(40);
+		await wait(900);
+		await picture('2_press_any_key');
+		await press(W / 2, H / 2);
+		await picture('2_hand_over');
+		await wait(1400);
+		await picture('3_menu');
+	}
+	if (what === 'menu') {
+		await start(URL_);
+		await frames('menu', 10);
+		await picture('1');
+	}
+	if (what === 'pause') {
+		await start(URL_);
+		await press(...word(0, 4));                          // New Game (no save yet, and no sign-in on localhost)
+		await wait(1600);
+		await picture('1_playing');
+		if (PHONE) await press(0.885 * W, 0.072 * H);
+		else await key('Escape', 'Escape', 27);
+		await picture('2_menu');
+		await press(...row(1, 4));
+		await picture('3_saved');
+		console.log('saved file:', await js("new Promise((ok) => { const r = indexedDB.open('/userfs'); r.onsuccess = () => { const s = r.result.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys(); s.onsuccess = () => ok(s.result.filter((k) => /progress/.test(k)).join(' ')); }; r.onerror = () => ok('none'); setTimeout(() => ok('no answer'), 3000); })"));
+		await press(...row(3, 4));
+		await wait(2500);
+		await picture('4_main_menu');
+		await press(...word(0, 5));
+		await wait(1800);
+		await picture('5_continued');
+		await js("Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; const t = performance.now(); while (performance.now() - t < 1300); 1");
+		await wait(700);
+		await picture('6_was_away');
+	}
+	if (what === 'talk') {                                   // the hunter at his fire: on a phone with the Talk button and taps, else with E
+		await start(`${URL_}${URL_.includes('?') ? '&' : '?'}at=11130,330&hour=12`);
+		const heard = async () => JSON.parse(await js('LofiSound.state()')).heard?.talk_deep || 0;
+		await wait(1500);
+		await picture('0_beside_him');
+		if (PHONE) await press(W - 424 * (H / 720), H - 218 * (H / 720));
+		else await key('e', 'KeyE', 69);
+		await wait(600);
+		const first = await heard();
+		await picture('1_first_line');
+		let last = first;
+		for (let i = 0; i < 40; i += 1) {
+			if (PHONE) await press(W * 0.6, H * 0.5);
+			else await key('e', 'KeyE', 69);
+			await wait(250);
+			last = await heard();
+			if (i === 5) await picture('2_later');
+		}
+		await picture('3_after');
+		console.log(first === 0 ? 'NOBODY SPOKE' : `lines spoken after the first press ${first}, after forty more ${last}${last <= first ? ': STUCK' : ''}`);
+	}
+	const survival = async (which = 0) => {                  // Survival, and there the yard (0) or the hunt (1)
+		await press(...word(1, 4));
+		await wait(350);
+		await press(...word(which, 3));
+	};
+	if (what === 'hunt') {
+		await start(URL_);
+		await survival(1);
+		await wait(2500);
+		await picture('1_begins');
+		await js('window.__f.length = 0');
+		const until = Date.now() + Number(opt('for', 40)) * 1000;
+		for (let i = 0; Date.now() < until; i += 1) {        // he runs in a wide circle, striking
+			const [k, code, vk] = [['d', 'KeyD', 68], ['w', 'KeyW', 87], ['a', 'KeyA', 65], ['s', 'KeyS', 83]][Math.floor(i / 5) % 4];
+			await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk });
+			await key('j', 'KeyJ', 74);
+			await wait(170);
+			await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+			if (i % 40 === 39) await picture(`2_hunted_${(i + 1) / 40}`);
+		}
+		const f = await js('window.__f.slice(1)');
+		const gaps = f.slice(1).map((x, i) => x[0] - f[i][0]).sort((a, b) => a - b);
+		console.log(`the hunt: ${(f.length / ((f[f.length - 1][0] - f[0][0]) / 1000)).toFixed(0)} frames a second, 95 of 100 under ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, the longest ${gaps.slice(-4).map((g) => g.toFixed(0)).join(', ')} ms`);
+		await key('m', 'KeyM', 77);
+		await wait(900);
+		await picture('3_map');
+	}
+	if (what === 'wave') {
+		await start(URL_);
+		const t0 = Date.now();
+		if (!URL_.includes('beat=')) await survival();
+		else await picture('0_asked');
+		let there = false;
+		for (let n = 0; Date.now() - t0 < 60000; n += 1) {
+			await wait(150);
+			if (URL_.includes('beat=') && n === 8) await key('Enter', 'Enter', 13); // the challenge card
+			const heard = JSON.parse(await js('LofiSound.state()')).heard || {};
+			if (heard.wave) {
+				there = true;
+				break;
+			}
+		}
+		console.log(there ? `the first wave comes ${((Date.now() - t0) / 1000).toFixed(1)} s after choosing Survival` : 'NO WAVE within a minute');
+		await wait(2500);
+		await picture('1_first_wave');
+	}
+	if (what === 'again') {
+		await start(URL_);
+		await survival();
+		await wait(3500);
+		await key('Escape', 'Escape', 27);
+		await press(...row(1, 3));
+		await picture('1_asks');
+		await press(...row(1, 3));
+		await wait(3500);
+		const strike = async (name) => {
+			await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'j', code: 'KeyJ', windowsVirtualKeyCode: 74 });
+			await wait(130);
+			await picture(name);
+			await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'j', code: 'KeyJ', windowsVirtualKeyCode: 74 });
+			await wait(1500);
+		};
+		await strike('2_strike_second_run');
+		await key('Escape', 'Escape', 27);
+		await press(...row(2, 3));
+		await press(...row(2, 3));
+		await wait(2500);
+		await picture('3_main_menu');
+		await press(...word(0, 4));
+		await wait(2500);
+		await strike('4_strike_in_the_village');
+	}
+	if (what === 'full') {
+		await start(URL_);
+		await press(...word(2, 4));                          // Leaderboard
+		await wait(500);
+		await picture('0_board');
+		if (PHONE) await press(W - 0.12 * H, H * 0.915);
+		else await key('Escape', 'Escape', 27);
+		await press(...word(3, 4));                          // Settings
+		await picture('1_settings');
+		for (const now of ['on', 'off']) {
+			await press(...row(2, PHONE ? 5 : 4));
+			await wait(700);
+			console.log(`pressed: the page says "${await js("LofiLoader.full()")}" (should be ${now}), really full: ${await js('!!document.fullscreenElement')}`);
+			await picture(`2_${now}`);
+		}
+	}
+	if (what === 'pad') {
+		const [A, B, DOWN, START] = [0, 1, 13, 9];
+		const ears = async (label) => console.log(`${label}: ${await js('LofiMusic.state()', false)} | heard at ${await js('LofiMusic.listen()', false)} dB | effects loaded: ${await js('JSON.parse(LofiSound.state()).loaded', false)}`);
+		await start(URL_, true);
+		await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await wait(3500);
+		await ears('in the menu, by controller alone');
+		await picture('0_menu');
+		await hit(DOWN);
+		await hit(DOWN);
+		await hit(DOWN);
+		await hit(A);
+		await picture('1_settings_by_A');
+		await hit(B);
+		for (let i = 0; i < 3; i += 1) await hit(12);         // up again to New Game
+		await hit(A);
+		await wait(4500);
+		await ears('in the village');
+		await picture('2_new_game_by_A');
+		await hit(START);
+		await hit(DOWN);
+		await hit(A);
+		await picture('3_saved_by_A');
+		await hit(B);
+		await wait(300);
+		await picture('4_back_by_B');
+	}
+	if (what === 'spar') {
+		const [A, X, Y] = [0, 2, 3];
+		await start(`${URL_}?at=3720,-190&hour=12`);
+		await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await here('late_spar.pck');                          // his drawings are only fetched now that Lofi is near him
+		await wait(3500);
+		await picture('1_prompt');
+		await hit(Y);
+		await wait(900);
+		await picture('2_words');
+		for (let i = 0; i < 6; i += 1) await hit(A);
+		await js('window.__f.length = 0');
+		await wait(1900);
+		await picture('3_bout');
+		for (let i = 0; i < 10; i += 1) await hit(X, 60);
+		await picture('4_strikes');
+		const f = await js('window.__f.slice(1)');
+		const gaps = f.slice(1).map((x, i) => x[0] - f[i][0]).sort((a, b) => a - b);
+		console.log(`in the bout: ${(f.length / ((f[f.length - 1][0] - f[0][0]) / 1000)).toFixed(0)} frames a second, half of them under ${gaps[Math.floor(gaps.length / 2)].toFixed(0)} ms, the longest ${gaps.slice(-3).map((g) => g.toFixed(0)).join(', ')} ms | effects ${await js('LofiSound.state()', false)}`);
+		await wait(4000);
+		await picture('5_later');
+	}
+	if (what === 'cost') {                                    // --at=6900,1150: what the page's processor time goes into while he stands there (V8's own profiler)
+		await start(`${URL_}?at=${opt('at', '6900,1150')}&hour=12`);
+		await wait(6000);
+		await js('for (const k in __ask) __ask[k] = { n: 0, ms: 0, stack: "" }; window.__f.length = 0; 1', false);
+		await wait(4000);
+		const [ask, n] = await js('[__ask, window.__f.length]', false);
+		for (const [k, o] of Object.entries(ask).filter(([, o]) => o.n).sort((a, b) => b[1].ms - a[1].ms)) console.log(`${k}: ${(o.n / n).toFixed(1)} times a frame, ${(o.ms / n).toFixed(2)} ms a frame | ${o.stack.slice(0, 420)}`);
+		await frames('frames', 4);
+		await send('Profiler.enable');
+		await send('Profiler.setSamplingInterval', { interval: 200 });
+		await send('Profiler.start');
+		await wait(5000);
+		const { profile } = await send('Profiler.stop');
+		const self = new Map();
+		const step = (profile.endTime - profile.startTime) / profile.samples.length;
+		const by = new Map(profile.nodes.map((n) => [n.id, n]));
+		for (const id of profile.samples) {
+			const c = by.get(id).callFrame;
+			const k = `${c.functionName || '(no name)'} ${c.url.split('/').pop().split('?')[0]}`;
+			self.set(k, (self.get(k) || 0) + step / 1000);
+		}
+		const all = [...self.values()].reduce((a, b) => a + b, 0);
+		for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, Number(opt('top', 34)))) console.log(`${((v / all) * 100).toFixed(1).padStart(5)}%  ${k}`);
+	}
+	if (what === 'boss') {
+		const push = (x, y) => js(`__pad.axes[0] = ${x}; __pad.axes[1] = ${y}; __pad.timestamp = performance.now(); 1`, false);
+		const song = async () => JSON.parse(await js('LofiMusic.state()', false));
+		const tell = async (label) => {
+			const f = await js('window.__f.slice(1)');
+			const gaps = f.slice(1).map((x, i) => x[0] - f[i][0]).sort((a, b) => a - b);
+			console.log(`${label}: ${(f.length / ((f[f.length - 1][0] - f[0][0]) / 1000)).toFixed(0)} frames a second, half of them under ${gaps[Math.floor(gaps.length / 2)].toFixed(0)} ms, 95 of 100 under ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, the longest ${gaps.slice(-4).map((g) => g.toFixed(0)).join(', ')} ms`);
+		};
+		await start(`${URL_}${URL_.includes('?') ? '&' : '?'}at=18214,-4572&hour=12`);
+		await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		for (const f of ['late_open.pck', 'late_arena.pck', 'late_mammoth.pck', 'late_band.pck']) await here(f);
+		await js('window.__f.length = 0');
+		await wait(5000);                                     // the drawings are unpacked, a page every few frames
+		await tell('while the drawings are unpacked');
+		await picture('1_cleft');
+		const t = Date.now();
+		for (let i = 0; i < 12; i += 1) {                    // "Go in"; as long as something is still loading it says so
+			await hit(3);
+			await wait(1400);
+			if ((await song()).want === 'boss') break;
+		}
+		console.log(`in after ${((Date.now() - t) / 1000).toFixed(1)} s, the music: ${JSON.stringify(await song()).slice(0, 160)}`);
+		await js('window.__f.length = 0');
+		await wait(900);
+		await picture('2_scene');
+		await wait(2100);
+		await picture('3_scene');
+		await wait(2300);
+		await picture('4_scene');
+		await wait(2300);
+		await picture('5_scene');
+		await wait(4200);
+		await tell('the scene');
+		await picture('6_fight');
+		await js('window.__f.length = 0');
+		const until = Date.now() + Number(opt('fight', 25)) * 1000;
+		for (let i = 0; Date.now() < until; i += 1) {        // round it, striking
+			await push(Math.cos(i * 0.9), Math.sin(i * 0.9));
+			await hit(2, 60);
+			if (i % 14 === 13) await picture(`7_fight_${(i + 1) / 14}`);
+		}
+		await push(0, 0);
+		await tell('the fight');
+		await picture('8_later');
+		if (URL_.includes('weak=1')) {                       // one blow was enough: it lies there, and then the last page
+			for (let i = 0; i < 80 && (await song()).want !== 'title'; i += 1) await wait(250);
+			await wait(3500);
+			await picture('9_last_page');
+			await hit(0);
+			await wait(3000);
+			await picture('10_main_menu');
+		}
+	}
+	if (what === 'ice') {
+		const push = async (x, y, ms) => {
+			await js(`__pad.axes[0] = ${x}; __pad.axes[1] = ${y}; __pad.timestamp = performance.now(); 1`, false);
+			await wait(ms);
+		};
+		await start(`${URL_}?at=15840,905&hour=12`);
+		await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await here('late_open.pck');
+		await wait(5000);                                     // the land and the ice come into the picture
+		await push(-1, 0, 1100);
+		await push(0, 0, 60);
+		await picture('1_on_the_ice');
+		await push(1, 0, 1050);
+		await push(0, 0, 500);
+		await picture('2_prompt');
+		await js('window.__f.length = 0');
+		await hit(3, 80);
+		await wait(250);
+		await picture('3_slam');
+		await wait(1300);
+		await picture('4_breaking');
+		await wait(3000);
+		await picture('5_open_water');
+		const f = await js('window.__f.slice(1)');
+		const gaps = f.slice(1).map((x, i) => x[0] - f[i][0]).sort((a, b) => a - b);
+		console.log(`while it breaks: ${(f.length / ((f[f.length - 1][0] - f[0][0]) / 1000)).toFixed(0)} frames a second, the longest ${gaps.slice(-3).map((g) => g.toFixed(0)).join(', ')} ms | heard ${JSON.stringify(JSON.parse(await js('LofiSound.state()', false)).heard)}`);
+	}
+	if (what === 'roll') {
+		for (const [name, k, code, vk] of [['roll', ' ', 'Space', 32], ['flash', 'q', 'KeyQ', 81]]) {
+			await start(`${URL_}?at=5450,1700`);
+			await wait(1200);
+			await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+			await wait(500);
+			await picture(`${name}_1`);
+			await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk });
+			await wait(550);
+			await picture(`${name}_2`);
+			await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+			await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		}
+	}
+	if (what === 'music') {
+		const song = async (label) => {
+			const s = JSON.parse(await js('LofiMusic.state()'));
+			console.log(`${label.padEnd(34)} ${JSON.stringify(s)} ${s.now ? `${await js('LofiMusic.listen()')} dB` : ''}`);
+			return s;
+		};
+		const until = async (label, name, seconds) => {
+			for (let i = 0; i < seconds * 4; i += 1) {
+				if (JSON.parse(await js('LofiMusic.state()')).now === name) break;
+				await wait(250);
+			}
+			await wait(1200);
+			const s = await song(label);
+			if (s.now !== name) console.log(`   !! should be "${name}"`);
+		};
+		await start(URL_);
+		await song('main menu, nothing touched yet');
+		await press(60, 60);
+		await until('main menu, after a click', 'title', 8);
+		await press(...word(3, 4));                          // Settings
+		await picture('1_settings');
+		await press(...row(1, 4));                           // Music
+		await picture('2_a_step_quieter');
+		await song('one step quieter');
+		for (let i = 0; i < 5; i += 1) await press(...row(1, 4));
+		await song('all the way round');
+		await key('Escape', 'Escape', 27);
+		await press(...word(0, 4));                          // New Game
+		await until('the village', 'village', 8);
+		await key('Escape', 'Escape', 27);
+		await wait(2500);
+		await song('its menu open (softer)');
+		await key('Escape', 'Escape', 27);
+		await start(`${URL_}?at=6650,1150`);
+		await key('w', 'KeyW', 87);
+		await until('on the road', 'explore', 8);
+		await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		await until('the wolves have seen him', 'fight', 12);
+		await picture('3_wolves');
+		await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		await until('he is down (silence), or they are', JSON.parse(await js('LofiMusic.state()')).want === 'fight' ? '' : 'explore', 45);
+		await picture('4_after');
+		await start(`${URL_}?at=6300,1150`);
+		await key('w', 'KeyW', 87);
+		await until('on the road again', 'explore', 8);
+		const first = JSON.parse(await js('LofiMusic.state()')).song;
+		await js('LofiMusic.skip(14); 1');
+		for (let i = 0; i < 5; i += 1) {
+			await wait(3500);
+			await song(i ? '  ' : 'the end of the song comes near');
+		}
+		const then = JSON.parse(await js('LofiMusic.state()')).song;
+		console.log(then === first ? '   !! the next song did not come' : `one song gave way to the next: ${first} to ${then}`);
+	}
+	if (what === 'sound') {
+		const say = async (label) => console.log(`${label.padEnd(26)} ${await js('LofiSound.state()')}`);
+		await start(URL_);
+		await press(60, 60);
+		await wait(2500);
+		for (const dir of [['ArrowDown', 40], ['ArrowUp', 38]]) await key(dir[0], dir[0], dir[1]);
+		await say('main menu');
+		await press(...word(0, 4));                          // New Game
+		await wait(1500);
+		await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		await wait(1500);
+		await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		await say('running in the village');
+		await key('Escape', 'Escape', 27);
+		await picture('1_menu');
+		await key('Escape', 'Escape', 27);
+		await start(`${URL_}?at=6650,1150`);
+		await key('w', 'KeyW', 87);
+		await wait(2500);
+		await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		await wait(3500);
+		await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+		for (let i = 0; i < 26; i += 1) await key('j', 'KeyJ', 74);
+		await say('with the wolves');
+		await frames('and the frames meanwhile', 4);
+		await js("LofiSound.play('slam'); LofiMusic.dip(0.4, 0.5); 1");
+		await say('after it');
+	}
+	if (what === 'story') {
+		await start(URL_);
+		await press(60, 60);
+		await wait(1500);
+		await press(...word(0, 4));                          // New Game
+		const t0 = Date.now();
+		const now = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(5);
+		for (const at of (opt('at', '2.5,7,10,21,23,36')).split(',')) {
+			await wait(Math.max(0, +at * 1000 - (Date.now() - t0)));
+			const heard = await js('LofiMusic.listen(300)');
+			console.log(`${now()} s  music ${JSON.parse(await js('LofiMusic.state()')).song || '-'}  sound ${JSON.stringify(heard)} dB  ${await js('LofiSound.state()')}`);
+			await picture(`story_${at}`);
+		}
+		await frames('frames in the opening', 2);
+		await key(' ', 'Space', 32);
+		await wait(1700);
+		console.log(`${now()} s  after a press: ${await js('LofiSound.state()')}`);
+		await picture('story_next');
+		await key('Escape', 'Escape', 27);
+		await wait(2600);
+		console.log(`${now()} s  after Skip: music ${JSON.parse(await js('LofiMusic.state()')).song}  ${await js('LofiSound.state()')}`);
+		await picture('story_game');
+	}
+	if (what === 'look') {
+		for (const [i, spot] of opt('spots', '1500,1700,23').split(';').entries()) {
+			const [x, y, hour, weather] = spot.split(',');
+			await start(`${URL_}?at=${x},${y}&hour=${hour}${weather ? `&weather=${weather}` : ''}`);
+			await key('w', 'KeyW', 87);
+			await wait(weather ? 7000 : 1200);
+			await picture(`${i}_${x}_${y}_${hour}${weather || ''}`);
+			if (i === 0) await frames('frames', 2);
+		}
+	}
+	if (what === 'first') {
+		await start(URL_);
+		await press(...word(0, 4));                          // New Game
+		await wait(2600);
+		await picture('1_begin');
+		const run = async (k, code, vk, ms) => {
+			await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk });
+			await wait(ms);
+			await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+		};
+		await run('d', 'KeyD', 68, 1700);
+		await wait(900);
+		await picture('2_the_way');
+		await start(`${URL_}?at=3380,190`);
+		await run('d', 'KeyD', 68, 120);
+		await wait(1500);
+		await picture('3_the_dummy');
+		for (let i = 0; i < 16; i += 1) await run('j', 'KeyJ', 74, 90);
+		await wait(1500);
+		await picture('4_after_it');
+		await start(`${URL_}?at=6900,1150`);
+		await run('d', 'KeyD', 68, 1200);
+		await wait(500);
+		await picture('5_the_wolf');
+	}
+	if (what === 'soak') {
+		// the engine's memory: whichever WebAssembly memory it makes or brings
+		await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const M = WebAssembly.Memory; window.__mem = []; WebAssembly.Memory = function (d) { const m = new M(d); __mem.push(m); return m; }; WebAssembly.Memory.prototype = M.prototype;
+			const I = WebAssembly.instantiate; WebAssembly.instantiate = async (...a) => { const r = await I(...a); const e = (r.instance || r).exports; for (const k in e) if (e[k] instanceof M) __mem.push(e[k]); return r; };
+			const S = WebAssembly.instantiateStreaming; WebAssembly.instantiateStreaming = async (...a) => { const r = await S(...a); for (const k in r.instance.exports) if (r.instance.exports[k] instanceof M) __mem.push(r.instance.exports[k]); return r; };
+			window.__lost = 0; addEventListener('webglcontextlost', () => { __lost += 1; }, true); window.__errors = 0; const E = console.error.bind(console); console.error = (...a) => { __errors += 1; E(...a); }; })()` });
+		await start(URL_);
+		await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1");
+		await survival();                                    // from there the robot plays
+		const began = Date.now();
+		const minutes = Number(opt('minutes', 5));
+		let was = -1;
+		let still = 0;
+		let shown = 0;
+		while (Date.now() - began < minutes * 60000) {
+			await wait(5000);
+			const look = js("({ ...(window.__soak || {}), ticks: __f.length ? __f[__f.length - 1][0] : 0, mem: Math.round(Math.max(0, ...__mem.map((m) => m.buffer.byteLength)) / 1e6), heap: Math.round(performance.memory.usedJSHeapSize / 1e6), lost: __lost, errors: __errors })");
+			const s = await Promise.race([look, wait(12000).then(() => null)]);
+			if (!s) {
+				console.log(`!! the page has not answered for 12 s, ${Math.round((Date.now() - began) / 1000)} s into the fight: it is stuck in a loop`);
+				await send('Debugger.enable').catch(() => {});
+				break;
+			}
+			still = s.frames === was ? still + 1 : 0;
+			was = s.frames;
+			if (still === 3 || Date.now() - began > shown + 30000) {
+				shown = Date.now() - began;
+				await js('window.__f.length > 1200 && window.__f.splice(0, __f.length - 1200); 1');
+				const f = await js('window.__f.slice(-600)');
+				const work = f.map((x) => x[1]).sort((a, b) => a - b);
+				console.log(`${still === 3 ? `!! STOPPED while "${s.doing}"${s.paused ? ', paused' : ''}, time scale ${s.scale}: ` : ''}${Math.round(shown / 1000)} s: wave ${s.wave}, ${s.kills} beaten, ${s.alive} alive, frame ${s.frames}, work p50 ${work[Math.floor(work.length / 2)]?.toFixed(1)} worst ${work[work.length - 1]?.toFixed(0)} ms | engine ${s.mem} MB, page ${s.heap} MB, pictures ${Math.round((s.video || 0) / 1e6)} MB, nodes ${s.nodes}, objects ${s.objects} | errors ${s.errors}, graphics lost ${s.lost}${s.bad?.length ? ` | ${s.bad.join(' ; ')}` : ''}`);
+				if (still === 3) {
+					await picture('stopped');
+					break;
+				}
+			}
+			if (args.includes('--hide') && Math.random() < 0.12) {
+				const { windowId } = await send('Browser.getWindowForTarget', { targetId }).catch(() => ({}));
+				if (windowId) {
+					await send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
+					await wait(2500);
+					await send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
+				}
+			}
+		}
+		await picture('end').catch(() => {});
+	}
+	if (what === 'boot') {
+		const t0 = Date.now();
+		await start(URL_);
+		const s = said.filter((x) => x[0] >= t0);
+		const name = (x) => x.replace(/ remapped.*/, '').replace('res://', '').slice(0, 110);
+		const kinds = {};
+		let last = s.length ? s[0][0] : 0;
+		const gaps = [];
+		for (const [t, m] of s) {
+			const d = t - last;
+			const k = m.startsWith('BasisU') || /ctex|\.png|\.webp/.test(m) ? 'pictures' : /\.gd\b/.test(m) ? 'scripts' : /\.tscn|\.scn/.test(m) ? 'scenes' : /shader/i.test(m) ? 'shaders' : 'other';
+			kinds[k] = (kinds[k] || 0) + d;
+			gaps.push([d, t - t0, m]);
+			last = t;
+		}
+		console.log(`the game's first word after ${((s[0]?.[0] - t0) / 1000).toFixed(1)} s, its last before the menu after ${((last - t0) / 1000).toFixed(1)} s, ${s.length} lines`);
+		if (args.includes('--shaders')) {
+			const sh = await js("__sh.map((c) => ({ ms: c.ms, at: c.at, by: c.by, v: c.v.length, f: c.f.length, head: (c.v + c.f).replace(/#version.*|precision .*|#extension.*/g, '').match(/#define [A-Z_0-9]+/g)?.slice(0, 14).join(' ').replaceAll('#define ', '') })).sort((a, b) => b.ms - a.ms)");
+			console.log(`${sh.length} shader programs, ${(sh.reduce((n, c) => n + c.ms, 0) / 1000).toFixed(1)} s in all; other calls: ${await js("Object.entries(__other).filter((x) => x[1] > 20).map(([k, v]) => k + ' ' + v.toFixed(0) + ' ms').join(', ')")}`);
+			for (const c of sh.slice(0, 16)) console.log(`  ${c.ms.toFixed(0).padStart(5)} ms  ${Object.entries(c.by).filter((x) => x[1] > 3).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' ')}  (${c.v} + ${c.f} letters) ${c.head}`);
+		}
+		if (args.includes('--all')) for (const [t, m] of s) console.log(`${((t - t0) / 1000).toFixed(2)} ${name(m)}`);
+		console.log(`between the lines: ${Object.entries(kinds).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`).join(', ')}; unpacking sheets ${(s.filter((x) => x[1].startsWith('BasisU')).reduce((n, x) => n + Number((x[1].match(/took (\d+)/) || [0, 0])[1]), 0) / 1000).toFixed(1)} s`);
+		for (const [d, t, m] of gaps.sort((a, b) => b[0] - a[0]).slice(0, Number(opt('lines', 24)))) console.log(`  ${d.toFixed(0).padStart(5)} ms until ${(t / 1000).toFixed(2)} s: ${name(m)}`);
+	}
+	if (what === 'land') {
+		await start(`${URL_}?at=${opt('from', '10700,-250')}`);
+		await wait(2500);
+		const hold = async (names, ms) => {
+			const K = { w: ['w', 'KeyW', 87], a: ['a', 'KeyA', 65], s: ['s', 'KeyS', 83], d: ['d', 'KeyD', 68], shift: ['Shift', 'ShiftLeft', 16] };
+			for (const n of names) await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: K[n][0], code: K[n][1], windowsVirtualKeyCode: K[n][2] });
+			await wait(ms);
+			for (const n of names) await send('Input.dispatchKeyEvent', { type: 'keyUp', key: K[n][0], code: K[n][1], windowsVirtualKeyCode: K[n][2] });
+		};
+		await js('window.__f.length = 0; window.__sh && (__sh.length = 0, __other = {})');
+		for (const leg of opt('way', 'd:1500,wd:1800,d:1500,wd:1500,d:2000,sd:1200,d:2500').split(',')) await hold([...leg.split(':')[0], 'shift'], Number(leg.split(':')[1]));
+		const f = await js('window.__f.slice(1)');
+		const gaps = f.slice(1).map((x, i) => [x[0] - f[i][0], f[i][1], (x[0] - f[0][0]) / 1000]);
+		const long = gaps.filter((g) => g[0] > 40);
+		console.log(`${(f.length / ((f[f.length - 1][0] - f[0][0]) / 1000)).toFixed(0)} frames a second over ${((f[f.length - 1][0] - f[0][0]) / 1000).toFixed(0)} s | ${long.length} frames longer than 40 ms${long.length ? ': ' + long.map((g) => `${g[0].toFixed(0)} ms at ${g[2].toFixed(1)} s`).join(', ') : ''}`);
+		if (args.includes('--shaders')) console.log(`in that time: ${await js("[`${__sh.length} new shader programs ${__sh.reduce((n, c) => n + c.ms, 0).toFixed(0)} ms`, ...Object.entries(__other).filter((x) => x[1] > 5).map(([k, v]) => k + ' ' + v.toFixed(0) + ' ms')].join(', ')")}`);
+		const from = (await js('performance.timeOrigin')) + f[0][0];
+		for (const g of long.filter((x) => x[0] > Number(opt('over', 60)))) {
+			const end = from + g[2] * 1000;
+			const in_it = said.filter((s) => s[0] > end - g[0] - 2 && s[0] <= end + g[1] + 2).map((s) => s[1]);
+			const files = in_it.filter((s) => s.startsWith('Completed load')).map((s) => s.replace(/.*remapped '([^']*)'.*/, '$1').replace('res://art/', ''));
+			const basis = in_it.filter((s) => s.startsWith('BasisU')).reduce((n, s) => n + Number((s.match(/took (\d+)/) || [0, 0])[1]), 0);
+			console.log(`  ${g[2].toFixed(1)} s: ${g[0].toFixed(0)} ms (the game's own work before it ${g[1].toFixed(0)})${basis ? `, unpacking sheets ${basis} ms` : ''}: ${files.slice(0, 9).join(' ')}${files.length > 9 ? ` and ${files.length - 9} more` : ''} ${in_it.filter((s) => s.startsWith('LAND')).join(' ')}`);
+		}
+		await picture('there');
+	}
+	if (what === 'fight') {
+		await start(`${URL_}?at=6900,1150`);
+		await wait(2500);
+		await frames('standing before the wolves', 4);
+		await picture('1');
+		await js("0");
+		for (let i = 0; i < 6; i += 1) {
+			await key('j', 'KeyJ', 74);
+			await wait(250);
+		}
+		await frames('in the fight', 8);
+		await picture('2');
+	}
+} catch (err) {
+	console.log('STOPPED:', err.message);
+}
+console.log(problems.length ? `console: ${problems.length} messages\n  ${[...new Set(problems)].slice(0, Number(opt('lines', 12))).join('\n  ')}` : 'console: clean');
+goAway(0);
