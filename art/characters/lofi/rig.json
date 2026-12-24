@@ -1,0 +1,407 @@
+{
+ "_doc": "Lofi cut-out rig. Units = texture px (the view node is scaled 0.5 in game). Origin = feet. joints: name -> [parent, x, y, rest rotation in radians, (limb part whose measured child offset gives x,y when they are null)]. sprites: draw order, back to front: [part, joint, optional [scale x, scale y]].",
+ "se": {
+  "joints": {
+   "Pelvis": [
+    "",
+    0,
+    -158,
+    0
+   ],
+   "Torso": [
+    "Pelvis",
+    0,
+    4,
+    0
+   ],
+   "Neck": [
+    "Torso",
+    2,
+    -78,
+    0
+   ],
+   "Head": [
+    "Neck",
+    4,
+    4,
+    0
+   ],
+   "CapeRoot": [
+    "Neck",
+    -2,
+    0,
+    0
+   ],
+   "FlapA": [
+    "Neck",
+    -34,
+    6,
+    0.08
+   ],
+   "FlapB": [
+    "Neck",
+    36,
+    6,
+    -0.08
+   ],
+   "ShoulderA": [
+    "Torso",
+    -36,
+    -64,
+    0.38
+   ],
+   "ElbowA": [
+    "ShoulderA",
+    null,
+    null,
+    -0.12,
+    "upper_arm_a"
+   ],
+   "ShoulderB": [
+    "Torso",
+    34,
+    -64,
+    -0.32
+   ],
+   "ElbowB": [
+    "ShoulderB",
+    null,
+    null,
+    0.1,
+    "upper_arm_b"
+   ],
+   "HipA": [
+    "Pelvis",
+    -17,
+    26,
+    0.1
+   ],
+   "KneeA": [
+    "HipA",
+    null,
+    null,
+    -0.08,
+    "thigh_a"
+   ],
+   "HipB": [
+    "Pelvis",
+    17,
+    24,
+    -0.1
+   ],
+   "KneeB": [
+    "HipB",
+    null,
+    null,
+    0.08,
+    "thigh_b"
+   ],
+   "HandA": [
+    "ElbowA",
+    2,
+    54,
+    0.12
+   ],
+   "Back": [
+    "Torso",
+    -2,
+    -48,
+    -0.55
+   ]
+  },
+  "sprites": [
+   [
+    "greatsword_back",
+    "Back"
+   ],
+   [
+    "cape",
+    "CapeRoot",
+    [
+     1.45,
+     1.0
+    ]
+   ],
+   [
+    "upper_arm_b",
+    "ShoulderB"
+   ],
+   [
+    "forearm_runfist_tl",
+    "ElbowB"
+   ],
+   [
+    "thigh_b",
+    "HipB"
+   ],
+   [
+    "shin_b",
+    "KneeB"
+   ],
+   [
+    "thigh_a",
+    "HipA"
+   ],
+   [
+    "shin_a",
+    "KneeA"
+   ],
+   [
+    "hips",
+    "Pelvis"
+   ],
+   [
+    "torso",
+    "Torso",
+    [
+     1.1,
+     1.0
+    ]
+   ],
+   [
+    "flap_b",
+    "FlapB"
+   ],
+   [
+    "flap_a",
+    "FlapA"
+   ],
+   [
+    "collar",
+    "Neck",
+    [
+     1.35,
+     1.3
+    ]
+   ],
+   [
+    "head",
+    "Head"
+   ],
+   [
+    "head_sleepy",
+    "Head"
+   ],
+   [
+    "head_alert",
+    "Head"
+   ],
+   [
+    "head_determined",
+    "Head"
+   ],
+   [
+    "head_shout",
+    "Head"
+   ],
+   [
+    "head_hurt",
+    "Head"
+   ],
+   [
+    "head_smirk",
+    "Head"
+   ],
+   [
+    "head_blink",
+    "Head"
+   ],
+   [
+    "upper_arm_a",
+    "ShoulderA"
+   ],
+   [
+    "greatsword_hand",
+    "HandA"
+   ],
+   [
+    "forearm_runfist_tr",
+    "ElbowA"
+   ]
+  ]
+ },
+ "ne": {
+  "joints": {
+   "Pelvis": [
+    "",
+    0,
+    -158,
+    0
+   ],
+   "Torso": [
+    "Pelvis",
+    0,
+    4,
+    0
+   ],
+   "Neck": [
+    "Torso",
+    -2,
+    -80,
+    0
+   ],
+   "Head": [
+    "Neck",
+    -2,
+    6,
+    0
+   ],
+   "CapeRoot": [
+    "Neck",
+    0,
+    12,
+    0
+   ],
+   "FlapA": [
+    "Neck",
+    -34,
+    6,
+    0.08
+   ],
+   "FlapB": [
+    "Neck",
+    34,
+    6,
+    -0.08
+   ],
+   "ShoulderA": [
+    "Torso",
+    -36,
+    -62,
+    0.55
+   ],
+   "ElbowA": [
+    "ShoulderA",
+    null,
+    null,
+    -0.25,
+    "upper_arm_a"
+   ],
+   "ShoulderB": [
+    "Torso",
+    36,
+    -62,
+    -0.55
+   ],
+   "ElbowB": [
+    "ShoulderB",
+    null,
+    null,
+    0.25,
+    "upper_arm_b"
+   ],
+   "HipA": [
+    "Pelvis",
+    -16,
+    24,
+    0.08
+   ],
+   "KneeA": [
+    "HipA",
+    null,
+    null,
+    -0.06,
+    "thigh_a"
+   ],
+   "HipB": [
+    "Pelvis",
+    16,
+    26,
+    -0.08
+   ],
+   "KneeB": [
+    "HipB",
+    null,
+    null,
+    0.06,
+    "thigh_b"
+   ],
+   "HandB": [
+    "ElbowB",
+    -2,
+    56,
+    -0.12
+   ],
+   "Back": [
+    "Torso",
+    2,
+    -48,
+    0.55
+   ]
+  },
+  "sprites": [
+   [
+    "thigh_b",
+    "HipB"
+   ],
+   [
+    "shin_b",
+    "KneeB"
+   ],
+   [
+    "thigh_a",
+    "HipA"
+   ],
+   [
+    "shin_a",
+    "KneeA"
+   ],
+   [
+    "hips",
+    "Pelvis"
+   ],
+   [
+    "torso",
+    "Torso",
+    [
+     1.1,
+     1.0
+    ]
+   ],
+   [
+    "upper_arm_a",
+    "ShoulderA"
+   ],
+   [
+    "forearm_runfist_br",
+    "ElbowA"
+   ],
+   [
+    "upper_arm_b",
+    "ShoulderB"
+   ],
+   [
+    "greatsword_hand",
+    "HandB"
+   ],
+   [
+    "forearm_runfist_bl",
+    "ElbowB"
+   ],
+   [
+    "head",
+    "Head"
+   ],
+   [
+    "flap_a",
+    "FlapA"
+   ],
+   [
+    "flap_b",
+    "FlapB"
+   ],
+   [
+    "cape",
+    "CapeRoot",
+    [
+     1.3,
+     1.0
+    ]
+   ],
+   [
+    "greatsword_back",
+    "Back"
+   ]
+  ]
+ }
+}
