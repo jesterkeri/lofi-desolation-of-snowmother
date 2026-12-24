@@ -4,28 +4,32 @@ extends RefCounted
 ## place never has the same ones twice in a row, and they stand somewhere else round it. How many and how strong they are goes by its level. What was
 ## dealt is kept in the save (Story._world_now), so a game that goes on finds the same ones.
 ##   "mix" of a place in data/story/level1.json:
-##     "any" a hand from HANDS (and BANDS)
+##     "any" a hand from HANDS (and BANDS): one or two
+##     "many" a hand from CROWDS: three, and only where the land says so
 ##     "camp" Ullr's followers, as many as there are spots, every kind among them, each time in another order
 ##     "woods" the wolves that are written there, with other coats and a few steps further on
 
 static var live := true                        ## tests that are about something else switch it off
 
 ## Two levels of the place are one step here (up to 4 the first row, 5 and 6 the second), and one step more for every four levels that Lofi has gained (Growth.more).
+## Never more than two together: he is not strong enough for a crowd. The later places are harder by who
+## stands there and by their level. Crowds only wait where one can see that they would: at the followers' tents, and under the last spire.
 const HANDS := {
 	2: [["wolf"], ["yeti"], ["dagger"]],
-	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"]],
-	4: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "wolf", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf", "wolf"]],
-	5: [["shield", "wolf", "wolf"], ["yeti", "yeti", "wolf"], ["yeti", "dagger", "wolf"], ["shield", "dagger"], ["yeti", "yeti", "yeti"], ["wolf", "wolf", "wolf", "wolf"]],
-	6: [["shield", "yeti", "yeti"], ["yeti", "yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf", "wolf"]],
+	3: [["wolf"], ["yeti"], ["shield"], ["dagger"], ["wolf", "wolf"]],
+	4: [["yeti"], ["shield"], ["dagger"], ["wolf", "wolf"], ["yeti", "wolf"], ["dagger", "wolf"]],
+	5: [["shield"], ["shield", "wolf"], ["yeti", "yeti"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf"]],
+	6: [["shield", "yeti"], ["shield", "dagger"], ["yeti", "yeti"], ["dagger", "dagger"], ["yeti", "dagger"], ["shield", "wolf"]],
 }
+const CROWDS := [["shield", "yeti", "dagger"], ["yeti", "yeti", "dagger"], ["shield", "wolf", "wolf"], ["yeti", "wolf", "wolf"], ["dagger", "dagger", "yeti"]]
 ## The human hunters: a band of their own, never with Ullr's yetis or the wolves, and only in a land that has them ("humans" in its data). The story
 ## meets them from Level 2 on; in Level 1 they only fight the mammoth. The hunt and survival have them too.
 const BANDS := {
 	2: [["clubber"], ["spearman"]],
 	3: [["clubber", "spearman"]],
-	4: [["clubber", "spearman", "spearman"], ["clubber", "clubber", "spearman"]],
-	5: [["clubber", "clubber", "spearman", "spearman"]],
-	6: [["clubber", "clubber", "clubber", "spearman", "spearman"]],
+	4: [["clubber", "spearman"], ["spearman", "spearman"]],
+	5: [["clubber", "spearman"], ["clubber", "clubber"]],
+	6: [["clubber", "spearman"], ["clubber", "clubber"]],
 }
 const FOLLOWERS := ["yeti", "shield", "dagger"]
 const ROAM := 300.0                            ## px round the middle of the place where they may stand ...
@@ -73,14 +77,14 @@ static func hand_level(e: Encounter) -> int:
 
 
 static func _hand(e: Encounter, left: Dictionary) -> Array:
-	var lv := hand_level(e)
+	var lv := hand_level(e) if e.mix != "many" else 0
 	var was := _sorted(e.who.map(func(w: Dictionary) -> String: return w["kind"])) if e.dealt else []
 	for tries in 2:
 		var bag: Array = left.get(lv, [])
 		for i in bag.size():
 			if _sorted(bag[i]) != was:
 				return bag.pop_at(i)
-		left[lv] = bag + _mixed(HANDS[lv] + (BANDS[lv] if e.humans else []))
+		left[lv] = bag + _mixed(CROWDS if lv == 0 else HANDS[lv] + (BANDS[lv] if e.humans else []))
 	return left[lv].pop_back()
 
 
@@ -117,7 +121,7 @@ static func _spots(story: Story, e: Encounter, round_: Vector2, far: float, many
 		if out.size() >= many:
 			return out.map(func(p: Vector2) -> Vector2:           # (not in rows: the net's spots are 80 px apart)
 				var q := p + Vector2(randf_range(-22, 22), randf_range(-16, 16))
-				return q if allowed(story, e, q) else p)
+				return q if story.on_floor(q) and allowed(story, e, q) else p)
 	return []
 
 

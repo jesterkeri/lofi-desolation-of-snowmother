@@ -13,7 +13,7 @@ const CLOSE := 400.0                           ## px: one of them has caught up 
 const TIRED := 15.0                            ## seconds without that: they give up (sprinting he gets away anywhere, running he doesn't)
 const VILLAGE := Rect2(0, -960, 4960, 3776)    ## nobody follows him in there
 const DEFENDS := 5.0                           ## seconds they go for him again when he hits one of them after they had let him go
-const MOST := 4                                ## enemies after him at once, from all places together (like survival's last waves); more with his level
+const MOST := 2                                ## enemies after him at once, when they come from several places; one more with every four levels he has gained
 
 const PACKS := {"wolf": "wolves", "yeti": "yeti", "shield": "yeti_shield", "dagger": "yeti_dagger", "clubber": "hunters", "spearman": "hunters"}      ## whose drawings are in which file (LateArt)
 const HUMANS := ["clubber", "spearman"]
@@ -96,14 +96,14 @@ func take_hand(kept: Variant) -> bool:
 	return true
 
 
-## Who stands here now: the higher his level, the more wolves (the extra ones beside the first). Where they are shuffled the hand itself grows.
+## Who stands here now. In the woods a second wolf joins the first when he has gained some levels; where they are shuffled the hand itself gets stronger.
 func members() -> Array:
-	if mix == "any" or mix == "camp":
+	if mix in ["any", "many", "camp"]:
 		return who
 	var out := who.duplicate()
 	var kinds := who.filter(func(w: Dictionary) -> bool: return w["kind"] == "wolf")
 	if not kinds.is_empty():
-		for i in Growth.more():
+		for i in mini(Growth.more(), 1):
 			var w: Dictionary = (kinds[i % kinds.size()] as Dictionary).duplicate()
 			w["at"] = (w["at"] as Vector2) + Vector2(110, 0).rotated(2.1 * i + 0.8) * Vector2(1.0, 0.5)
 			w["coat"] = (i % 3) - 1
@@ -140,7 +140,7 @@ func _at_hand() -> bool:
 
 ## He is nearly there, and the drawings of one of them are still on their way (a slow line): somebody who is here already takes his place.
 func _make_do() -> void:
-	var here := PACKS.keys().filter(func(k: String) -> bool: return (mix == "any" or k != "wolf") and (mix == "any" and humans or not k in HUMANS) and LateArt.has(PACKS[k]) and BeastView.at_hand(drawn_as(k)))
+	var here := PACKS.keys().filter(func(k: String) -> bool: return (mix != "camp" or k != "wolf") and (mix != "camp" and humans or not k in HUMANS) and LateArt.has(PACKS[k]) and BeastView.at_hand(drawn_as(k)))
 	if here.is_empty() or not beaten.is_empty():
 		return
 	for w: Dictionary in who:

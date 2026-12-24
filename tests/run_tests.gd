@@ -2272,7 +2272,7 @@ func _test_new_yetis_on_the_road() -> void:
 		await physics_frame
 	blade.take_hit(99, lofi.global_position, Vector2.RIGHT)
 	await _frames(10)
-	_check(en.cleared() and Growth.learned - learned == 75, "beaten, they are worth %d points" % (Growth.learned - learned))
+	_check(en.cleared() and Growth.learned - learned == Growth.WORTH["shield"] + Growth.WORTH["dagger"], "beaten, they are worth %d points" % (Growth.learned - learned))
 	await _frames(240)
 	var kept := en.bodies()
 	en.reset()
@@ -2297,7 +2297,7 @@ func _test_hunters() -> void:
 		h.target = lofi
 		_world.add_child(h)
 		band.append(h)
-	_check(band[0].damage > 10 and Growth.WORTH["clubber"] == 15 and not YetiMob.FOLLOWERS.has("clubber") and Encounter.PACKS["spearman"] == "hunters", "both kinds are known everywhere, and don't count as Ullr's followers")
+	_check(band[0].damage > 10 and Growth.WORTH["clubber"] == Growth.WORTH["spearman"] and not YetiMob.FOLLOWERS.has("clubber") and Encounter.PACKS["spearman"] == "hunters", "both kinds are known everywhere, and don't count as Ullr's followers")
 	var spears := func() -> Array: return _world.get_children().filter(func(n: Node) -> bool: return n.get_script() == load("res://scripts/enemies/thrown_weapon.gd"))
 	var hits := {}
 	var warned := INF
@@ -3300,10 +3300,10 @@ func _test_growth() -> void:
 	Growth.reset()
 	_check(Growth.lofi_health(100) == 100 and Growth.foe_health(8, 1) < 8 and Growth.foe_blow(12, 1) < 9, "at level 1 he is as tuned, and the first enemies are weaker (somebody who has never played must be able to win)")
 	_check(Growth.foe_blow(12, 1) < Growth.foe_blow(12, 2) and Growth.foe_blow(12, 2) < 12 and Growth.foe_blow(12, 3) >= 12 and Growth.foe_health(8, 3) >= 8, "from level 3 on they are what they should be")
-	for i in 5:
+	for i in 3:
 		Growth.learn("wolf")
-	_check(Growth.level == 1 and Growth.learned == 50 and Growth.ready() and Growth.level_up() and Growth.level == 2 and Growth.learned == 0, "five wolves are worth the mork for a level")
-	_check(not Growth.ready() and not Growth.level_up() and Growth.level == 2 and Growth.needed() == 70, "the next one costs more, and without the mork there is none")
+	_check(Growth.level == 1 and Growth.learned == 45 and Growth.ready() and Growth.level_up() and Growth.level == 2 and Growth.learned == 0, "the three wolves of the woods are worth the mork for a level")
+	_check(not Growth.ready() and not Growth.level_up() and Growth.level == 2 and Growth.needed() == 65, "the next one costs more, and without the mork there is none")
 	Growth.level = 10
 	_check(Growth.lofi_health(100) > 180 and Growth.foe_blow(12, Growth.foe_level(1)) > 18, "at level 10 he has far more health, and the same wolf bites much harder")
 	# a place far above him: it hurts until he has caught up, but no single blow is ever the end
@@ -3321,7 +3321,7 @@ func _test_growth() -> void:
 		Growth.level = l
 		few.append(Growth.more())
 	Growth.level = 1
-	_check(few == [0, 0, 1, 2, 2], "groups grow slowly with him, by two at most (%s)" % [few])
+	_check(few == [0, 0, 1, 2, 2], "the places get stronger ones as he grows, in two steps (%s)" % [few])
 	_check(is_equal_approx(Growth.nerve(1), 0.8) and is_equal_approx(Growth.nerve(3), 1.0) and is_equal_approx(Growth.nerve(30), 1.4), "careful enemies at the start, bold ones later")
 	Growth.reset()
 
@@ -3397,7 +3397,7 @@ func _test_encounters() -> void:
 	for w: DireWolf in pass_.living.duplicate():
 		w.take_hit(99, lofi.global_position, Vector2.RIGHT)
 	await _frames(10)
-	_check(pass_.cleared() and pass_.living.is_empty() and Growth.learned == 10, "beaten, and he has learned something")
+	_check(pass_.cleared() and pass_.living.is_empty() and Growth.learned == 15, "beaten, and he has learned something")
 	await _frames(240)
 	var body: Node2D = pass_.fallen.get(0)
 	_check(is_instance_valid(body) and body.get("look").modulate.a == 1.0 and not body.is_in_group("enemies") and not body.is_physics_processing(), "its body stays where it fell")
@@ -3481,7 +3481,8 @@ func _test_shuffle() -> void:
 	var woods := story.encounters.filter(func(e: Encounter) -> bool: return e.mix == "woods")
 	var open := story.encounters.filter(func(e: Encounter) -> bool: return e.mix == "any")
 	var camp := story.encounters.filter(func(e: Encounter) -> bool: return e.mix == "camp")[0] as Encounter
-	_check(woods.size() == 3 and open.size() == 14, "three places in the woods, fourteen in the open land (%d, %d)" % [woods.size(), open.size()])
+	var crowds := story.encounters.filter(func(e: Encounter) -> bool: return e.mix == "many")
+	_check(woods.size() == 3 and open.size() == 13 and crowds.size() == 1, "three places in the woods, thirteen in the open land, and one last crowd before the mammoth (%d, %d, %d)" % [woods.size(), open.size(), crowds.size()])
 	var kinds := func(e: Encounter) -> Array: return Shuffle._sorted(e.who.map(func(w: Dictionary) -> String: return w["kind"]))
 	var off := []
 	var close := []
@@ -3493,6 +3494,8 @@ func _test_shuffle() -> void:
 	var moved := 0.0
 	var many := []
 	var people := []
+	var most := 0
+	var three := true
 	for round_ in 40:
 		var was := {}
 		for e in open:
@@ -3504,8 +3507,10 @@ func _test_shuffle() -> void:
 			if kinds.call(e) != ["wolf"] or not _on_floor(e.who[0]["at"]) or e.pack != "wolves":
 				off.append(e.name)
 		many.append(open.reduce(func(n: int, e: Encounter) -> int: return n + e.who.size(), 0))
+		three = three and crowds[0].who.size() == 3 and crowds[0].who.all(func(w: Dictionary) -> bool: return _on_floor(w["at"]))
 		for e in open:
 			var now: Array = kinds.call(e)
+			most = maxi(most, now.size())
 			same += 1 if round_ > 0 and now == was[e] else 0
 			seen[str(now)] = true
 			if e.name == "TheFirstPatchOfGrass":
@@ -3545,7 +3550,8 @@ func _test_shuffle() -> void:
 	_check(bands > 12 and bands < 84 and mixed == 0, "a land that has them deals them in, always as a band of their own (%d of 168 places, %d mixed)" % [bands, mixed])
 	_check(off.is_empty() and close.is_empty(), "everyone on the floor, nobody near a fire, a stone or on the ice (off %s, close %s)" % [off, close])
 	_check(moved > 120.0 and moved < 480.0, "and not always on the same spot (up to %.0f px away)" % moved)
-	_check(many.min() >= 24 and many.max() <= 44, "%d to %d enemies in the open land" % [many.min(), many.max()])
+	_check(most == 2 and three, "one or two at a place, never more; three only under the last spire (most %d)" % most)
+	_check(many.min() >= 15 and many.max() <= 26, "%d to %d enemies in the open land" % [many.min(), many.max()])
 	_check(camps.size() > 8, "the five at the tents stand there in another order every time (%d of 40)" % camps.size())
 	# what was dealt is in the save, also who lies beaten
 	var one := open[0] as Encounter
@@ -3579,7 +3585,7 @@ func _test_shuffle() -> void:
 	Growth.level = 9
 	story.everyone_back()
 	var more: int = open.reduce(func(n: int, e: Encounter) -> int: return n + e.who.size(), 0)
-	_check(more > 26, "at level 9 there are more of them (%d)" % more)
+	_check(more > 18 and open.all(func(e: Encounter) -> bool: return e.who.size() <= 2) and woods.all(func(e: Encounter) -> bool: return e.members().size() == 2), "at level 9 there are more of them, but still two at the most (%d)" % more)
 	Growth.reset()
 	Shuffle.live = false
 	lofi.velocity = Vector2.ZERO
@@ -3965,12 +3971,12 @@ func _test_points() -> void:
 	wolf.take_hit(99, lofi.global_position, Vector2.RIGHT)
 	await _frames(12)
 	var lights := story.world.get_children().filter(func(n: Node) -> bool: return n.is_in_group("way_light") and n.get("worth") != null)
-	_check(lights.size() == 1 and lights[0]._lights.size() >= 8 and Growth.learned == 10 and float(flow.get("coming")) > 9.9 and roundi(hud._counted) == 0, "a wolf falls: its lights rise, the points are on their way (%.0f)" % flow.get("coming"))
+	_check(lights.size() == 1 and lights[0]._lights.size() >= 8 and Growth.learned == 15 and float(flow.get("coming")) > 14.9 and roundi(hud._counted) == 0, "a wolf falls: its lights rise, the points are on their way (%.0f)" % flow.get("coming"))
 	lofi.global_position += Vector2(-260, 120)
 	await _frames(100)
-	_check(float(flow.get("coming")) < 6.0, "they follow him wherever he goes")
+	_check(float(flow.get("coming")) < 9.0, "they follow him wherever he goes")
 	await _frames(110)
-	_check(float(flow.get("coming")) < 0.01 and roundi(hud._counted) == 10 and not is_instance_valid(lights[0]), "all of them have gone into him, and his points say 10 (%.1f)" % hud._counted)
+	_check(float(flow.get("coming")) < 0.01 and roundi(hud._counted) == 15 and not is_instance_valid(lights[0]), "all of them have gone into him, and his points say 15 (%.1f)" % hud._counted)
 	Growth.reset()
 	Progress.forget()
 
@@ -4194,12 +4200,12 @@ func _test_fires() -> void:
 	Input.action_release("interact")
 	await process_frame
 	var page := PauseMenu.trading as FirePage
-	_check(page != null and paused and page.items()[0]["name"] == "Rest" and page.items()[1]["keys"] == ["~50 mork"] and not page.items()[1]["off"], "at a burning fire he can rest or spend his points")
+	_check(page != null and paused and page.items()[0]["name"] == "Rest" and page.items()[1]["keys"] == ["~45 mork"] and not page.items()[1]["off"], "at a burning fire he can rest or spend his points")
 	page.focus = 1
 	story.encounters[3].beaten = {0: true}
 	page.activate()
 	_check(story.encounters[3].beaten.is_empty(), "levelling up brings back everyone he has beaten")
-	_check(Growth.level == 2 and Growth.learned == 10 and lofi.max_hp > 100 and lofi.hp == lofi.max_hp and page.items()[1]["off"], "a level stronger for 50 points, and whole again (%d of %d)" % [lofi.hp, lofi.max_hp])
+	_check(Growth.level == 2 and Growth.learned == 15 and lofi.max_hp > 100 and lofi.hp == lofi.max_hp and page.items()[1]["off"], "a level stronger for 45 mork, and whole again (%d of %d)" % [lofi.hp, lofi.max_hp])
 	lofi.hp = 20
 	page.focus = 0
 	page.activate()
@@ -4317,7 +4323,7 @@ func _test_saving() -> void:
 	_check(Progress.restore(), "later the save can be read")
 	story.carry_on()
 	await _frames(10)
-	_check(lofi.global_position.distance_to(Vector2(6100, 1400)) < 5.0 and lofi.hp == 61 and Growth.learned == learned and learned == 10, "Continue: he stands where he stood, as he was (%s, %d)" % [lofi.global_position, lofi.hp])
+	_check(lofi.global_position.distance_to(Vector2(6100, 1400)) < 5.0 and lofi.hp == 61 and Growth.learned == learned and learned == 15, "Continue: he stands where he stood, as he was (%s, %d)" % [lofi.global_position, lofi.hp])
 	_check(pack.living.is_empty() and pack.cleared() and story.fires["snowfield"].lit, "the pack he beat stays beaten, the fire he lit burns")
 	Progress.here["at"] = [5100.0, -400.0]
 	Progress.last_fire = "snowfield"

@@ -16,7 +16,7 @@ const AHEAD_MOST := 5                           ## levels: more than that count 
 ## The very first enemies are weaker still, so that somebody who has never played can learn on them (23 Dec, after a first-time player's
 ## game). [health, blow] for enemies of level 1 and 2.
 const GENTLE := {1: [0.7, 0.6], 2: [0.85, 0.8]}
-const WORTH := {"wolf": 10, "clubber": 15, "spearman": 15, "yeti": 25, "dagger": 35, "shield": 40, "elk": 30, "mammoth": 200}        ## mork for beating one
+const WORTH := {"wolf": 15, "clubber": 20, "spearman": 20, "yeti": 30, "dagger": 40, "shield": 45, "elk": 30, "mammoth": 200}        ## mork for beating one (24 Dec: more for each, since there are fewer of them)
 
 static var level := 1
 static var learned := 0                        ## his mork
@@ -27,9 +27,9 @@ static func reset() -> void:
 	learned = 0
 
 
-## What the next level takes: five wolves for the second one, a little more each time.
+## What the next level takes: for the second one the three wolves in the woods, so he can take it at the camp's fire; a little more each time.
 static func needed(at := level) -> int:
-	return 50 + 20 * (at - 1)
+	return 45 + 20 * (at - 1)
 
 
 static func learn(kind: String) -> void:
@@ -81,7 +81,7 @@ static func ahead(place: int) -> Vector2:
 	return Vector2.ONE + AHEAD * clampi(place - level - 1, 0, AHEAD_MOST)
 
 
-## A group brings one more with every four levels he has gained, two at most.
+## With every four levels he has gained the places get stronger ones (Shuffle.HANDS), and one more may be after him at once (Encounter.MOST): two steps at most.
 static func more() -> int:
 	@warning_ignore("integer_division")
 	return clampi((level - 1) / 4, 0, 2)
