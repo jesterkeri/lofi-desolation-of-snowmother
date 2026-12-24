@@ -1,0 +1,468 @@
+<p align="center">
+  <a href="https://lofi-snowmother.vercel.app">
+    <img src=".github/assets/banner.webp" alt="Lofi: Desolation of Snowmother. The game's title screen: Lofi the Yeti in a torn blue cape looks over a frozen valley at night." width="100%">
+  </a>
+</p>
+
+<h1 align="center">Lofi: Desolation of Snowmother</h1>
+
+<p align="center">
+  <b>An action game about Lofi the Yeti, played in your browser.</b><br>
+  Follow your best friend's frozen trail through the snow, or hold out against waves of wolves and put your score on Sui.
+</p>
+
+<p align="center">
+  <b><a href="https://lofi-snowmother.vercel.app">Play now</a></b> ·
+  <b><a href="#proof">Proof on Sui testnet</a></b> ·
+  <b><a href="#how-it-meets-the-hackathon">Hackathon</a></b> ·
+  <b><a href="#run-it-locally">Run it</a></b> ·
+  <b><a href="web/README.md">Sign-in and leaderboard in depth</a></b>
+</p>
+
+Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and Lofi's best friend Ullr has set out to freeze the world again. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. A survival mode feeds a leaderboard written in **Move on Sui**. Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and Google players never need SUI, because the fee is paid for them.
+
+**Built for CLAY Hackathon III · "Build a mini-game featuring Lofi"** ([how it meets the brief](#how-it-meets-the-hackathon)). Snowmother is the yetis' homeland.
+
+## At a glance
+
+| | |
+|---|---|
+| **What it is** | A 2D isometric action game in the browser. No install, no wallet and no account needed to play |
+| **Who it's for** | The Lofi community, and anyone with a browser and two free minutes |
+| **What you can play today** | The whole first chapter, from the yetis' village over snow, forest and open land to its boss, a wounded mammoth, and an endless survival mode |
+| **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
+| **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
+| **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 652 game tests, 142 tests of the leaderboard side of the game |
+| **Size** | About 38,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, defeat one wolf, fall, sign in with Google and look for your name |
+
+**Reviewing with an AI assistant?** Give it this file and [`web/README.md`](web/README.md), which holds the server's rules, settings and test record. Every claim below links to the code that does it. [Everything the game does](#everything-the-game-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each piece lives.
+
+## The problem
+
+Everyone who knows Lofi knows that he was frozen for ten thousand years. Nobody gets to play what happened before.
+
+There is a second problem for a community game with a blockchain in it. A visitor who clicks a link in a post will not install a wallet, find test coins and approve a fee before they have had any fun. Most leave at the first pop-up. Without them a leaderboard stays empty, and an empty leaderboard gives nobody a reason to come back.
+
+## The idea
+
+**Play first.** The page opens on the game's own menu, and both modes start without an account. Sui comes in at the one moment a player wants it: when they have a score to show.
+
+One run, as a player sees it:
+
+1. Choose **Survival**. One wolf comes in wave 1, two in wave 2, a yeti with two mammoth tusks in wave 3.
+2. You fall in wave 9 with 11,950 points. The card shows score, wave, defeated enemies and time.
+3. Choose **Sign in to put this score on the leaderboard**, then **Google**. There is no seed phrase and no extension.
+4. The first time, you choose a player name and one of 15 yeti faces.
+5. The score is sent by itself. The card says which place you took, and your row shows your face, your name, the wave you reached and your score.
+
+Those are the real numbers of [a run sent from a phone](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4). The player held no SUI, and the fee was paid by the sponsor.
+
+<p align="center">
+  <img src=".github/assets/survival.webp" alt="Survival: Lofi swings his green blade as wave 1 is cleared, with a dire wolf beside him in the training yard." width="49%">
+  <img src=".github/assets/leaderboard.webp" alt="The live leaderboard: Jester is number 1 with wave 9 and 11,950 points." width="49%">
+</p>
+<p align="center">
+  <img src=".github/assets/boss.webp" alt="The boss: Lofi's green blade meets the wounded mammoth in the Bone Canyon, with its health bar on top." width="32%">
+  <img src=".github/assets/forest.webp" alt="The snow forest: a wolf attacks Lofi beside the bones of a huge animal." width="32%">
+  <img src=".github/assets/village.webp" alt="Snowmother village at night: Lofi runs past two yeti children below the elder's fire." width="32%">
+</p>
+
+### Who can do what
+
+| Question | Answer | Kept by |
+|---|---|---|
+| Can someone write a score for another player? | No. The player is whoever signed the transaction | [`submit_score`](move/sources/leaderboard.move) |
+| Can someone take another player's name? | They can pick the same word, but not change yours. A name is signed by the address it belongs to, and the board shows the short address beside it | [`profiles.js`](web/lib/profiles.js) |
+| Can the game's makers change a score? | No. The admin can only remove an entry, and every removal is a public event | [`remove_entry`](move/sources/leaderboard.move) |
+| Can a player send a made-up score? | Yes, if it is a possible one. The score comes from the player's browser. The contract refuses runs that can't happen, and the board says that scores are not checked | [limits in the contract](move/sources/leaderboard.move), [the board's text](scripts/ui/score_screens.gd) |
+| Does the game see keys or a Google name? | No. It asks Google only for the account's ID, and wallets sign on their own | [`sui_bridge.js`](web/sui_bridge.js), [privacy page](https://lofi-snowmother.vercel.app/privacy.html) |
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        G["Godot game<br/>(WebAssembly)"] <--> B["sui_bridge.js<br/>window.LofiSui"]
+    end
+    B -- "sign in" --> E["Enoki<br/>Google zkLogin"]
+    B -- "run or name" --> V["Vercel functions<br/>/api"]
+    V -- "limits, names, player count" --> R[("Redis")]
+    V -- "sponsor this one call" --> E
+    E -- "signed by the player,<br/>paid by the sponsor" --> S[("Sui testnet<br/>leaderboard.move")]
+    B -- "read the board" --> S
+```
+
+What happens between "send" and "you are number 1":
+
+```mermaid
+sequenceDiagram
+    actor P as Player
+    participant W as Page (sui_bridge.js)
+    participant A as /api/sponsor, /api/execute
+    participant E as Enoki
+    participant S as Sui testnet
+    P->>W: score, waves cleared, enemies, time
+    W->>A: numbers and address only
+    A->>A: rate limits, is this run possible?
+    A->>E: the one submit_score call, built by the server
+    E-->>A: transaction with the fee paid
+    A-->>W: bytes to sign
+    W->>W: checks that it is only submit_score, from this player
+    W->>A: the player's signature
+    A->>E: execute
+    E->>S: submit_score
+    S-->>W: ScoreSubmitted event with the place
+    W-->>P: "You are number 1 on the leaderboard."
+```
+
+### Built on
+
+| Piece | What it does here | Where |
+|---|---|---|
+| **Sui Move** | The shared leaderboard, one best run per player, top 20 | [`move/sources/leaderboard.move`](move/sources/leaderboard.move) |
+| **zkLogin with Enoki** | A Google account becomes a Sui address | [`web/sui_bridge.js`](web/sui_bridge.js) |
+| **Enoki sponsored transactions** | Pays the fee, for our one call only | [`web/lib/server.js`](web/lib/server.js), [`web/lib/call.js`](web/lib/call.js) |
+| **Wallet Standard** | Wallets such as Slush show up in the same sign-in list | [`web/sui_bridge.js`](web/sui_bridge.js) |
+| **Sui gRPC** | Reads the board and checks signatures from the player | [`web/sui_bridge.js`](web/sui_bridge.js), [`web/lib/verify.js`](web/lib/verify.js) |
+| **Godot 4.7.2** | The game, exported to the web with the Compatibility renderer | [`project.godot`](project.godot) |
+| **Vercel Functions, Upstash Redis** | The five small server functions and their counters | [`web/api/`](web/api) |
+
+## Everything the game does
+
+<details>
+<summary><b>Lofi</b>: a five-hit combo, a roll, a flash step and a sprint</summary>
+
+Every number is in [`player_tuning.gd`](scripts/player/player_tuning.gd), the moves are in [`lofi.gd`](scripts/player/lofi.gd).
+
+| Move | What it does |
+|---|---|
+| **Attack, five hits** | A swing all the way round, a rising cut, a chop into the snow, a spinning leap for twice the damage, and a finisher: Lofi vanishes, hangs in the air and slams down on everything around him for three times the damage. Stop pressing and the chain starts over |
+| **Dodge roll** | Can't be hit in the middle of it. Enemies' bodies stop it |
+| **Flash step** | Covers the same ground, can't be hit, goes straight through enemies, 0.6 s to recharge |
+| **Sprint** | 1.3 times running speed. Wolves outrun a run, not a sprint |
+| **Vines** | He plants his sword, and thorny vines hurt whoever they reach and hold wolves, yetis and hunters for a moment. Bought in the village ([`vines.gd`](scripts/player/vines.gd)) |
+| **Healing** | 5% of his health for every enemy beaten. After 4 quiet seconds, 2% a second |
+
+Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns through them instead of snapping.
+
+</details>
+
+<details>
+<summary><b>Survival</b>: endless waves, one score, one board</summary>
+
+[`survival.gd`](scripts/modes/survival.gd) runs it, [`survival_waves.json`](data/survival_waves.json) holds the waves.
+
+- Twelve planned waves, from one wolf to a crowd as strong as nine wolves and four yetis. After that every wave is stronger than the last.
+- **Who comes is dealt anew in every run,** always with the same total strength: wolves, club yetis, from wave 5 dagger yetis who come out of portals, and from wave 7 shield yetis.
+- The first three waves are for learning. From wave 4 on every wave adds 12% to the enemies' health and 10% to their blows. They also run a little faster and wait less.
+- **Every tenth wave brings a mammoth,** smaller in health than the story's, with a few wolves that join later. From wave 30 on there are two. They take turns, and one that charges can run into the other ([`mammoth_pair.gd`](scripts/enemies/mammoth_pair.gd)).
+- **Points:** 100 for a wolf, 200 for a club yeti, 250 for a dagger yeti, 300 for a shield yeti, 1,000 for a mammoth, 50 more when the slam finishes it, and 250 times the wave number for clearing a wave.
+- **The story makes Lofi stronger here too.** His level and what he has bought come along ([`progress.gd`](scripts/story/progress.gd)): more health, harder blows, and the vines. A new player starts at level 1.
+- The training yard is fenced off and empty for this: the hunter and the straw dummy are only there in the story.
+- The card at the end offers **Try again**, sending the score, the leaderboard, the profile and the main menu ([`score_screens.gd`](scripts/ui/score_screens.gd)).
+
+</details>
+
+<details>
+<summary><b>The story</b>: from the village to the wounded mammoth</summary>
+
+Places, fires, fights and people are listed in [`level1.json`](data/story/level1.json) and run by [`story.gd`](scripts/story/story.gd).
+
+| Place | What is there |
+|---|---|
+| **Snowmother village** | The square with the elder's fire, the training yard with a dummy and things to break, a street over a footbridge, seven villagers who stand, walk or follow each other, and a gate that Ullr froze shut |
+| **The snowfield** | An old fire ring to light |
+| **The snow forest** | Three packs that grow from one wolf to three |
+| **The hunter's camp** | A yeti hunter who has heard Ullr pass, and a fire |
+| **The Thaw and the Rock Spires** | Open land in the rain and among tall rocks, with wolves and yetis spread over it, a fire, and a frozen lake that breaks under those who follow you ([`ice_patch.gd`](scripts/world/ice_patch.gd)) |
+| **The Bone Canyon** | The chapter's end. Seven hunters fight a mammoth more than three times Lofi's height, and then it turns on him ([`mammoth.gd`](scripts/enemies/mammoth.gd), [`boss_fight.gd`](scripts/story/boss_fight.gd)) |
+
+- **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
+- **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
+- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): 10 for a wolf, 25 for a club yeti. He spends it on levels at a fire, up to level 30, or on what the round yeti sells at the workshop: vines that hold small enemies for a moment, for 150 mork. Points only exist in survival.
+- **Enemies grow with him** ([`growth.gd`](scripts/story/growth.gd)). Early ones warn longer and come one at a time. Later ones are quicker, attack together, and packs get bigger.
+- **Saving** ([`progress.gd`](scripts/story/progress.gd)) keeps the spot, health, level, fires and beaten enemies in the browser, and **Continue** brings them back. It also saves after a beaten pack, a fire and a fall. There is no saving and no resting while something hunts you.
+
+</details>
+
+<details>
+<summary><b>Enemies</b>: packs that hunt together, and a boss</summary>
+
+| Enemy | How it fights | Code |
+|---|---|---|
+| **Dire wolf** (brown, grey, white) | Crouches first, then leaps at where you stood, bites, and is open for a moment | [`dire_wolf.gd`](scripts/enemies/dire_wolf.gd) |
+| **Wolf pack** | Runs in as a line, closes a ring around you and strikes from behind: one after another, or two from opposite sides. The fewer are left, the bolder they get | [`wolf_pack.gd`](scripts/enemies/wolf_pack.gd) |
+| **Club yeti** | Two mammoth tusks. Swings from close up, leaps from far away. Hit him during the swing's wind-up and it breaks off. Several of them spread out round you, and two may strike at once | [`yeti_mob.gd`](scripts/enemies/yeti_mob.gd), [`yeti_pack.gd`](scripts/enemies/yeti_pack.gd) |
+| **Shield yeti** | Nothing hurts him until his shield breaks. Then he stands stunned for a moment and fights on with the spear alone | [`yeti_shield.gd`](scripts/enemies/yeti_shield.gd) |
+| **Dagger yeti** | Fast and weak. Cuts twice, or dives into a portal and comes out of a second one behind you | [`yeti_dagger.gd`](scripts/enemies/yeti_dagger.gd) |
+| **The Wounded Mammoth** | Sweeps its tusks, stomps so that ice falls, and has three charges. Step aside late and it runs into the rocks and is dazed. Blows from the side count double. Below 40% of its health it gets angry | [`mammoth.gd`](scripts/enemies/mammoth.gd) |
+
+Every attack has a warning you can read. Wolves and yetis appear in both modes.
+
+</details>
+
+<details>
+<summary><b>Controls</b>: the game notices what you play with</summary>
+
+The key tags on screen follow the last device you touched ([`input_device.gd`](scripts/input/input_device.gd)).
+
+| | Mouse and keyboard | Controller | Touch |
+|---|---|---|---|
+| Move | Hold left mouse or click a spot, or W A S D | Left stick | Thumbstick |
+| Attack | Right mouse, or J | X, aim with the right stick | Attack button, slide off it to aim |
+| Dodge roll | Space | B | Roll button |
+| Flash step | Q or K | A or RB | Flash button |
+| Sprint | Hold Shift | Click the left stick | Sprint button |
+| Talk, light a fire, rest | E | Y | Talk button |
+| Menu | Esc | Start | Pause button |
+
+On phones every button can be moved, resized and made see-through, and the layout is kept ([`touch_editor.gd`](scripts/ui/touch_editor.gd), [`touch_layout.gd`](scripts/ui/touch_layout.gd)).
+
+</details>
+
+<details>
+<summary><b>Sign-in, profile and leaderboard</b>: optional, and only for the board</summary>
+
+The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and checks every answer. If the bridge is missing, sign-in switches off and everything else plays.
+
+- **Sign in** from the main menu, the leaderboard or the card after a run, with Google or a Sui wallet that supports testnet. A Google sign-in is remembered after a refresh until it runs out ([`session.js`](web/session.js)).
+- **Profile:** a name of 3 to 16 letters or digits and one of 15 faces from the game's own cast. Players on a controller can take a made-up name such as "Snow Tusk".
+- **Leaderboard:** place, face, name, the wave the player fell in, and score. Guests can read it too. Players without a profile show their short address.
+- **Browsers don't open Google's window for a controller button.** The game says so and opens it at the next click or Enter.
+
+</details>
+
+<details>
+<summary><b>The world</b>: painted tiles with snow, shadows and light on top</summary>
+
+- **Footprints** stay in the snow behind Lofi. On stairs and bridges he only leaves the snow still on his feet ([`snow_trail.gd`](scripts/world/snow_trail.gd)).
+- **Shadows** fall from one light for everybody: characters, trees, huts and rocks. Whoever stands in shade gets darker ([`cast_shadow.gd`](scripts/world/cast_shadow.gd), [`world_shade.gd`](scripts/world/world_shade.gd)).
+- **Things break** in the yard after a few hits ([`breakable.gd`](scripts/world/breakable.gd)), and behind a rock or a hut Lofi and his enemies show as a thin outline ([`see_through.gd`](scripts/world/see_through.gd)).
+- **Day, night and weather:** a day lasts 24 minutes ([`day_night.gd`](scripts/world/day_night.gd)), it snows in the cold lands and rains in the thaw ([`weather.gd`](scripts/world/weather.gd)).
+- **Music and sound:** one lullaby of our own, set for every scene from the menu to the boss, and effects for steps, blades, wolves and wind. The page plays them, not the engine ([`index.music.js`](tools/web/index.music.js), [`index.sound.js`](tools/web/index.sound.js)).
+- **A rune stone** in the street wakes and lights up when Lofi comes near ([`rune_stone.gd`](scripts/world/rune_stone.gd)).
+- **The land past the village** is loaded tile by tile as Lofi walks and let go behind him ([`outland.gd`](scripts/world/outland.gd)).
+
+</details>
+
+## Under the hood
+
+<details>
+<summary><b>The contract</b>: one best run per player, and impossible runs are refused</summary>
+
+[`leaderboard.move`](move/sources/leaderboard.move), tested by [28 Move tests](move/tests/leaderboard_tests.move).
+
+- `submit_score` takes score, waves cleared, enemies defeated and time. The player is the sender. A lower score than your own best changes nothing.
+- It refuses a run that can't happen: more than 100 waves, more enemies than the waves can hold, more points than those enemies are worth, or less time than they need to appear.
+- The board is one shared object with 20 places, so reading it takes a single request.
+- Events: `ScoreSubmitted` with the place taken, and `EntryRemoved`.
+- `AdminCap` can call `remove_entry` and nothing else. Without it, 20 made-up scores could fill the board for good.
+- [`test_sui.gd`](tests/test_sui.gd) reads the limits out of the Move source and checks the game's own waves and points against them, so a balance change can't quietly make honest runs impossible.
+
+</details>
+
+<details>
+<summary><b>Paying the fee</b>: the browser never says what we pay for</summary>
+
+[`server.js`](web/lib/server.js) holds the rules, [`server.test.js`](web/tests/server.test.js) shows each one refusing the bad case.
+
+1. The browser sends five values: address, score, waves, enemies and time.
+2. The server checks them against the same limits as the contract and builds the call itself ([`call.js`](web/lib/call.js)).
+3. The page takes the returned bytes apart and signs only if they hold a single `submit_score` from this player ([`checkCall`](web/sui_bridge.js)).
+4. `/api/execute` accepts only a transaction `/api/sponsor` made, and only once.
+
+| Limit | Value |
+|---|---|
+| Requests from one network | 6 a minute, 40 a day |
+| Scores from one player | 10 a day |
+| Scores from everybody | 300 a day |
+| Store commands | 1,000,000 a month, then scores and counting stop and the game goes on |
+
+A missing or malformed setting stops all sponsoring.
+
+</details>
+
+<details>
+<summary><b>Names</b>: signed by their owner, kept off the chain</summary>
+
+[`profiles.js`](web/lib/profiles.js), tested in [`profiles.test.js`](web/tests/profiles.test.js).
+
+- The player signs a [short plain text](web/lib/profile_text.js) with the name, picture, address and time. It is not a transaction. A Sui node checks the signature ([`verify.js`](web/lib/verify.js)), because only a node can check a zkLogin signature.
+- A signature is good for 5 minutes. A player can change the profile 10 times a day.
+- Letters with accents and dots work, for example "Ṣadé". Slurs and names that pretend to be the team are refused, and the maker can take a name off.
+- Names live in the same Redis store as the counters for 400 days after the last change. The contract has no field for them.
+
+</details>
+
+<details>
+<summary><b>Counting players</b>: guests count, nobody is tracked</summary>
+
+[`players.js`](web/lib/players.js) counts browsers with a HyperLogLog, a small sketch that is right to about 1% and can't be turned back into a list. The page sends a random number it made up itself. No name, address or IP address is stored. IP addresses are only used as a keyed hash for the rate limits, which are deleted after two days.
+
+</details>
+
+<details>
+<summary><b>Loading</b>: the second visit is quick</summary>
+
+- [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
+- Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
+- Phones get their own, smaller drawings: 58 MB before the menu opens instead of 95 MB on a computer. After that, 58 or 153 MB come in the background.
+- The boss, his canyon and the hunters are only fetched once Lofi reaches the open land: 43 MB on a phone, 115 MB on a computer.
+
+</details>
+
+<details>
+<summary><b>The page's security policy</b>: made anew for every build</summary>
+
+[`make_site.js`](web/make_site.js) puts the release together, writes a Content Security Policy with the fingerprint of the one inline script, and stops if a private key, an `.env` file or the test wallet would get in. Scripts may only come from our own site, and connections only go to our own site, the Sui node and Enoki.
+
+</details>
+
+<details>
+<summary><b>The art</b>: painted places, characters rendered to drawings</summary>
+
+Places are first laid out in 3D from the game's camera and then painted over, so walls, shadows and what can hide Lofi come from real shapes. Characters are 3D models rendered into sprite sheets with ink lines and packed by the scripts in [`tools/art/`](tools/art). Those scripts read source files that are not in this repository, so they show the method but don't run from a fresh copy.
+
+</details>
+
+## How it meets the hackathon
+
+The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game featuring Lofi"*. The site adds: *"The Lofi team reviews every submission."* No criteria or weights are published, so this table answers the brief and the [submission form](https://hackathon.lofitheyeti.com/).
+
+| Asked for | How it is met | Check it |
+|---|---|---|
+| A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [Play](https://lofi-snowmother.vercel.app), choose **Survival** |
+| Featuring Lofi | Lofi is the hero, with his blue cape and green sword, in a prequel to his own lore | [Play](https://lofi-snowmother.vercel.app), choose **New Game** |
+| Public GitHub repository | This one | [Code map](#code-map) |
+| Website (optional) | The game itself | [lofi-snowmother.vercel.app](https://lofi-snowmother.vercel.app) |
+| Package ID (optional) | `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14` on testnet | [Suiscan](https://suiscan.xyz/testnet/object/0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14) |
+| Additional documentation (optional) | This file and the web side in depth | [`web/README.md`](web/README.md) |
+
+## Proof
+
+### On Sui testnet
+
+| When | What | Transaction |
+|---|---|---|
+| 23 Dec 2026, 02:53 UTC | The contract is published, the board is shared | [`BpWdT5tJ…`](https://suiscan.xyz/testnet/tx/BpWdT5tJi5se62iPckYjqLFET3SNUWZtUD4tjrhaRD53) |
+| 23 Dec 2026, 03:03 UTC | First score, 100 points, from a Slush wallet that paid its own fee | [`8YBW9CuC…`](https://suiscan.xyz/testnet/tx/8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198) |
+| 23 Dec 2026, 06:14 UTC | 7,050 points with Google sign-in from the live site, fee sponsored | [`GYMnpr7K…`](https://suiscan.xyz/testnet/tx/GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro) |
+| 23 Dec 2026, 15:34 UTC | 11,950 points with Google sign-in on a phone, fee sponsored | [`D8HZqQfJ…`](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) |
+
+The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). All four runs above were made by the team while testing.
+
+### Tests
+
+| Suite | Passing on 24 Dec 2026 | Command |
+|---|---|---|
+| Contract | 28 | `sui move test` in [`move/`](move) |
+| Server, signatures, names, player count | 54 | `npm test` in [`web/`](web) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss | 652 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| Leaderboard side of the game, with a stand-in wallet | 142 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+
+What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not-23-dec-2026-1640).
+
+## Code map
+
+```text
+move/                     the contract
+  sources/leaderboard.move
+  tests/leaderboard_tests.move
+web/                      everything about Sui that is not Godot
+  sui_bridge.js           puts window.LofiSui on the page: sign in, send, read, profile
+  api/                    the Vercel functions: sponsor, execute, profile, play, stats
+  lib/                    their rules, without framework code, so plain Node can test them
+  public/                 privacy page, player numbers, Google's return page
+  tests/                  tests, and a local server with a stand-in wallet
+  make_site.js            puts a release together
+scripts/                  the game, 87 GDScript files
+  player/                 Lofi: moves, combo, drawings, tuning
+  enemies/                wolves, yetis and their packs, the mammoth
+  modes/survival.gd       waves and score
+  story/                  places, fights, fires, levels, saving, the boss fight
+  world/                  snow, shadows, villagers, land that loads as you walk
+  levels/                 a room, its camera, exits and people to talk to
+  props/                  the training dummies
+  ui/                     HUD, menus, touch controls, leaderboard screens
+  net/                    the game's side of the bridge, and the stand-in for tests
+  input/  fx/  boot/      devices, effects and shaders, start-up
+data/                     waves, places, dialogue and tuning as text
+scenes/                   the levels, built by scripts in tools/
+art/                      paintings, sprite sheets, interface, font
+tests/                    game tests and camera probes
+tools/                    build, export, demo and test-browser scripts, and the loading page
+  art/                    how the drawings were cut and packed
+```
+
+**Read these first:** [`leaderboard.move`](move/sources/leaderboard.move) · [`server.js`](web/lib/server.js) · [`sui_bridge.js`](web/sui_bridge.js) · [`survival.gd`](scripts/modes/survival.gd) · [`lofi.gd`](scripts/player/lofi.gd) · [`wolf_pack.gd`](scripts/enemies/wolf_pack.gd)
+
+## Run it locally
+
+Nothing in this part needs an account.
+
+**The contract** ([Sui CLI](https://docs.sui.io/guides/developer/getting-started/sui-install), tested with 1.86.1):
+
+```sh
+cd move
+sui move test
+```
+
+**The server and the page script** (Node 22 or newer):
+
+```sh
+cd web
+npm ci --ignore-scripts
+npm test
+npm run build
+```
+
+**The game** ([Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/), standard version, called `godot` here). The first line imports all the art and takes a few minutes:
+
+```sh
+godot --headless --path . --import
+godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/test_sui.gd
+godot --path .
+```
+
+Outside the browser a stand-in wallet answers, so sign-in and the leaderboard can be tried without the internet. It is never used in a web build ([`pretend_sui.gd`](scripts/net/pretend_sui.gd)).
+
+**The web build** (Windows, with Godot's web export templates and Python). Set your Godot path in [`tools/godot.ps1`](tools/godot.ps1) first:
+
+```sh
+powershell -File tools/export_web.ps1
+node web/tests/local_server.js build/web pretend
+```
+
+Then open http://localhost:3000.
+
+### Your own copy with real sign-in
+
+This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and fees, Vercel for hosting with a Redis store, and a wallet with a little test SUI to publish the contract. The steps are in [`web/README.md`](web/README.md#setting-it-up). The public IDs go at the top of [`sui_bridge.js`](web/sui_bridge.js), and these are set in Vercel:
+
+| Setting | What it turns on |
+|---|---|
+| `ENOKI_PRIVATE_KEY` | Paying the players' fees (secret) |
+| `SUI_NETWORK`, `LOFI_PACKAGE_ID`, `LOFI_BOARD_ID`, `LOFI_BOARD_INITIAL_VERSION` | Which contract the fees are paid for |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Rate limits, names and the player count |
+| `LOFI_STATS_PASSWORD` | The page with the player numbers (secret) |
+
+## Honest limits
+
+- **The story is one chapter.** It ends after the mammoth, with "To be continued".
+- **The first visit takes a while:** 24 to 60 seconds in our tests from Lagos.
+- **The leaderboard runs on testnet,** and scores come from the player's own browser.
+- **A Google sign-in lasts a day or two,** and wallets have to be connected again after a refresh.
+- **There is no continuous integration.** The tests above are run by hand before each release.
+
+## Licence and credits
+
+The code is under the [MIT licence](LICENSE). The art is not: [all rights reserved](ART_LICENSE.md), it is here so the game can be built and judged.
+
+**Made with AI tools.** The paintings and character sheets were made with ChatGPT and the character models with Tripo, from the maker's own designs and direction. Much of the code was written with Claude.
+
+Lofi the Yeti, his name and his look belong to the Lofi team. This is a fan-made entry for their hackathon.
+
+Third-party code, art and fonts with their licences are listed in [`CREDITS.md`](CREDITS.md): Godot Engine, Crimson Pro, REEBOO's slash shader, Kenney's smoke particles, and the seven Creative Commons models and Poly Haven scans under the paintings. The npm packages are in [`web/package.json`](web/package.json).

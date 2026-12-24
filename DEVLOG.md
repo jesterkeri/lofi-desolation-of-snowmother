@@ -1,0 +1,19 @@
+# Build log
+
+How the game grew, day by day. The repository was opened on 24 December 2026, near the end of the first chapter; until then the work lived on one computer. From then on every tested build is a commit here. The [live game](https://lofi-snowmother.vercel.app) and the [contract on Sui testnet](README.md#proof) carry their own dates.
+
+| When | What was built |
+|---|---|
+| **23 Nov 2026** | The project begins in Godot 4.7. A side view and a flat top view are tried and dropped the same day; the game becomes isometric, with a test room, running, attacking and the flash step |
+| **24 Nov** | Lofi is drawn, cut into parts and animated. Then the decision that shaped everything after it: characters are modelled in 3D and rendered into inked 2D drawings |
+| **25 Nov** | Run, sprint, cape and the five-hit combo with its slam |
+| **30 Nov to 1 Dec** | Twenty character sheets: villagers, Ullr and his followers, wolves, mammoth, humans |
+| **3 to 5 Dec** | The hand-drawn line and the colours. The combo flows from move to move. The talk box |
+| **8 to 13 Dec** | The first village and the training yard, painted over 3D and joined into one map. Health, falling and getting up again, the first wolf, survival's first waves. 174 tests |
+| **17 to 18 Dec** | Villagers walk about, children follow each other, everyone turns to look at Lofi. Mouse, keyboard and controller. The HUD |
+| **20 to 21 Dec** | The village street, flowing water, the rune stone. Phone controls that each player can move and resize. The menu |
+| **21 to 22 Dec** | The rest of the cast in 3D. Wolves hunt as a pack: they circle, strike in turn and get bolder as they get fewer |
+| **23 Dec** | First version online. The Move contract goes to Sui testnet, with Google sign-in, sponsored fees and the leaderboard. The road out of the village, the open land with twelve painted tiles, the frozen village gate, fires to rest at, day and night, rain. Music and sound. Travelling from fire to fire |
+| **24 Dec** | The boss: the wounded mammoth, hunted by humans, in the Bone Canyon. The vine attack. Yetis that hunt together, a shield yeti and an assassin who comes out of portals. Then in one day: enemies that are dealt anew after every rest, a camp of Ullr's followers, a healing flask, a map of the whole land, Lofi's own page, difficulty that climbs along the trail, the mammoth in survival, and the hunt, a second kind of survival across the whole map |
+
+**How it is tested:** a suite of game tests plays every rule without a screen, a robot walks the whole trail and fights whoever it meets, another one survives waves for minutes on end, and a hidden browser plays every exported build on a computer and as a phone before it goes online.
