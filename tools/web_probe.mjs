@@ -23,6 +23,7 @@
 //        sound which effects sound in the menu, the village, on the snow and with the wolves, and how loud the wind, fires and brook are
 //        story the opening on New Game: is the voice there when the words are, does the music play, does Skip work
 //        look pictures of places at hours and in weathers: --spots=1500,1700,23 or 1500,1700,12,rain (several with)
+//        watch a place for some seconds, a picture every half second: --at=5080,1560 --shots=16 (--every=400 ms)
 //        first what somebody sees who starts a new game for the first time
 //        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
 //                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
@@ -320,7 +321,7 @@ try {
 		await picture('6_was_away');
 	}
 	if (what === 'talk') {                                   // the hunter at his fire: on a phone with the Talk button and taps, else with E
-		await start(`${URL_}${URL_.includes('?') ? '&' : '?'}at=11130,330&hour=12`);
+		await start(`${URL_}${URL_.includes('?') ? '&' : '?'}at=${opt('at', '11130,330')}&hour=12`);
 		const heard = async () => JSON.parse(await js('LofiSound.state()')).heard?.talk_deep || 0;
 		await wait(1500);
 		await picture('0_beside_him');
@@ -758,6 +759,13 @@ try {
 			if (i === 0) await frames('frames', 2);
 		}
 	}
+	if (what === 'watch') {                                  // --at=5080,1560: a picture every half second, --shots=16 of them (somebody who runs away)
+		await start(`${URL_}?at=${opt('at', '5080,1560')}&hour=${opt('hour', '12')}`);
+		for (let i = 0; i < Number(opt('shots', 16)); i += 1) {
+			await picture(String(i).padStart(2, '0'));
+			await wait(Number(opt('every', 400)));
+		}
+	}
 	if (what === 'first') {
 		await start(URL_);
 		await press(...word(0, 4));                          // New Game
@@ -897,5 +905,6 @@ try {
 } catch (err) {
 	console.log('STOPPED:', err.message);
 }
+if (opt('say', '')) console.log(said.filter((x) => x[1].includes(opt('say', ''))).map((x) => `${((x[0] - said[0][0]) / 1000).toFixed(1)} s: ${x[1]}`).slice(0, Number(opt('lines', 60))).join('\n') || `nothing with "${opt('say', '')}" in the console`); // --say=FOX: what the game itself wrote
 console.log(problems.length ? `console: ${problems.length} messages\n  ${[...new Set(problems)].slice(0, Number(opt('lines', 12))).join('\n  ')}` : 'console: clean');
 goAway(0);

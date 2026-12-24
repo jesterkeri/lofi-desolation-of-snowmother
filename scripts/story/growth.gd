@@ -16,7 +16,7 @@ const AHEAD_MOST := 5                           ## levels: more than that count 
 ## The very first enemies are weaker still, so that somebody who has never played can learn on them (23 Dec, after a first-time player's
 ## game). [health, blow] for enemies of level 1 and 2.
 const GENTLE := {1: [0.7, 0.6], 2: [0.85, 0.8]}
-const WORTH := {"wolf": 15, "clubber": 20, "spearman": 20, "yeti": 30, "dagger": 40, "shield": 45, "elk": 30, "mammoth": 200}        ## mork for beating one (24 Dec: more for each, since there are fewer of them)
+const WORTH := {"wolf": 15, "fox": 20, "clubber": 20, "spearman": 20, "yeti": 30, "dagger": 40, "shield": 45, "elk": 30, "mammoth": 200}        ## mork for beating one (24 Dec: more for each, since there are fewer of them)
 
 static var level := 1
 static var learned := 0                        ## his mork

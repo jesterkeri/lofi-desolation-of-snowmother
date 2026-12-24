@@ -1,7 +1,7 @@
 extends Node
 ## Clip of the animals of the open land (scripts/world/wildlife.gd), where they live. A small bot plays Lofi.
 ## Run: godot --path <project> --position 7000,4000 --write-movie build/clips/wild.avi --fixed-fps 60 --quit-after 1500 res://tools/DemoWild.tscn -- elk
-##   elk: he walks past them, then strikes one and fights it. fox: he follows the foxes round the lake. raven: one flies over, one comes down beside him.
+##   elk: he walks past them, then strikes one and fights it. fox: he goes after the one at the lake. pond... at the pond outside the village. hunter: the hunter in the village street tells him about them. raven: one flies over, one comes down beside him.
 ##   seed=3: another luck. rests=3: seconds until he does anything.
 const WILD := preload("res://scripts/world/wildlife.gd")
 const ELK := preload("res://scripts/enemies/elk.gd")
@@ -28,6 +28,7 @@ func _ready() -> void:
 	Progress.reset()
 	Growth.level = 8                           # (as strong as the place asks for)
 	FirstSteps.live = false
+	WILD.foxes_in = true
 	DayNight.hour = 12.0
 	DayNight.held = true
 	var village: Node2D = load("res://scenes/levels/VillageSquare.tscn").instantiate()
@@ -40,12 +41,13 @@ func _ready() -> void:
 	var story := get_tree().get_first_node_in_group("story") as Story
 	for e in story.encounters:
 		e.set_physics_process(false)
-	lofi.global_position = {"elk": Vector2(15400, -3900), "fox": Vector2(13300, 420), "raven": Vector2(14700, -1050)}[what]
+	lofi.global_position = {"elk": Vector2(15400, -3900), "fox": Vector2(13040, 330), "pond": Vector2(5080, 1560), "hunter": Vector2(3320, 1840), "raven": Vector2(14700, -1050)}[what]
 	for c in village.find_children("*", "Camera2D", true, false):
 		(c as Camera2D).reset_smoothing()
 	wild = story.get_node_or_null("Wildlife")
 	if wild == null:
 		wild = WILD.put_into(story)
+	wild.again()                               # (he has only just been put here)
 	wild._next = 2.0 if what == "raven" else 9999.0
 
 
@@ -55,7 +57,7 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_beat -= delta
 	lofi.hp = maxi(lofi.hp, 30)
-	for a in ["flash_step", "attack"]:
+	for a in ["flash_step", "attack", "interact"]:
 		if Input.is_action_pressed(a):
 			Input.action_release(a)
 	if what == "raven" and _t > 6.0 and _t - delta <= 6.0:
@@ -64,8 +66,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if what == "elk":
 		_with_elks()
-	elif what == "fox":
+	elif what in ["fox", "pond"]:
 		_with_foxes()
+	elif what == "hunter":
+		_with_hunter()
 	elif _t > 17.0:                            # up to the raven that sits there
 		for r: Variant in wild.ravens:
 			if is_instance_valid(r) and r.state == 2:
@@ -107,11 +111,51 @@ func _with_elks() -> void:
 
 
 func _with_foxes() -> void:
-	var here: Array = (wild.packs[0]["here"] as Dictionary).values()
-	if here.is_empty():
+	var here: Array = wild.dens.map(func(f: Dictionary) -> Variant: return f["fox"]).filter(func(f: Variant) -> bool: return is_instance_valid(f))
+	if here.is_empty():                        # caught, and nobody else is about
+		_steer(Vector2.ZERO)
+		Input.action_release("sprint")
 		return
-	here.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.distance_to(lofi.global_position) < b.global_position.distance_to(lofi.global_position))
-	_steer((here[0].global_position - lofi.global_position).normalized() if fmod(_t, 7.0) > 3.5 else Vector2.ZERO)
+	if _rest > _t:                              # he has just caught one
+		_steer(Vector2.ZERO)
+		Input.action_release("sprint")
+		return
+	if _prey == null or not is_instance_valid(_prey) or _prey.hp <= 0:
+		if _prey != null:
+			_prey = null
+			_rest = _t + 2.6
+			return
+		here.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.distance_to(lofi.global_position) < b.global_position.distance_to(lofi.global_position))
+		_prey = here[0]
+	var to: Vector2 = _prey.global_position - lofi.global_position
+	Input.action_press("sprint")
+	_steer(to.normalized())
+	if YetiMob._floor(to).length() < 190.0 and _beat <= 0.0:
+		Input.action_press("attack")
+		_beat = 0.25
+
+
+var _prey: Node2D
+var _rest := 0.0
+
+
+func _with_hunter() -> void:
+	var who := lofi.get_parent().find_child("Hunter", true, false) as Node2D
+	if DialogueBox.active:
+		_steer(Vector2.ZERO)
+		if _beat <= 0.0:
+			Input.action_press("interact")
+			_beat = 3.6
+		return
+	var to := who.global_position - lofi.global_position
+	_steer(to.normalized() if to.length() > 140.0 and not _told else Vector2.ZERO)
+	if to.length() < 150.0 and not _told and _beat <= 0.0:
+		_told = true
+		Input.action_press("interact")
+		_beat = 4.0
+
+
+var _told := false
 
 
 func _steer(v: Vector2) -> void:

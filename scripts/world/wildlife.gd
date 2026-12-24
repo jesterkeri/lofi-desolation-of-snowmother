@@ -1,7 +1,7 @@
 extends Node2D
 ## The animals that simply live in the open land: who and where is in data/story/wildlife.json. They are no enemies: nothing counts them, no fire and no
-## save waits for them, and in the hunt and in survival there are none. Each kind is there as soon as its drawings are in the build (LateArt "elk", "fox",
-## "raven"), and not before.
+## save waits for them, and in the hunt and in survival there are none. But a fox he catches is worth more than a wolf (Growth.WORTH), and the hunter in
+## the village street tells him so ("tells"). Each kind is there as soon as its drawings are in the build (LateArt "elk", "fox", "raven"), and not before.
 ##   const WILDLIFE := preload("res://scripts/world/wildlife.gd")
 ##   WILDLIFE.put_into(story) the story does this once, when it begins
 ##   get_tree().call_group("wildlife", "again") he has rested or travelled: everyone is back, whole and calm
@@ -16,19 +16,24 @@ const APPEAR := 1900.0                         ## px from Lofi when they are put
 const GONE := 2400.0                           ## ... and taken away again
 const FETCH := 5200.0                          ## so far away their drawings begin to come
 const LOOK_EVERY := 0.25
+const COMPANY := 0.25                          ## one at a time, and so often a second one somewhere else
+const UNSEEN := 1150.0                         ## px from Lofi: nearer than that none appears before his eyes
 
 static var live := true
+static var foxes_in := true  ## the foxes, and what the hunter says about them
 
 var lofi: Lofi
 var world: Node2D
 var blind := false                             ## (tests: they come without drawings)
 var herds: Array[Dictionary] = []              ## {"at": [Vector2], "level", "roam", "here": {index: elk}, "fallen": {index: body}}
-var packs: Array[Dictionary] = []              ## the foxes: {"at": [Vector2], "roam", "here": {index: fox}}
+var dens: Array[Dictionary] = []  ## the foxes, each alone on its own ground: {"at", "roam", "fox": null or the living one, "fallen": null or its body}
 var sky: Array[Rect2] = []                     ## where ravens fly
 var ravens: Array[Node2D] = []
 var _every := Vector2(25, 60)
 var _most := 2
 var _lands := 0.5
+var foxes := 1                                 ## at a time, until he rests
+var _back := 3.0                               ## seconds: he has just begun, rested or travelled, so whoever lives right here may be there at once
 var _next := 6.0                               ## seconds until the next raven
 var _asked := {}
 var _look_t := 0.0
@@ -50,8 +55,11 @@ func setup(its_world: Node2D, his: Lofi, d: Dictionary) -> void:
 	lofi = his
 	for h: Dictionary in d.get("elks", []):
 		herds.append({"at": _points(h["at"]), "level": int(h.get("level", 1)), "roam": float(h.get("roam", 260.0)), "here": {}, "fallen": {}})
-	for f: Dictionary in d.get("foxes", []):
-		packs.append({"at": _points(f["at"]), "roam": float(f.get("roam", 900.0)), "here": {}})
+	for f: Dictionary in d.get("foxes", []) if foxes_in else []:
+		dens.append({"at": Vector2(f["at"][0], f["at"][1]), "roam": float(f.get("roam", 600.0)), "fox": null, "fallen": null})
+	_deal_foxes()
+	if foxes_in and d.has("tells"):
+		_let_him_tell(d["tells"])
 	var r: Dictionary = d.get("ravens", {})
 	for o: Array in r.get("over", []):
 		sky.append(Rect2(o[0], o[1], o[2], o[3]))
@@ -60,6 +68,19 @@ func setup(its_world: Node2D, his: Lofi, d: Dictionary) -> void:
 	_most = int(r.get("most", 2))
 	_lands = float(r.get("lands", 0.5))
 	_next = randf_range(4.0, 12.0)
+
+
+## Somebody who lives in the village anyway has something to say about them.
+func _let_him_tell(t: Dictionary) -> void:
+	var who := world.find_child(str(t["who"]), true, false) as Node2D
+	if who == null or who.has_node("Spot"):
+		return
+	var spot := TalkSpot.new()
+	spot.name = "Spot"
+	spot.dialogue = t["says"]
+	spot.radius = float(t.get("near", 170.0))
+	spot.prompt_offset = Vector2(0, -230)
+	who.add_child(spot)
 
 
 static func _points(a: Array) -> Array:
@@ -78,8 +99,13 @@ func again() -> void:
 				e.queue_free()
 		h["here"] = {}
 		h["fallen"] = {}
-	for f in packs:
+	for f in dens:
 		_send_home(f)
+		if is_instance_valid(f["fallen"]):
+			f["fallen"].queue_free()
+		f["fallen"] = null
+	_deal_foxes()
+	_back = 3.0
 	for r: Variant in ravens:
 		if is_instance_valid(r):
 			r.queue_free()
@@ -99,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	if lofi == null or not is_instance_valid(lofi) or world == null:
 		return
 	_next -= delta
+	if blind or LateArt.has("fox") and BeastView.at_hand(WHO["fox"]):      # (in the browser its pictures come a few seconds later: only then the time runs)
+		_back -= delta
 	_look_t -= delta
 	if _look_t > 0.0:
 		return
@@ -111,8 +139,8 @@ func _physics_process(delta: float) -> void:
 				after.append(e)
 	if not after.is_empty():                   # round the rocks, not against them
 		Ways.show(after, lofi)
-	for f in packs:
-		_look_at_foxes(f)
+	for f in dens:
+		_look_at_den(f)
 	_look_at_sky()
 
 
@@ -184,37 +212,44 @@ func _elk(h: Dictionary, i: int) -> Node2D:
 
 # --- the foxes -----------------------------------------------------------------------------------------------------------
 
-func _look_at_foxes(f: Dictionary) -> void:
-	var far := _nearest(f["at"])
-	var here: Dictionary = f["here"]
-	if here.is_empty():
-		if _ready_to_come("fox", far) and far < APPEAR:
-			var ice: Array[PackedVector2Array] = []
-			for lake in get_tree().get_nodes_in_group("ice"):
-				if lake.get("ice") is PackedVector2Array and not (lake.get("ice") as PackedVector2Array).is_empty():
-					ice.append(lake.get("ice"))
-			for i in (f["at"] as Array).size():
-				var x := FOX.new()
-				x.name = "Fox"
-				x.position = f["at"][i]
-				x.home = x.position
-				x.roam = f["roam"]
-				x.ice = ice
-				x.netted = not blind
-				world.add_child(x)
-				here[i] = x
+## How many are about until he rests, and at whose place he meets the first one.
+func _deal_foxes() -> void:
+	foxes = 2 if randf() < COMPANY else 1
+	dens.shuffle()
+
+
+func _look_at_den(f: Dictionary) -> void:
+	if is_instance_valid(f["fox"]):
+		if (f["fox"] as Node2D).global_position.distance_to(lofi.global_position) > GONE:
+			_send_home(f)
 		return
-	for x: Node2D in here.values():
-		far = minf(far, x.global_position.distance_to(lofi.global_position))
-	if far > GONE:
-		_send_home(f)
+	var far: float = (f["at"] as Vector2).distance_to(lofi.global_position)
+	if not _ready_to_come("fox", far) or far > APPEAR or far < UNSEEN and _back <= 0.0 or is_instance_valid(f["fallen"]):
+		return
+	if dens.filter(func(o: Dictionary) -> bool: return is_instance_valid(o["fox"])).size() >= foxes:
+		return
+	var x := FOX.new()
+	x.name = "Fox"
+	x.position = f["at"]
+	x.home = f["at"]
+	x.roam = f["roam"]
+	for lake in get_tree().get_nodes_in_group("ice"):
+		if lake.get("ice") is PackedVector2Array and not (lake.get("ice") as PackedVector2Array).is_empty():
+			x.ice.append(lake.get("ice"))
+	x.netted = not blind
+	x.died.connect(func(who: Node2D, _by_slam: bool) -> void:
+		f["fox"] = null
+		f["fallen"] = who
+		Growth.learn("fox")
+		FLOW.send(world, who.global_position, int(Growth.WORTH["fox"]), lofi))
+	world.add_child(x)
+	f["fox"] = x
 
 
 func _send_home(f: Dictionary) -> void:
-	for x: Variant in (f["here"] as Dictionary).values():
-		if is_instance_valid(x):
-			x.queue_free()
-	f["here"] = {}
+	if is_instance_valid(f["fox"]):
+		f["fox"].queue_free()
+	f["fox"] = null
 
 
 # --- the ravens ----------------------------------------------------------------------------------------------------------

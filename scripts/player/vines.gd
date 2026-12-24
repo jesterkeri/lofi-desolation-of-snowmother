@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 				elif e.has_method("hold"):
 					e.call("hold", HOLD)
 					if is_instance_valid(_show):
-						_show.wrap(e, HOLD, _girth(e), e is DireWolf and absf((e._face as Vector2).normalized().x) > 0.55)
+						_show.wrap(e, HOLD, _girth(e), _beast(e) > 0.0 and absf((e._face as Vector2).normalized().x) > 0.55)
 	_t += delta
 	while _blow < BLOWS.size() and _t >= BLOWS[_blow]:
 		_blow += 1
@@ -101,9 +101,14 @@ func _over(e: Node2D) -> bool:
 	return Vector2(d.x, d.y / ISO).length() <= WIDE
 
 
+## Long and low, on four legs: how big beside a wolf. 0 = on two legs.
+static func _beast(e: Node2D) -> float:
+	return 1.0 if e is DireWolf else (float(e.get("small")) if e.get("small") != null else 0.0)
+
+
 ## How far round somebody the vines go (right and toward us on the screen) and how high, in metres.
 static func _girth(e: Node2D) -> Vector3:
-	if e is DireWolf:                                                      # long and low: seen from the side as long as it is
+	if _beast(e) > 0.0:                                                    # long and low: seen from the side as long as it is
 		var side := absf((e._face as Vector2).normalized().x)
-		return Vector3(lerpf(0.27, 0.54, side), lerpf(0.34, 0.20, side), 0.62)
+		return Vector3(lerpf(0.27, 0.54, side), lerpf(0.34, 0.20, side), 0.62) * _beast(e)
 	return Vector3(0.36, 0.22, 0.98 * maxf(float(e.get("body_height") if e.get("body_height") != null else 1.05) / 1.05, 0.9))
