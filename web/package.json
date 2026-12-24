@@ -1,0 +1,20 @@
+{
+	"name": "lofi-game-web",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"build": "esbuild sui_bridge.js --bundle --minify --format=iife --target=es2022 --outfile=public/sui_bridge.bundle.js",
+		"test": "node --test tests/*.test.js"
+	},
+	"dependencies": {
+		"@mysten/enoki": "2.0.6",
+		"@mysten/sui": "3.2.0",
+		"@mysten/wallet-standard": "0.23.0"
+	},
+	"devDependencies": {
+		"esbuild": "0.28.2"
+	}
+}

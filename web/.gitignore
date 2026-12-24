@@ -1,0 +1,7 @@
+node_modules/
+# Built or copied in when deploying: the bundled bridge and the exported game
+public/*
+!public/auth.html
+!public/privacy.html
+!public/play_count.js
+!public/numbers.*

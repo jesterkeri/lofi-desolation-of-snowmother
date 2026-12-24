@@ -1,0 +1,6 @@
+[package]
+name = "lofi_game"
+edition = "2024"
+
+# The Sui framework and the standard library are added by the CLI on its own (since 1.63), and testnet and
+# mainnet are built-in environments, so nothing else is needed here. Move.lock pins the exact versions.

@@ -1,0 +1,130 @@
+// The players' profiles: a name they choose and one of our yeti faces. Kept in our own store under their Sui address, because the published contract has no room for a name.
+//
+// Nobody can name somebody else: the player signs the name with the wallet or Google account that owns the address.
+// Names are public, so they are kept short and plain, a few words are refused, and we can take one away.
+import { timingSafeEqual } from 'node:crypto';
+
+import { digest } from './players.js';
+import { profileText } from './profile_text.js';
+import { answer, count, DAY, hashIp, readBody, readConfig, readStore, Refusal, store, today } from './server.js';
+
+export const FACES = 15; // web/tools/make_faces.py
+export const NAME_MIN = 3;
+export const NAME_MAX = 16;
+export const PROFILE_CAPS = { perMinute: 6, perNetworkPerDay: 60, perPlayerPerDay: 10, readsPerMinute: 30, removalsPerMinute: 10 };
+
+const KEEP = 400 * DAY;
+const MOST_AT_ONCE = 21; // the board and the player's own
+const SIGNED_FOR_MS = 5 * 60_000; // how old a signed name may be
+const ID = /^0x[0-9a-f]{64}$/;
+const key = (address) => `profile:${address}`;
+const bannedKey = (address) => `profile-off:${address}`;
+
+// Slurs and the worst insults, and names that pretend to be us. Looked for in the name without spaces, with 1 as i, 3
+// as e and so on. Kept short on purpose: we can remove what gets through.
+// (Kike, Nazir and "therapist" are fine: words that sit inside real names are only refused alone, or not at all.)
+const NOT_ANYWHERE = ['nigger', 'nigga', 'faggot', 'retard', 'hitler', 'tranny', 'fuck', 'cunt', 'porn'];
+const NOT_ALONE = ['admin', 'moderator', 'official', 'support', 'lofi', 'eyezenhour', 'jesterkeri', 'rape', 'rapist', 'nazi', 'coon', 'spic', 'fag'];
+const LOOKALIKE = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b' };
+
+export function readName(name) {
+	if (typeof name !== 'string') throw new Refusal(400, 'bad_name');
+	const plain = name.normalize('NFC').trim().replace(/ +/g, ' ');
+	// Latin letters (with accents, and Yoruba's and Igbo's dots), digits, space, _ -. and '. It must have a letter, and must not look like an address.
+	if (plain.length < NAME_MIN || plain.length > NAME_MAX) throw new Refusal(400, 'bad_name');
+	if (!/^[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ0-9 _.'-]+$/.test(plain) || !/\p{L}/u.test(plain) || /^0x/i.test(plain)) throw new Refusal(400, 'bad_name');
+	const bare = plain.normalize('NFD').toLowerCase().replace(/[0134578]/g, (c) => LOOKALIKE[c]).replace(/[^a-z]/g, '');
+	if (NOT_ANYWHERE.some((word) => bare.includes(word)) || NOT_ALONE.includes(bare)) throw new Refusal(400, 'name_refused');
+	return plain;
+}
+
+function readFace(face) {
+	if (!Number.isInteger(face) || face < 0 || face >= FACES) throw new Refusal(400, 'bad_face');
+	return face;
+}
+
+/**
+ * POST /api/profile { address, name, face, at, signature } -> { name, face }
+ * `verify(config, text, signature, address)` says whether the owner of the address signed this text.
+ */
+export function saveProfile(request, { env, fetch, now = Date.now(), verify }) {
+	return answer(
+		'profile',
+		async (log) => {
+			const config = readConfig(env);
+			const ip = (log.ip = hashIp(config, request));
+			await count(config, fetch, [
+				{ key: `profile-min:${Math.floor(now / 60_000)}:${ip}`, seconds: 120, max: PROFILE_CAPS.perMinute, code: 'slow_down' },
+				{ key: `profile-day:${today(now)}:${ip}`, seconds: 2 * DAY, max: PROFILE_CAPS.perNetworkPerDay, code: 'profile_limit' },
+			], now);
+			const body = await readBody(request, 10_000);
+			const { address, at, signature } = body;
+			if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
+			const name = readName(body.name);
+			const face = readFace(body.face);
+			if (!Number.isSafeInteger(at) || Math.abs(now - at) > SIGNED_FOR_MS) throw new Refusal(400, 'expired');
+			if (typeof signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) throw new Refusal(400, 'bad_signature');
+			// (Signed as typed, saved tidied up.)
+			if (!(await verify(config, profileText({ address, name: body.name, face, at }), signature, address))) throw new Refusal(403, 'bad_signature');
+			log.address = address;
+
+			// Counted once it is really theirs, so nobody can use up someone else's changes.
+			await count(config, fetch, [
+				{ key: `profile-of:${today(now)}:${address}`, seconds: 2 * DAY, max: PROFILE_CAPS.perPlayerPerDay, code: 'profile_limit' },
+			], now);
+			const [off] = await store(config, fetch, [['GET', bannedKey(address)]], now);
+			if (off) throw new Refusal(403, 'name_refused');
+			await store(config, fetch, [['SET', key(address), JSON.stringify({ name, face }), 'EX', KEEP]], now);
+			return { name, face };
+		},
+		'failed',
+	);
+}
+
+/** GET /api/profile?of=0x..,0x.. -> { profiles: { "0x..": { name, face } } }. Public, as the board is. */
+export function readProfiles(request, { env, fetch, now = Date.now() }) {
+	return answer(
+		'profiles',
+		async () => {
+			const config = readStore(env);
+			const of = [...new Set((new URL(request.url, 'https://game.test').searchParams.get('of') ?? '').split(','))];
+			if (of.length > MOST_AT_ONCE || !of.every((a) => ID.test(a))) throw new Refusal(400, 'bad_address');
+			await count(config, fetch, [
+				{ key: `profiles-min:${Math.floor(now / 60_000)}:${hashIp(config, request)}`, seconds: 120, max: PROFILE_CAPS.readsPerMinute, code: 'slow_down' },
+			], now);
+			const [found] = await store(config, fetch, [['MGET', ...of.map(key)]], now);
+			const profiles = {};
+			of.forEach((address, i) => {
+				if (typeof found?.[i] === 'string') profiles[address] = JSON.parse(found[i]);
+			});
+			return { profiles };
+		},
+		'failed',
+	);
+}
+
+/** DELETE /api/profile { address }, with the numbers page's password: takes a name away and keeps it away. */
+export function removeProfile(request, { env, fetch, now = Date.now() }) {
+	return answer(
+		'profile-remove',
+		async (log) => {
+			const config = readStore(env);
+			const password = (env.LOFI_STATS_PASSWORD ?? '').trim();
+			if (password.length < 12) throw new Refusal(503, 'not_set_up');
+			await count(config, fetch, [
+				{ key: `profile-off-min:${Math.floor(now / 60_000)}:${hashIp(config, request)}`, seconds: 120, max: PROFILE_CAPS.removalsPerMinute, code: 'slow_down' },
+			], now);
+			const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
+			if (!timingSafeEqual(digest(given), digest(password))) throw new Refusal(401, 'wrong_password');
+			const { address } = await readBody(request, 200);
+			if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
+			log.address = address;
+			await store(config, fetch, [
+				['DEL', key(address)],
+				['SET', bannedKey(address), '1', 'EX', KEEP],
+			], now);
+			return {};
+		},
+		'failed',
+	);
+}

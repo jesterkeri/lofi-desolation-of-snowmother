@@ -1,0 +1,71 @@
+// The site on this computer: an exported game, public/ and the /api functions, at http://localhost:3000.
+//     node tests/local_server.js <folder with the exported game> [pretend]
+//     node tests/local_server.js <folder made by make_site.js> site as Vercel will serve it, with its headers
+// The counters are kept in memory (fake_store.js) and are gone when it stops. "pretend" puts a stand-in wallet on the
+// page. Without it the page gets public/sui_bridge.bundle.js if that has been built. /api/sponsor and /api/execute need
+// real keys and are not served here.
+import { createReadStream } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { play, stats } from '../lib/players.js';
+import { readProfiles, removeProfile, saveProfile } from '../lib/profiles.js';
+import { verify } from '../lib/verify.js';
+import { fakeStore } from './fake_store.js';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const [game, mode] = process.argv.slice(2);
+if (!game) throw new Error('say which folder the exported game is in');
+const PORT = Number(process.argv[4] ?? 3000); // Google sign-in only works on 3000
+const PUBLIC = join(here, '..', 'public');
+const site = mode === 'site' ? JSON.parse(await readFile(join(game, 'vercel.json'), 'utf8')) : null;
+const roots = site ? [join(game, 'public')] : [game, PUBLIC];
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png' };
+const env = {
+	KV_REST_API_URL: 'https://in-memory.test',
+	KV_REST_API_TOKEN: 'kept-in-memory-only',
+	LOFI_STATS_PASSWORD: 'local-test-numbers', // for this server only
+	// Profiles want the whole setup to be there. Only the network is really used here.
+	SUI_NETWORK: 'testnet',
+	LOFI_PACKAGE_ID: `0x${'1'.repeat(64)}`,
+	LOFI_BOARD_ID: `0x${'2'.repeat(64)}`,
+	LOFI_BOARD_INITIAL_VERSION: '1',
+	a_private_reference: 'none-on-this-computer',
+};
+const store = fakeStore();
+const API = { 'POST /api/play': play, 'GET /api/stats': stats, 'GET /api/profile': readProfiles, 'POST /api/profile': saveProfile, 'DELETE /api/profile': removeProfile };
+const SCRIPTS = ['challenge.js', 'play_count.js', mode === 'pretend' ? 'pretend_page.js' : 'sui_bridge.bundle.js'];
+
+const find = async (path) => {
+	for (const root of [...roots, ...(mode === 'pretend' && path === '/pretend_page.js' ? [here] : [])]) {
+		const file = normalize(join(root, path));
+		if (!file.startsWith(normalize(root + sep))) continue;
+		if ((await stat(file).catch(() => null))?.isFile()) return file;
+	}
+};
+
+createServer(async (request, response) => {
+	const { pathname } = new URL(request.url, 'http://localhost');
+	const handler = API[`${request.method} ${pathname}`];
+	if (handler) {
+		const chunks = [];
+		for await (const chunk of request) chunks.push(chunk);
+		const headers = new Headers({ ...request.headers, 'x-real-ip': request.socket.remoteAddress });
+		const answer = await handler({ url: request.url, headers, text: async () => Buffer.concat(chunks).toString() }, { env, fetch: store.fetch, verify });
+		response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+		return;
+	}
+	const file = await find(pathname === '/' ? '/index.html' : decodeURIComponent(pathname));
+	if (!file) return response.writeHead(404).end();
+	const headers = { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' };
+	// The size matters: without it the game takes far longer to read its late_*.pck files.
+	for (const { key, value } of site?.headers[0].headers ?? []) headers[key] = value;
+	if (site || !file.endsWith('index.html')) headers['Content-Length'] = (await stat(file)).size;
+	response.writeHead(200, headers);
+	if (!site && file.endsWith('index.html')) {
+		const page = await readFile(file, 'utf8');
+		response.end(page.replace('</head>', `${SCRIPTS.map((s) => `<script src="${s}"></script>`).join('\n')}\n</head>`));
+	} else createReadStream(file).pipe(response);
+}).listen(PORT, '127.0.0.1', () => console.log(`http://localhost:${PORT}`, mode ?? ''));

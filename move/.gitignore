@@ -1,0 +1,8 @@
+# Compiler output
+build/
+# Throwaway publications to a local or test network (sui client test-publish)
+Pub.*.toml
+# Coverage runs
+traces/
+.coverage_map.mvcov
+.trace

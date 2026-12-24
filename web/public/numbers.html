@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lofi: player numbers</title>
+<link rel="stylesheet" href="numbers.css">
+<main>
+	<h1>Player numbers</h1>
+	<form id="door">
+		<label for="password">Password</label>
+		<input id="password" type="password" autocomplete="current-password" required>
+		<button>Show</button>
+	</form>
+	<p id="note" role="status"></p>
+	<section id="numbers" hidden>
+		<dl>
+			<div><dt>Players so far</dt><dd id="players"></dd></div>
+			<div><dt>Survival runs</dt><dd id="runs"></dd></div>
+			<div><dt>Playing now</dt><dd id="now"></dd></div>
+			<div><dt>Of this month's $2</dt><dd id="used"></dd></div>
+		</dl>
+		<table>
+			<thead><tr><th>Day (UTC)</th><th>Players</th><th>Runs</th></tr></thead>
+			<tbody id="days"></tbody>
+		</table>
+		<form id="removal">
+			<label for="who">Take a player's name off the leaderboard: their full Sui address</label>
+			<input id="who" autocomplete="off" spellcheck="false" pattern="0x[0-9a-f]{64}" title="0x and 64 letters and digits" required>
+			<button>Take it off</button>
+		</form>
+		<p id="removed" role="status"></p>
+		<p class="small">A player is one browser. The same person on a phone and a laptop counts twice. Right to about 1%.</p>
+	</section>
+</main>
+<script src="numbers.js"></script>
+</html>

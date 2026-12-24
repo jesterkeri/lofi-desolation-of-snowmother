@@ -1,0 +1,113 @@
+# Sign-in and the leaderboard, web side
+
+The Sui part of the game that is not Godot. The contract is in `../move`. This folder is meant to be the Vercel project's root folder.
+
+| File | What it is |
+|---|---|
+| `sui_bridge.js` | Puts `window.LofiSui` on the page: wallets, Google sign-in, submit a run, read the board |
+| `api/sponsor.js`, `api/execute.js` | The two server functions that let us pay a player's gas |
+| `api/profile.js`, `lib/profiles.js` | The players' names and pictures: read, save (signed by the player), take away (password) |
+| `lib/profile_text.js` | The text a player signs for that. The page and the server both build it from here |
+| `lib/verify.js` | Asks a Sui node whether that signature is real |
+| `session.js` | Is a remembered Google sign-in still good? |
+| `tools/make_faces.py` | Cuts `art/ui/faces/faces.png` from the game's character sheets |
+| `lib/call.js` | The one call we pay for: `submit_score` on our board |
+| `lib/server.js` | The rules of those two: caps, checks, "missing setting = no sponsoring" |
+| `public/privacy.html` | What the game keeps about a player. Google wants it. Change it when that changes |
+| `public/auth.html` | The empty page Google's window comes back to |
+| `api/play.js`, `api/stats.js`, `lib/players.js` | Counting players and runs, guests too |
+| `public/play_count.js` | The part of that on the page: a random number per browser, nothing else |
+| `public/numbers.html` | The page with the numbers, behind a password |
+| `tests/*.test.js` | The rules, each shown refusing the bad case |
+| `tests/local_server.js` | The site on this computer, at http://localhost:3000, with counters in memory |
+| `tests/signin.html`, `signin.js` | The real sign-in without a survival run first. Local only |
+| `tests/slush.html`, `slush_page.js` | Shows the contract to a wallet, to flag it for review. Local only |
+| `tests/pretend_page.js` | A stand-in wallet for that local server only. Never copy it into `public/` |
+
+In the game: `scripts/net/sui_link.gd` (asks the page, checks every answer), `scripts/net/pretend_sui.gd` (stand-in for the editor and tests, never used in a web build), `scripts/net/play_count.gd`, and `scripts/ui/score_screens.gd` (end of a run, sign-in list, leaderboard).
+
+## What has been run, and what has not (23 Dec 2026, 16:40)
+
+**On the live site, https://lofi-snowmother.vercel.app:**
+- **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
+- **A profile saved with Google:** "Jester", read back by everyone.
+- **Counting:** the server logs count players and runs.
+- **Refused as they should be:** another website, an impossible run, a name signed by someone else, a wrong password. `lib/`, `package.json` and `vercel.json` are not served.
+- **Loads without console messages** in hidden Chrome as desktop and as phone: menu, leaderboard, sign-in list, survival. First visit 47 s and 38 s from Lagos.
+- **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss himself (`?at=` works on localhost only) and a new sign-in to the end.
+
+**On this computer:**
+- `npm test`: 54 pass (server, players, packages, session, profiles, challenge). `tests/test_sui.gd`: 124 pass. `sui move test`: 28 pass.
+- The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
+- The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
+- A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
+
+**Contract, published 23 Dec:** package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, board `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49` (first version 1). First score: 100 points from a Slush wallet, on localhost, paid by that wallet (`8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`).
+
+**NOT run:** another person's Google account (open to everyone in Google since 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site, an iPhone or iPad as far as we know.
+
+## Setting it up
+
+1. Four accounts, in this order. Everything here was free on testnet in December 2026, except the Redis store.
+   - **Sui:** publish the contract from `../move` with `sui client publish` on testnet. Note the package ID, the ID of the shared `Leaderboard` object and the version it was shared at. The address that publishes gets the `UpgradeCap` and the `AdminCap`, so keep its recovery phrase. Delete or change `Published.toml` first, because it holds our IDs.
+   - **Google Cloud:** an OAuth client of the type "Web application", audience External. JavaScript origins: your site and `http://localhost:3000`. Redirect addresses: the same two with `/auth.html`. No scopes. The client secret is not used. Keep the client ID for good: players' addresses are made from it. Then publish the app, which needs a homepage and a privacy page.
+   - **Enoki:** an app with that Google client ID and the same two origins. A public key with zkLogin for testnet. A private key with sponsored transactions for testnet, and in its settings switch off "Request allowed addresses" and "Request allowed Move call targets". Under Sponsored Transactions allow exactly `<package ID>::leaderboard::submit_score`.
+   - **Vercel:** a project for the site, with an Upstash Redis store connected to it.
+2. Fill in `CONFIG` at the top of `sui_bridge.js`. Those five values are public.
+3. The server functions read these from Vercel's settings. If one is missing or malformed they refuse everything.
+
+| Name | Type in Vercel | Value |
+|---|---|---|
+| `ENOKI_PRIVATE_KEY` | **Secret** | from the Enoki Portal, pasted straight into Vercel |
+| `SUI_NETWORK` | Config | `testnet` |
+| `LOFI_PACKAGE_ID` | Config | from publishing, full length |
+| `LOFI_BOARD_ID` | Config | from publishing, full length |
+| `LOFI_BOARD_INITIAL_VERSION` | Config | the version the board was shared at |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | set by the Upstash Redis integration | the counters |
+| `LOFI_STATS_PASSWORD` | **Secret** | for `numbers.html`, 12 letters or more, your choice |
+
+4. `npm ci --ignore-scripts`, `npm run build`, `npm test`. Commit `package-lock.json`.
+5. `node make_site.js ../build/web ../build/site_sui` puts the whole site in one folder: the exported game in `public/`, our two page scripts written into its `index.html`, the functions, and `vercel.json` with the security policy. It leaves folders alone that it did not make, and stops if a secret or a stand-in file would get in. It deploys nothing.
+6. Check it at http://localhost:3000 with `node tests/local_server.js ../build/site_sui site`. This serves it with the same headers, but without `/api/sponsor` and `/api/execute`.
+7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. Every live deploy needs the owner's yes.
+8. Never deploy from `build/site` any more: that takes sign-in and the leaderboard off the site. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
+
+Live now: deployment `1vxwnfeua` (24 Dec, about 09:20, `index.pck` `b01712c078e12d5d`: the boss, music and sound, mork, survival's new rules, tips, the challenge link; the owner's yes in the Sui session). Before it: `index.pck` `ab11e9338d6b63aa` (23 Dec, 17:25).
+
+The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
+
+## Calling it from Godot
+
+Use `SuiLink`, not the page directly: `var answer := await SuiLink.submit(run)`. To open the leaderboard from a menu: `ScoreScreens.open_board(get_tree())`.
+
+The page's names are `signIn` and `signOut`, not `connect` and `disconnect`: every Godot object already has functions with those two names, so the page's would never be called.
+
+| Call | Gives back |
+|---|---|
+| `listWallets()` | JSON text straight away: `[{id, name, google}]` |
+| `address()` | the address straight away, `""` for a guest |
+| `signIn(id, callback)` | `{address, short, wallet}` |
+| `signOut(callback)` | `{}` |
+| `submitScore(score, wavesCleared, kills, timeMs, callback)` | `{digest, rank}` |
+| `readLeaderboard(callback)` | `{entries: [...]}` with `name` and `face`, works for guests. `waves` = cleared; the game shows the wave he fell in, one more |
+| `myProfile(callback)` | `{name, face}`, name `""` when there is none yet |
+| `saveProfile(name, face, callback)` | `{name, face}` as saved |
+
+Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`. Anything else: "That didn't work, try again."
+
+The time counts from the first 1.2 s wait, which the contract's fastest times count too, but not while the drawings are still loading.
+
+## Things to know
+
+- **Made-up scores are possible.** The numbers come from the player's browser. The contract only refuses impossible runs. If someone fills the board with made-up ones, the holder of the `AdminCap` (the address that publishes) can take them off with `remove_entry`. Nobody can write or change a score for someone else.
+- **The counters cost money, within limits.** Upstash store `lofi-counters`, $0.20 per 100,000 commands. Measured: starting to play costs 13 commands, a survival run 16, a sent score 22, a refused request about 3. `COMMANDS_PER_MONTH` in `lib/server.js` stops everything at 1,000,000 a month ($2); Upstash itself stops at $20. At the limit counting AND submitting stop until the next month, and the game goes on.
+- **Names are not on the chain.** The contract has no room for them, so they are in the same store for 400 days after the last change. Two players can take the same name, so the board shows the short address beside it. A few insults and names like "Admin" are refused; the rest can be taken off on `numbers.html`, and that player can't set a name again. Showing the board costs about 5 commands, saving a profile about 12 (counted in the code, not measured).
+- **Controllers can't open Google's window.** Browsers only open one after a click, a tap or a key. The game says so and opens it at the next click or Enter.
+- **Unique players** means browsers, not people, and is right to about 1%.
+
+## Known open points
+
+- **iPhones:** the Google window works on the phone it was tried on. If that was an Android, try an iPhone too: Safari is stricter about windows.
+- **Content Security Policy:** made by `make_site.js`, checked in Chromium on localhost: the game, survival and the board work, an injected script and an outside address are blocked. It has to allow `unsafe-eval`, because the game itself uses `JavaScriptBridge.eval`. The Google window works with it on the live site.
+- **SuiNS names** are not shown yet, only short addresses.
+- **A Google sign-in is remembered** after a refresh until it runs out, after a day or two. Wallets have to be connected again.
