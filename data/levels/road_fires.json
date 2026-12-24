@@ -1,0 +1,28 @@
+{
+ "snowfield": {
+  "texture": "res://art/world/road/props/fire_lit_snowfield.png",
+  "top_left": [
+   6207,
+   1557
+  ],
+  "sort_y": 1724.0,
+  "flame": [
+   6333.6,
+   1649.1
+  ],
+  "size": 1.3
+ },
+ "camp": {
+  "texture": "res://art/world/road/props/fire_lit_camp.png",
+  "top_left": [
+   11267,
+   234
+  ],
+  "sort_y": 402.0,
+  "flame": [
+   11393.6,
+   326.1
+  ],
+  "size": 1.3
+ }
+}

@@ -1,0 +1,791 @@
+{
+ "fx": {
+  "snow_mask": "res://art/world/village_b/fx/snow_mask.png",
+  "sway": [
+   {
+    "name": "tree_big",
+    "texture": "res://art/world/village_b/fx/tree_big.png",
+    "top_left": [
+     0,
+     22
+    ],
+    "x_range": [
+     0,
+     1
+    ],
+    "hang_y": [
+     0.9055690072639225,
+     0.9055690072639225
+    ],
+    "drop": 0.8353510895883777,
+    "amp": 0.004393673110720563,
+    "grow_up": true,
+    "lag": 0.5,
+    "flutter": 0.0,
+    "layer": "ground",
+    "sort_y": 0.0
+   },
+   {
+    "name": "pines_back",
+    "texture": "res://art/world/village_b/fx/pines_back.png",
+    "top_left": [
+     1192,
+     432
+    ],
+    "x_range": [
+     0,
+     1
+    ],
+    "hang_y": [
+     0.9426229508196722,
+     0.9426229508196722
+    ],
+    "drop": 0.8934426229508197,
+    "amp": 0.010101010101010102,
+    "grow_up": true,
+    "lag": 0.35,
+    "flutter": 0.0,
+    "layer": "ground",
+    "sort_y": 0.0
+   },
+   {
+    "name": "pines_far",
+    "texture": "res://art/world/village_b/fx/pines_far.png",
+    "top_left": [
+     2392,
+     802
+    ],
+    "x_range": [
+     0,
+     1
+    ],
+    "hang_y": [
+     0.8978723404255319,
+     0.8978723404255319
+    ],
+    "drop": 0.8382978723404255,
+    "amp": 0.007407407407407408,
+    "grow_up": true,
+    "lag": 0.3,
+    "flutter": 0.0,
+    "layer": "world",
+    "sort_y": 1200.0
+   },
+   {
+    "name": "leanto_eave",
+    "texture": "res://art/world/village_b/fx/leanto_eave.png",
+    "top_left": [
+     352,
+     1288
+    ],
+    "x_range": [
+     0.0,
+     0.8
+    ],
+    "hang_y": [
+     0.2318840579710145,
+     0.11594202898550725
+    ],
+    "drop": 0.6956521739130435,
+    "amp": 0.005357142857142857,
+    "grow_up": false,
+    "lag": 0.0,
+    "flutter": 0.8,
+    "layer": "ground",
+    "sort_y": 0.0
+   }
+  ],
+  "water": {
+   "base": "res://art/world/village_b/fx/water_base.png",
+   "mask": "res://art/world/village_b/fx/water_mask.png",
+   "top_left": [
+    1984,
+    824
+   ],
+   "flow": [
+    0.6,
+    0.8
+   ],
+   "fall_dir": [
+    0.45,
+    0.89
+   ],
+   "fall_uv": [
+    0.3547794117647059,
+    0.4735945485519591,
+    0.5477941176470589,
+    0.6013628620102215
+   ]
+  },
+  "fall_center": [
+   2475.0,
+   1455.0
+  ],
+  "fire": [
+   1536.0,
+   1408.0
+  ],
+  "door": [
+   1452.0,
+   1310.0
+  ],
+  "banner": {
+   "texture": "res://art/world/village_b/fx/banner.png",
+   "top_left": [
+    1124,
+    1160
+   ],
+   "sort_y": 1384.0
+  },
+  "rack_hides": [
+   1804.0,
+   1984.0,
+   1104.0,
+   1132.0
+  ]
+ },
+ "scale": 2.0,
+ "size": [
+  3072,
+  2048
+ ],
+ "ground": "res://art/world/village_b/ground.png",
+ "walk": [
+  [
+   280.0,
+   2000.0
+  ],
+  [
+   240.0,
+   1920.0
+  ],
+  [
+   300.0,
+   1810.0
+  ],
+  [
+   380.0,
+   1720.0
+  ],
+  [
+   410.0,
+   1704.0
+  ],
+  [
+   520.0,
+   1728.0
+  ],
+  [
+   600.0,
+   1716.0
+  ],
+  [
+   660.0,
+   1684.0
+  ],
+  [
+   820.0,
+   1680.0
+  ],
+  [
+   900.0,
+   1668.0
+  ],
+  [
+   1200.0,
+   1672.0
+  ],
+  [
+   1520.0,
+   1648.0
+  ],
+  [
+   1660.0,
+   1616.0
+  ],
+  [
+   1850.0,
+   1770.0
+  ],
+  [
+   1666.0,
+   1424.0
+  ],
+  [
+   1566.0,
+   1484.0
+  ],
+  [
+   1200.0,
+   1496.0
+  ],
+  [
+   900.0,
+   1480.0
+  ],
+  [
+   850.0,
+   1450.0
+  ],
+  [
+   800.0,
+   1380.0
+  ],
+  [
+   784.0,
+   1296.0
+  ],
+  [
+   900.0,
+   1324.0
+  ],
+  [
+   1120.0,
+   1340.0
+  ],
+  [
+   1380.0,
+   1336.0
+  ],
+  [
+   1450.0,
+   1316.0
+  ],
+  [
+   1580.0,
+   1312.0
+  ],
+  [
+   1670.0,
+   1304.0
+  ],
+  [
+   1692.0,
+   1280.0
+  ],
+  [
+   1700.0,
+   1210.0
+  ],
+  [
+   1600.0,
+   1120.0
+  ],
+  [
+   1400.0,
+   1092.0
+  ],
+  [
+   1280.0,
+   1080.0
+  ],
+  [
+   1280.0,
+   1030.0
+  ],
+  [
+   1304.0,
+   940.0
+  ],
+  [
+   1400.0,
+   912.0
+  ],
+  [
+   1580.0,
+   924.0
+  ],
+  [
+   1590.0,
+   992.0
+  ],
+  [
+   1704.0,
+   992.0
+  ],
+  [
+   1744.0,
+   940.0
+  ],
+  [
+   1820.0,
+   980.0
+  ],
+  [
+   1960.0,
+   980.0
+  ],
+  [
+   1884.0,
+   1010.0
+  ],
+  [
+   2216.0,
+   874.0
+  ],
+  [
+   2270.0,
+   844.0
+  ],
+  [
+   2360.0,
+   840.0
+  ],
+  [
+   2380.0,
+   890.0
+  ],
+  [
+   2340.0,
+   936.0
+  ],
+  [
+   2290.0,
+   936.0
+  ],
+  [
+   2280.0,
+   944.0
+  ],
+  [
+   1880.0,
+   1100.0
+  ],
+  [
+   1924.0,
+   1124.0
+  ],
+  [
+   1936.0,
+   1296.0
+  ],
+  [
+   2000.0,
+   1324.0
+  ],
+  [
+   2072.0,
+   1328.0
+  ],
+  [
+   2080.0,
+   1364.0
+  ],
+  [
+   2100.0,
+   1392.0
+  ],
+  [
+   2036.0,
+   1428.0
+  ],
+  [
+   1920.0,
+   1432.0
+  ],
+  [
+   2000.0,
+   1544.0
+  ],
+  [
+   2100.0,
+   1544.0
+  ],
+  [
+   2220.0,
+   1530.0
+  ],
+  [
+   2280.0,
+   1550.0
+  ],
+  [
+   2402.0,
+   1560.0
+  ],
+  [
+   2480.0,
+   1584.0
+  ],
+  [
+   2502.0,
+   1608.0
+  ],
+  [
+   2534.0,
+   1632.0
+  ],
+  [
+   2662.0,
+   1656.0
+  ],
+  [
+   2702.0,
+   1680.0
+  ],
+  [
+   2736.0,
+   1704.0
+  ],
+  [
+   2746.0,
+   1728.0
+  ],
+  [
+   2782.0,
+   1752.0
+  ],
+  [
+   2740.0,
+   1776.0
+  ],
+  [
+   2722.0,
+   1800.0
+  ],
+  [
+   2702.0,
+   1824.0
+  ],
+  [
+   2702.0,
+   2000.0
+  ]
+ ],
+ "walls": [
+  [
+   [
+    2000.0,
+    1544.0
+   ],
+   [
+    2124.0,
+    1736.0
+   ]
+  ]
+ ],
+ "holes": {
+  "fire_pit": [
+   [
+    1444.0,
+    1408.0
+   ],
+   [
+    1470.0,
+    1386.0
+   ],
+   [
+    1532.0,
+    1372.0
+   ],
+   [
+    1594.0,
+    1386.0
+   ],
+   [
+    1620.0,
+    1408.0
+   ],
+   [
+    1594.0,
+    1432.0
+   ],
+   [
+    1532.0,
+    1444.0
+   ],
+   [
+    1470.0,
+    1432.0
+   ]
+  ],
+  "log_pile": [
+   [
+    1690.0,
+    1384.0
+   ],
+   [
+    1696.0,
+    1336.0
+   ],
+   [
+    1736.0,
+    1316.0
+   ],
+   [
+    1900.0,
+    1312.0
+   ],
+   [
+    1960.0,
+    1344.0
+   ],
+   [
+    1950.0,
+    1384.0
+   ]
+  ],
+  "rack": [
+   [
+    1740.0,
+    1304.0
+   ],
+   [
+    1810.0,
+    1304.0
+   ],
+   [
+    2000.0,
+    1328.0
+   ],
+   [
+    2064.0,
+    1332.0
+   ],
+   [
+    2064.0,
+    1360.0
+   ],
+   [
+    1970.0,
+    1364.0
+   ],
+   [
+    1810.0,
+    1336.0
+   ],
+   [
+    1740.0,
+    1332.0
+   ]
+  ]
+ },
+ "props": [
+  {
+   "name": "hut_00",
+   "texture": "res://art/world/village_b/hut_00.png",
+   "top_left": [
+    748,
+    858
+   ],
+   "sort_y": 1289.1
+  },
+  {
+   "name": "hut_01",
+   "texture": "res://art/world/village_b/hut_01.png",
+   "top_left": [
+    796,
+    858
+   ],
+   "sort_y": 1304.7
+  },
+  {
+   "name": "hut_02",
+   "texture": "res://art/world/village_b/hut_02.png",
+   "top_left": [
+    844,
+    858
+   ],
+   "sort_y": 1316.3
+  },
+  {
+   "name": "hut_03",
+   "texture": "res://art/world/village_b/hut_03.png",
+   "top_left": [
+    892,
+    858
+   ],
+   "sort_y": 1325.2
+  },
+  {
+   "name": "hut_04",
+   "texture": "res://art/world/village_b/hut_04.png",
+   "top_left": [
+    940,
+    858
+   ],
+   "sort_y": 1328.7
+  },
+  {
+   "name": "hut_05",
+   "texture": "res://art/world/village_b/hut_05.png",
+   "top_left": [
+    988,
+    858
+   ],
+   "sort_y": 1332.1
+  },
+  {
+   "name": "hut_06",
+   "texture": "res://art/world/village_b/hut_06.png",
+   "top_left": [
+    1036,
+    858
+   ],
+   "sort_y": 1335.6
+  },
+  {
+   "name": "hut_07",
+   "texture": "res://art/world/village_b/hut_07.png",
+   "top_left": [
+    1084,
+    858
+   ],
+   "sort_y": 1339.1
+  },
+  {
+   "name": "hut_08",
+   "texture": "res://art/world/village_b/hut_08.png",
+   "top_left": [
+    1132,
+    858
+   ],
+   "sort_y": 1339.4
+  },
+  {
+   "name": "hut_09",
+   "texture": "res://art/world/village_b/hut_09.png",
+   "top_left": [
+    1180,
+    858
+   ],
+   "sort_y": 1338.7
+  },
+  {
+   "name": "hut_10",
+   "texture": "res://art/world/village_b/hut_10.png",
+   "top_left": [
+    1228,
+    858
+   ],
+   "sort_y": 1338.0
+  },
+  {
+   "name": "hut_11",
+   "texture": "res://art/world/village_b/hut_11.png",
+   "top_left": [
+    1276,
+    858
+   ],
+   "sort_y": 1337.2
+  },
+  {
+   "name": "hut_12",
+   "texture": "res://art/world/village_b/hut_12.png",
+   "top_left": [
+    1324,
+    858
+   ],
+   "sort_y": 1336.5
+  },
+  {
+   "name": "hut_13",
+   "texture": "res://art/world/village_b/hut_13.png",
+   "top_left": [
+    1372,
+    858
+   ],
+   "sort_y": 1331.4
+  },
+  {
+   "name": "hut_14",
+   "texture": "res://art/world/village_b/hut_14.png",
+   "top_left": [
+    1420,
+    858
+   ],
+   "sort_y": 1317.7
+  },
+  {
+   "name": "hut_15",
+   "texture": "res://art/world/village_b/hut_15.png",
+   "top_left": [
+    1468,
+    858
+   ],
+   "sort_y": 1314.7
+  },
+  {
+   "name": "hut_16",
+   "texture": "res://art/world/village_b/hut_16.png",
+   "top_left": [
+    1516,
+    858
+   ],
+   "sort_y": 1313.2
+  },
+  {
+   "name": "hut_17",
+   "texture": "res://art/world/village_b/hut_17.png",
+   "top_left": [
+    1564,
+    858
+   ],
+   "sort_y": 1311.3
+  },
+  {
+   "name": "hut_18",
+   "texture": "res://art/world/village_b/hut_18.png",
+   "top_left": [
+    1612,
+    858
+   ],
+   "sort_y": 1307.0
+  },
+  {
+   "name": "hut_19",
+   "texture": "res://art/world/village_b/hut_19.png",
+   "top_left": [
+    1660,
+    858
+   ],
+   "sort_y": 1288.7
+  },
+  {
+   "name": "hut_20",
+   "texture": "res://art/world/village_b/hut_20.png",
+   "top_left": [
+    1708,
+    858
+   ],
+   "sort_y": 1212.0
+  },
+  {
+   "name": "rack",
+   "texture": "res://art/world/village_b/rack.png",
+   "top_left": [
+    1712,
+    1064
+   ],
+   "sort_y": 1328.0
+  },
+  {
+   "name": "log_pile",
+   "texture": "res://art/world/village_b/log_pile.png",
+   "top_left": [
+    1620,
+    1188
+   ],
+   "sort_y": 1376.0
+  },
+  {
+   "name": "fire_ring",
+   "texture": "res://art/world/village_b/fire_ring.png",
+   "top_left": [
+    1412,
+    1348
+   ],
+   "sort_y": 1406.0
+  }
+ ],
+ "spawn": [
+  1200.0,
+  1850.0
+ ],
+ "exit": [
+  2330.0,
+  880.0
+ ],
+ "source": "village_paintover_v1b_stairs_right.webp",
+ "upscaled": true
+}

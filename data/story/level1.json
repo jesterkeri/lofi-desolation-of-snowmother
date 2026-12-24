@@ -1,0 +1,615 @@
+{
+ "flasks": 2,
+ "places": [
+  {
+   "name": "The Bone Canyon",
+   "rect": [
+    21000,
+    -6000,
+    3840,
+    2560
+   ],
+   "objective": "Beat the wounded mammoth",
+   "weather": "clear"
+  },
+  {
+   "name": "Snowmother Village",
+   "rect": [
+    0,
+    -960,
+    4960,
+    3776
+   ],
+   "objective": "Find Ullr's trail"
+  },
+  {
+   "name": "The Glacier Pass",
+   "rect": [
+    3700,
+    -2636,
+    3672,
+    3020
+   ],
+   "objective": "Follow Ullr's trail"
+  },
+  {
+   "name": "The Snowfield",
+   "rect": [
+    4960,
+    384,
+    1790,
+    2048
+   ],
+   "objective": "Follow the path"
+  },
+  {
+   "name": "The Snow Forest",
+   "rect": [
+    6750,
+    -256,
+    2950,
+    2048
+   ],
+   "objective": "Follow the path"
+  },
+  {
+   "name": "The Hunter's Camp",
+   "rect": [
+    9700,
+    -992,
+    2204,
+    2048
+   ],
+   "objective": "Ask about Ullr"
+  },
+  {
+   "name": "The Last Clearing",
+   "rect": [
+    15950,
+    -4972,
+    2866,
+    1420
+   ],
+   "objective": "Follow Ullr's trail",
+   "weather": "clear"
+  },
+  {
+   "name": "The Followers' Camp",
+   "rect": [
+    11800,
+    -4640,
+    1240,
+    1180
+   ],
+   "objective": "Follow Ullr's trail",
+   "weather": "clear"
+  },
+  {
+   "name": "The Rock Spires",
+   "rect": [
+    11904,
+    -4972,
+    6912,
+    3072
+   ],
+   "objective": "Follow Ullr's trail",
+   "weather": "clear"
+  },
+  {
+   "name": "The Rock Spires",
+   "rect": [
+    11136,
+    -4972,
+    768,
+    3072
+   ],
+   "objective": "Follow Ullr's trail",
+   "weather": "clear"
+  },
+  {
+   "name": "The Thaw",
+   "rect": [
+    11904,
+    -1900,
+    6912,
+    3584
+   ],
+   "objective": "Follow Ullr's trail",
+   "weather": "rain"
+  },
+  {
+   "name": "The Thaw",
+   "rect": [
+    11136,
+    -1900,
+    768,
+    908
+   ],
+   "objective": "Follow Ullr's trail",
+   "weather": "rain"
+  }
+ ],
+ "fires": [
+  {
+   "id": "village",
+   "title": "The chief's fire",
+   "at": [
+    1536,
+    1408
+   ],
+   "stand": [
+    1428,
+    1425
+   ],
+   "painted": true,
+   "lit": true
+  },
+  {
+   "id": "snowfield",
+   "title": "The old fire",
+   "at": [
+    6331,
+    1654
+   ],
+   "stand": [
+    6215,
+    1590
+   ]
+  },
+  {
+   "id": "camp",
+   "title": "The hunter's camp",
+   "at": [
+    11390,
+    336
+   ],
+   "stand": [
+    11285,
+    220
+   ]
+  },
+  {
+   "id": "valley",
+   "title": "The fire in the valley",
+   "at": [
+    14230,
+    -2080
+   ],
+   "stand": [
+    14110,
+    -2010
+   ],
+   "like": "snowfield"
+  }
+ ],
+ "stones": [
+  {
+   "id": "village_street",
+   "title": "The village stone",
+   "stand": [
+    4180,
+    2125
+   ]
+  },
+  {
+   "id": "lake",
+   "title": "The stone by the lake",
+   "at": [
+    15560,
+    400
+   ],
+   "stand": [
+    15560,
+    480
+   ]
+  }
+ ],
+ "boss": {
+  "id": "mammoth",
+  "name": "The Wounded Mammoth",
+  "at": [
+   23200,
+   -4600
+  ],
+  "level": 10,
+  "wake": 1200,
+  "arena": [
+   21172,
+   -5644,
+   3464,
+   2012
+  ],
+  "land": "res://data/levels/arena.json",
+  "map": "res://art/ui/hud/map_arena.webp",
+  "gate": {
+   "at": [
+    18300,
+    -4640
+   ],
+   "back": [
+    18214,
+    -4572
+   ],
+   "in": [
+    21760,
+    -4140
+   ],
+   "way": [
+    1,
+    -0.35
+   ]
+  }
+ },
+ "encounters": [
+  {
+   "name": "forest mouth",
+   "level": 1,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      7470,
+      945
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "woods"
+  },
+  {
+   "name": "the bones",
+   "level": 2,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      8790,
+      1290
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "woods"
+  },
+  {
+   "name": "before the camp",
+   "level": 3,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      9270,
+      480
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "woods"
+  },
+  {
+   "name": "the first patch of grass",
+   "level": 4,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      12672,
+      -1372
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "at the lake",
+   "level": 5,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      13904,
+      68
+     ],
+     "coat": 1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "under the pines",
+   "level": 5,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      12656,
+      1236
+     ],
+     "coat": 0
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the west side",
+   "level": 6,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      11960,
+      -2580
+     ],
+     "coat": 1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the first yeti",
+   "level": 7,
+   "who": [
+    {
+     "kind": "yeti",
+     "at": [
+      13752,
+      -3324
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the ribs",
+   "level": 6,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      15248,
+      -988
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the south shore",
+   "level": 6,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      15488,
+      1364
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "between the spires",
+   "level": 7,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      15352,
+      -3124
+     ],
+     "coat": 1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the yeti on the plain",
+   "level": 8,
+   "who": [
+    {
+     "kind": "shield",
+     "at": [
+      16904,
+      -348
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the tents",
+   "level": 10,
+   "who": [
+    {
+     "kind": "dagger",
+     "at": [
+      12170,
+      -3985
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "shield",
+     "at": [
+      12310,
+      -3935
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "yeti",
+     "at": [
+      12470,
+      -3985
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "dagger",
+     "at": [
+      12610,
+      -3945
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "yeti",
+     "at": [
+      12770,
+      -3885
+     ],
+     "coat": -1
+    }
+   ],
+   "says": "res://data/dialogue/followers.json",
+   "mix": "camp"
+  },
+  {
+   "name": "the high plain",
+   "level": 9,
+   "who": [
+    {
+     "kind": "dagger",
+     "at": [
+      14864,
+      -4460
+     ],
+     "coat": -1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the east side",
+   "level": 9,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      16776,
+      -2916
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "wolf",
+     "at": [
+      17010,
+      -2760
+     ],
+     "coat": 0
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the far corner",
+   "level": 8,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      18016,
+      1036
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "wolf",
+     "at": [
+      17800,
+      880
+     ],
+     "coat": 1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the great bones",
+   "level": 8,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      18112,
+      -1764
+     ],
+     "coat": 1
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "under the last spire",
+   "level": 10,
+   "who": [
+    {
+     "kind": "wolf",
+     "at": [
+      18216,
+      -3148
+     ],
+     "coat": 0
+    }
+   ],
+   "mix": "any"
+  },
+  {
+   "name": "the end of the trail",
+   "level": 10,
+   "until": "boss",
+   "who": [
+    {
+     "kind": "yeti",
+     "at": [
+      17330,
+      -4330
+     ],
+     "coat": -1
+    },
+    {
+     "kind": "yeti",
+     "at": [
+      17620,
+      -4210
+     ],
+     "coat": -1
+    }
+   ]
+  }
+ ],
+ "people": [
+  {
+   "name": "YetiHunter",
+   "who": "hunter",
+   "idle": "relax",
+   "view": "se",
+   "at": [
+    11180,
+    250
+   ],
+   "girth": 1.15,
+   "coat": "c9c4d6",
+   "says": "res://data/dialogue/yeti_hunter.json",
+   "near": 190
+  }
+ ],
+ "trade": {
+  "who": "RoundOne",
+  "near": 190,
+  "goods": [
+   {
+    "id": "vine",
+    "name": "Vines",
+    "price": 150,
+    "text": "Plant your sword, and vines burst out of the ground in front of you. They hold wolves, yetis and hunters for a moment. Big animals tear themselves free, but the thorns go on hurting them."
+   }
+  ]
+ }
+}

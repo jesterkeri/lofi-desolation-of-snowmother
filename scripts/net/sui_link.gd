@@ -1,0 +1,276 @@
+class_name SuiLink
+extends RefCounted
+## The game's side of sign-in and the leaderboard. The work is done by web/sui_bridge.js, which puts `LofiSui` on the
+## page; this asks it things and checks every answer (names and numbers from outside are not to be trusted).
+##   if SuiLink.available()... false = no bridge on the page: sign-in off, everything else plays
+##   var answer := await SuiLink.submit(run) {"ok": true, "data": {...}} or {"ok": false, "error": "offline"}
+##   SuiLink.words(answer["error"]) what to tell the player
+## Outside the browser (editor, tests) a stand-in answers (PretendSui). In a web build there is never a stand-in.
+
+const ON_BOARD := 20
+const NAME_MIN := 3                                ## as in web/lib/profiles.js, which has the last word
+const NAME_MAX := 16
+const FACES := 15                                  ## the pictures in art/ui/faces/faces.png
+
+static var me := {}                                ## the signed-in player's profile once the page told us: {"of", "name", "face"}; name "" = none yet
+
+static var _js: JavaScriptObject
+static var _looked := false                        ## the page was asked once; its scripts load before the game
+static var _pretend: PretendSui
+static var _open: Array[Reply] = []                ## asked and not answered; JavaScript's callback must be kept that long
+
+
+## One question to the page and its answer.
+class Reply extends RefCounted:
+	signal done
+	var over := false
+	var answer := {}
+	var callback: JavaScriptObject
+
+	func from_page(args: Array) -> void:
+		SuiLink._open.erase(self)
+		var said: Variant = JSON.parse_string(str(args[0])) if args.size() > 0 else null
+		if said is Dictionary and said.get("ok") == true and said.get("data") is Dictionary:
+			finish({"ok": true, "data": said["data"]})
+		else:
+			finish({"ok": false, "error": str(said.get("error", "failed")) if said is Dictionary else "failed"})
+
+	func finish(what: Dictionary) -> void:
+		if over:
+			return                                      # it already took too long and the player was told
+		over = true
+		answer = what
+		done.emit()
+
+
+static func available() -> bool:
+	return _page() != null or pretend() != null
+
+
+## The stand-in, outside the browser only.
+static func pretend() -> PretendSui:
+	if OS.has_feature("web"):
+		return null
+	if _pretend == null:
+		_pretend = PretendSui.new()
+	return _pretend
+
+
+static func _page() -> JavaScriptObject:
+	if not _looked:
+		_looked = true
+		_js = on_page("LofiSui")
+	return _js
+
+
+## Something our own page scripts put on the page, or null. Godot logs an error when it is asked for one that isn't
+## there, so look first. `name` is always one of our own fixed names.
+static func on_page(name: String) -> JavaScriptObject:
+	# (Compare text: a true from the page arrives as the number 1, and 1 == true is false here.)
+	if not OS.has_feature("web") or str(JavaScriptBridge.eval("typeof window.%s" % name, true)) != "object":
+		return null
+	return JavaScriptBridge.get_interface(name)
+
+
+## [{"id", "name", "google"}], Google first.
+static func wallets() -> Array[Dictionary]:
+	var list: Variant = null
+	if _page():
+		list = JSON.parse_string(str(_js.listWallets()))
+	elif pretend():
+		list = _pretend.wallets
+	var out: Array[Dictionary] = []
+	if list is Array:
+		for w: Variant in list:
+			if w is Dictionary and w.get("id") is String:
+				out.append({"id": w["id"], "name": _plain(w.get("name", "Wallet"), 28), "google": w.get("google") == true})
+	return out
+
+
+## The signed-in player's address, "" for a guest.
+static func address() -> String:
+	if _page():
+		return str(_js.address())
+	return _pretend.address if pretend() else ""
+
+
+static func short_address() -> String:
+	var a := address()
+	return a.left(6) + "..." + a.right(4) if a != "" else ""
+
+
+static func sign_in(id: String) -> Dictionary:
+	return await _ask(180.0, func(r: Reply) -> void:
+		if _page():
+			_js.signIn(id, r.callback)
+		else:
+			_pretend.sign_in(id, r.from_page))
+
+
+static func sign_out() -> Dictionary:
+	me = {}
+	return await _ask(15.0, func(r: Reply) -> void:
+		if _page():
+			_js.signOut(r.callback)
+		else:
+			_pretend.sign_out(r.from_page))
+
+
+## The player's own profile. The answer's data: {"name", "face"}, name "" when they have none yet. Asked once, then known.
+static func profile() -> Dictionary:
+	if known():
+		return {"ok": true, "data": me}
+	return _take_profile(address(), await _ask(12.0, func(r: Reply) -> void:
+		if _page():
+			_js.myProfile(r.callback)
+		else:
+			_pretend.my_profile(r.from_page)))
+
+
+## Has the page told us about this player's profile?
+static func known() -> bool:
+	return address() != "" and me.get("of") == address()
+
+
+## Google signs without asking; a wallet shows the player what they sign.
+static func save_profile(player: String, face: int) -> Dictionary:
+	return _take_profile(address(), await _ask(120.0, func(r: Reply) -> void:
+		if _page():
+			_js.saveProfile(player, face, r.callback)
+		else:
+			_pretend.save_profile(player, face, r.from_page)))
+
+
+static func _take_profile(of: String, a: Dictionary) -> Dictionary:
+	if a["ok"]:
+		a["data"] = {"of": of, "name": _plain(a["data"].get("name", ""), NAME_MAX), "face": _face(a["data"].get("face"), of)}
+		if of == address():
+			me = a["data"]
+	return a
+
+
+## A player without a profile gets a face that is always the same one, from the end of the address.
+static func _face(n: Variant, of: String) -> int:
+	var face := int(n) if n is float or n is int else -1
+	return face if face >= 0 and face < FACES else of.right(4).hex_to_int() % FACES
+
+
+## Letters for a player's name; the server checks again. Latin with accents (and Yoruba's and Igbo's dots), digits, _ -. '
+static func name_letter(c: String) -> bool:
+	var n := c.unicode_at(0)
+	return c in " _.-'" or n >= 48 and n < 58 or n >= 65 and n < 91 or n >= 97 and n < 123 \
+		or n >= 0xC0 and n < 0x250 and n != 0xD7 and n != 0xF7 or n >= 0x1E00 and n < 0x1F00
+
+
+## On phones the browser's own question, with its own keyboard. null = he changed his mind.
+static func ask_name(now: String) -> Variant:
+	if not OS.has_feature("web"):
+		return _pretend.typed if pretend() else null
+	return JavaScriptBridge.eval("prompt('Your player name (%d to %d letters)', %s)" % [NAME_MIN, NAME_MAX, JSON.stringify(now)], true)
+
+
+## `run` is Survival.result(): {"score", "waves" (cleared), "kills", "time_ms"}. The answer's data: {"rank"}, 0 = the
+## board did not change.
+static func submit(run: Dictionary) -> Dictionary:
+	var a := await _ask(120.0, func(r: Reply) -> void:
+		if _page():
+			_js.submitScore(int(run["score"]), int(run["waves"]), int(run["kills"]), int(run["time_ms"]), r.callback)
+		else:
+			_pretend.submit(run, r.from_page))
+	if a["ok"]:
+		a["data"] = {"rank": clampi(_whole(a["data"].get("rank")), 0, ON_BOARD)}
+	return a
+
+
+## The board, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "face", "you",
+## "score", "wave"}]}. "wave" is the one he fell in: the chain keeps the waves CLEARED, and he always falls in the next.
+static func board() -> Dictionary:
+	var a := await _ask(20.0, func(r: Reply) -> void:
+		if _page():
+			_js.readLeaderboard(r.callback)
+		else:
+			_pretend.read(r.from_page))
+	if not a["ok"]:
+		return a
+	var raw: Variant = a["data"].get("entries")
+	if not raw is Array:
+		return {"ok": false, "error": "failed"}
+	var out: Array[Dictionary] = []
+	for e: Variant in (raw as Array).slice(0, ON_BOARD):
+		if e is Dictionary:
+			var short := _plain(e.get("short", ""), 24)
+			out.append({"rank": out.size() + 1, "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "face": _face(e.get("face"), short), "you": e.get("you") == true,
+				"score": _whole(e.get("score")), "wave": _whole(e.get("waves")) + 1})
+	return {"ok": true, "data": {"entries": out}}
+
+
+## Asks, and waits for the answer or for `seconds`, whichever comes first.
+static func _ask(seconds: float, start: Callable) -> Dictionary:
+	if not available():
+		return {"ok": false, "error": "off"}
+	var r := Reply.new()
+	_open.append(r)
+	if _page():
+		r.callback = JavaScriptBridge.create_callback(r.from_page)
+	start.call(r)
+	if not r.over:
+		var tree := Engine.get_main_loop() as SceneTree
+		tree.create_timer(seconds, true, false, true).timeout.connect(r.finish.bind({"ok": false, "error": "no_answer"}))
+		await r.done
+	return r.answer
+
+
+## Text from outside: plain letters only, not too long.
+static func _plain(text: Variant, most: int) -> String:
+	var out := ""
+	for c in str(text).left(most):
+		var n := c.unicode_at(0)
+		if n >= 32 and n < 0x250 and n != 127 or n >= 0x1E00 and n < 0x1F00 or n == 0x2026:
+			out += c
+	return out
+
+
+static func _whole(n: Variant) -> int:
+	return maxi(int(n), 0) if n is float or n is int else 0
+
+
+## What to tell the player.
+static func words(error: String) -> String:
+	match error:
+		"cancelled":
+			return "Cancelled. Nothing was sent."
+		"popup_blocked":
+			return "Your browser blocked the sign-in window. Click or tap the name instead of using a controller, or allow pop-ups for this page."
+		"not_signed_in":
+			return "You are signed out. Sign in and try again."
+		"offline":
+			return "No connection. Check your internet and try again."
+		"slow_down":
+			return "Too many tries. Wait a minute, then try again."
+		"daily_limit":
+			return "You have sent all your runs for today. Come back tomorrow."
+		"game_daily_limit":
+			return "The leaderboard is full for today. Come back tomorrow."
+		"month_full":
+			return "The leaderboard takes no more scores this month. You can still play."
+		"bad_name":
+			return "A name needs %d to %d letters or numbers." % [NAME_MIN, NAME_MAX]
+		"name_refused":
+			return "That name is not allowed. Try another one."
+		"profile_limit":
+			return "You have changed your profile a lot today. Try again tomorrow."
+		"wallet_cannot_sign":
+			return "This wallet can't save a profile. Try another one, or Google."
+		"impossible_run", "run_refused":
+			return "The leaderboard did not accept this run."
+		"expired":
+			return "That took too long. Try again."
+		"no_answer":
+			return "No answer yet. Look at the leaderboard before you try again: your run may be there."
+		"wrong_network":
+			return "Switch your wallet to Sui Testnet, then try again."
+		"wallet_changed_transaction":
+			return "This wallet did not work with the leaderboard. Try another one."
+		"off", "not_set_up":
+			return "The leaderboard is not open right now."
+	return "That didn't work. Try again."

@@ -1,0 +1,45 @@
+{
+ "village": {
+  "texture": "res://art/world/shade/village.png",
+  "rect": [
+   0,
+   -960,
+   4992,
+   3776
+  ]
+ },
+ "breakables": {
+  "discarded_effigy": {
+   "texture": "res://art/world/shade/break_discarded_effigy.png",
+   "at": [
+    3508,
+    -496
+   ],
+   "scale": 2
+  },
+  "discarded_wadding": {
+   "texture": "res://art/world/shade/break_discarded_wadding.png",
+   "at": [
+    4376,
+    340
+   ],
+   "scale": 2
+  },
+  "equipment": {
+   "texture": "res://art/world/shade/break_equipment.png",
+   "at": [
+    2786,
+    -346
+   ],
+   "scale": 2
+  },
+  "spare_sheaves": {
+   "texture": "res://art/world/shade/break_spare_sheaves.png",
+   "at": [
+    2500,
+    -290
+   ],
+   "scale": 2
+  }
+ }
+}

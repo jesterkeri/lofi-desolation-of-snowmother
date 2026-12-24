@@ -1,0 +1,84 @@
+class_name Growth
+extends RefCounted
+## How strong Lofi has become, and how the enemies keep up with him. Everyone he beats gives him mork (the green lights: fx/points_flow.gd), and that is
+## the only money there is: he spends it on levels at a fire (ui/fire_page.gd) or on what is for sale (ui/trade_page.gd). Every level gives him a little
+## more than it gives them, so he does get stronger, but nobody ever becomes harmless. In survival his level counts as well; there it is the waves that
+## keep up with him.
+
+const TOP := 30
+const LOFI_HEALTH := 0.12                      ## a level's gain, as a share of what he starts with
+const LOFI_BLOW := 0.10
+const FOE_HEALTH := 0.09
+const SHOWN := 10.0                             ## one point of a blow as the player reads it: Lofi's first swing is 10 (the menu's page about him)
+const FOE_BLOW := 0.08
+## The very first enemies are weaker still, so that somebody who has never played can learn on them (23 Dec, after a first-time player's
+## game: "the map has too much enemies in the beginning side"). [health, blow] for enemies of level 1 and 2.
+const GENTLE := {1: [0.7, 0.6], 2: [0.85, 0.8]}
+const WORTH := {"wolf": 10, "clubber": 15, "spearman": 15, "yeti": 25, "dagger": 35, "shield": 40, "mammoth": 200}        ## mork for beating one
+
+static var level := 1
+static var learned := 0                        ## his mork
+
+
+static func reset() -> void:
+	level = 1
+	learned = 0
+
+
+## What the next level takes: five wolves for the second one, a little more each time.
+static func needed(at := level) -> int:
+	return 50 + 20 * (at - 1)
+
+
+static func learn(kind: String) -> void:
+	learned += int(WORTH.get(kind, 10))
+
+
+## Has he the mork for the next level?
+static func ready() -> bool:
+	return level < TOP and learned >= needed()
+
+
+## He spends them. False when they are not enough.
+static func level_up() -> bool:
+	if not ready():
+		return false
+	learned -= needed()
+	level += 1
+	return true
+
+
+## How much harder he hits than at the start. (Taken off his enemies' health: his blows count whole numbers.)
+static func lofi_blow() -> float:
+	return 1.0 + LOFI_BLOW * (level - 1)
+
+
+static func lofi_health(start: int) -> int:
+	return roundi(start * (1.0 + LOFI_HEALTH * (level - 1)))
+
+
+## An enemy's level: the place's own, or Lofi's when he is past that. The places climb from 1 in the woods to 10 at the followers' camp and the mammoth.
+static func foe_level(place: int) -> int:
+	return maxi(place, level)
+
+
+## How many blows it takes, against what it takes at the start. Lofi's own blows count whole numbers (a slam is known by its
+## 3), so his growing strength is taken off here.
+static func foe_health(start: int, foe: int) -> int:
+	return maxi(1, roundi(start * float(GENTLE.get(foe, [1.0, 1.0])[0]) * (1.0 + FOE_HEALTH * (foe - 1)) / lofi_blow()))
+
+
+static func foe_blow(start: int, foe: int) -> int:
+	return roundi(start * float(GENTLE.get(foe, [1.0, 1.0])[1]) * (1.0 + FOE_BLOW * (foe - 1)))
+
+
+## A group brings one more with every four levels he has gained, two at most.
+static func more() -> int:
+	@warning_ignore("integer_division")
+	return clampi((level - 1) / 4, 0, 2)
+
+
+## How sure of themselves enemies of this level are. At 0.8 they warn longer, wait longer and come one at a time; at level 3 it is the usual fight (1.0);
+## from level 7 they are quicker and more of them come at once (1.4).
+static func nerve(foe: float) -> float:
+	return clampf(0.8 + 0.1 * (foe - 1.0), 0.8, 1.4)

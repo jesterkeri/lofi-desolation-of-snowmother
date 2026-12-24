@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/props/straw_dummy.gd" id="1_w3il5"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ratv5"]
+size = Vector2(64, 44)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_phy52"]
+size = Vector2(30, 14)
+
+[node name="StrawDummy" type="Node2D" unique_id=1936510723]
+script = ExtResource("1_w3il5")
+
+[node name="Shadow" type="Polygon2D" parent="." unique_id=1932643518]
+color = Color(0.02, 0.03, 0.08, 0.45)
+polygon = PackedVector2Array(28, 0, 25.868628, 4.209518, 19.79899, 7.7781744, 10.715137, 10.162675, 1.7144489e-15, 11, -10.715137, 10.162675, -19.79899, 7.7781744, -25.868628, 4.209518, -28, 1.347067e-15, -25.868628, -4.209518, -19.79899, -7.7781744, -10.715137, -10.162675, -5.1433467e-15, -11, 10.715137, -10.162675, 19.79899, -7.7781744, 25.868628, -4.209518)
+
+[node name="Body" type="Node2D" parent="." unique_id=1274520479]
+
+[node name="Post" type="Polygon2D" parent="Body" unique_id=1039129350]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-4, -40, 4, -40, 4, 0, -4, 0)
+
+[node name="Straw" type="Polygon2D" parent="Body" unique_id=1693641875]
+color = Color(0.8509804, 0.7058824, 0.2901961, 1)
+polygon = PackedVector2Array(-20, -112, 20, -112, 20, -38, -20, -38)
+
+[node name="Arms" type="Polygon2D" parent="Body" unique_id=1061827052]
+color = Color(0.76862746, 0.6117647, 0.21176471, 1)
+polygon = PackedVector2Array(-38, -100, 38, -100, 38, -90, -38, -90)
+
+[node name="Head" type="Polygon2D" parent="Body" unique_id=1522964110]
+color = Color(0.8901961, 0.7607843, 0.37254903, 1)
+polygon = PackedVector2Array(16, -128, 11.313708, -116.686295, 9.796851e-16, -112, -11.313708, -116.686295, -16, -128, -11.313708, -139.3137, -2.9390552e-15, -144, 11.313708, -139.3137)
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=878543528]
+position = Vector2(0, -20)
+collision_layer = 64
+collision_mask = 0
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1509832724]
+shape = SubResource("RectangleShape2D_ratv5")
+
+[node name="Solid" type="StaticBody2D" parent="." unique_id=1291243964]
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Solid" unique_id=2024372421]
+position = Vector2(0, -4)
+shape = SubResource("RectangleShape2D_phy52")
+
+[node name="Counter" type="Label" parent="." unique_id=29829694]
+offset_left = -40.0
+offset_top = -186.0
+offset_right = 40.0
+offset_bottom = -162.0
+theme_override_colors/font_color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+text = "Hits: 0"
+horizontal_alignment = 1

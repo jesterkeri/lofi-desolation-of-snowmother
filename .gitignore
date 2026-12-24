@@ -1,0 +1,29 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Build output
+build/
+
+# Secrets and local tooling
+.env
+.env.*
+.vercel/
+.sui/
+*.keystore
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+
+# phone-size copies of the character sheets, made by tools/art/make_small.py
+art/characters_small/
+art/world_small/
+
+# Local
+__pycache__/
+*.pyc
+node_modules/
+override.cfg

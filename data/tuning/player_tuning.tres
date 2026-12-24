@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PlayerTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_tuning.gd" id="1_tuning"]
+
+[resource]
+script = ExtResource("1_tuning")
+run_speed = 470.0
+vertical_speed_scale = 0.6
+accel = 7000.0
+decel = 7000.0
+flash_step_speed = 1500.0
+flash_step_duration = 0.14
+flash_step_cooldown = 0.6
+flash_step_exit_speed_scale = 0.35
+afterimage_interval = 0.03
+afterimage_life = 0.28
+attack_duration = 0.32
+attack_active_start = 0.08
+attack_active_end = 0.19
+attack_reach = 60.0
+attack_move_scale = 0.25
+attack_lunge_speed = 320.0
+attack_damage = 1
+hitstop_time = 0.06
+shake_strength = 6.0

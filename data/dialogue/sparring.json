@@ -1,0 +1,33 @@
+{
+ "spear": [
+  {"name": "Hunter", "portrait": "hunter", "text": "You want to go after Ullr? Then show me what you can do first."},
+  {"name": "Hunter", "portrait": "hunter", "text": "Watch my spear. When I stand still, the blow is coming. Get out of its way, then hit me."},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "I'm ready."}
+ ],
+ "spear_again": [
+  {"name": "Hunter", "portrait": "hunter", "text": "Again? Good. When I stand still, get out of the way. Then hit me."}
+ ],
+ "shield": [
+  {"name": "Hunter", "portrait": "hunter", "text": "This time I'm using my shield. One blow does nothing to it."},
+  {"name": "Hunter", "portrait": "hunter", "text": "Hit it five times without stopping and it breaks. Or get behind me, if you can."}
+ ],
+ "shield_again": [
+  {"name": "Hunter", "portrait": "hunter", "text": "The shield again. Five blows without stopping, or get behind me."}
+ ],
+ "more": [
+  {"name": "Hunter", "portrait": "hunter", "text": "Back for more? My arm still hurts from last time."}
+ ],
+ "won_spear": [
+  {"name": "Hunter", "portrait": "hunter", "text": "Good! Talk to me again and I'll get my shield."}
+ ],
+ "won_shield": [
+  {"name": "Hunter", "portrait": "hunter", "text": "You broke my guard. Nobody in this village has done that before."},
+  {"name": "Hunter", "portrait": "hunter", "text": "You're ready. Go and find him."}
+ ],
+ "won_more": [
+  {"name": "Hunter", "portrait": "hunter", "text": "Enough! You win again."}
+ ],
+ "lost": [
+  {"name": "Hunter", "portrait": "hunter", "text": "That's enough. Catch your breath, then try again."}
+ ]
+}

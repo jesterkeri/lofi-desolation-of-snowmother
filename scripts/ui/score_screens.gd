@@ -1,0 +1,867 @@
+class_name ScoreScreens
+extends CanvasLayer
+## The end of a survival run, the sign-in list and the leaderboard. They look like the game menu
+## (PauseMenu): the screen behind dimmed evenly, a title with a thin rule and a list on the left with the chosen
+## row on the kit's slanted plate, the details on the right, button hints at the bottom. All HUD kit and Crimson Pro.
+##   ScoreScreens.open_board(get_tree()) the leaderboard from anywhere (a menu, the title screen); guests can read it
+##   ScoreScreens.open_sign_in(get_tree()) the sign-in list, or who is signed in; account_word() names it in a menu
+##   show_run(result) the end of a run (GameHud does this)
+## The game is paused while they show. Nothing here ever waits for the network: every row works while an answer is due.
+## Clicks and taps act when they are LET GO: phone browsers only allow the Google window then.
+
+signal retry                                       ## "Try again" was chosen
+signal closed
+
+const ROW := Rect2(63, 0, 500, 36)                 ## a list row (x, width, height); taller on phones
+const NEEDS_CLICK_LINK := "Your browser won't copy the link for a controller. Click anywhere or press Enter."
+const NEEDS_CLICK := "Your browser won't open the Google window for a controller. Click anywhere or press Enter."
+const FACE_NAMES := ["Lofi", "Mother", "Elder", "Little one", "Lanky", "Toddler", "Big one", "Hide-scraper", "Wood-carrier", "Club yeti",
+	"Scout", "Frost-touched", "Shaman", "Ullr", "Dire wolf"]    ## the order of art/ui/faces/faces.png (web/tools/make_faces.py)
+const NAMES_A := ["Snow", "Frost", "Ice", "Storm", "Bone", "Moon", "Stone", "Ash", "Pine", "Winter"]
+const NAMES_B := ["Tusk", "Fang", "Horn", "Paw", "Walker", "Drifter", "Howler", "Hunter", "Mane", "Claw"]
+const HOLD := 0.6                                  ## seconds before the first press counts: he was still swinging
+
+var view := ""                                     ## "" (hidden), "over", "sign_in" or "board"
+var run := {}                                      ## the run on the card: {"score", "waves", "wave", "kills", "time_ms"}
+var rank := -1                                     ## -1 = not sent, 0 = sent but the board did not change
+var busy := ""                                     ## what we are waiting for, in words
+var note := ""                                     ## the last thing that went wrong, in words
+var focus := 0
+var entries: Array[Dictionary] = []
+var board_state := ""                              ## "loading", "ready" or an error in words
+var _trail: Array[String] = []                     ## the views Back returns to, the last one first
+var _send_after := false                           ## he signed in to send this run
+var _run_no := 0                                   ## answers for an older run are ignored
+var _wallets: Array[Dictionary] = []
+var _t := 0.0
+var _pressed := ""
+var draft_name := ""                               ## the profile screen: what he has chosen so far
+var draft_face := 0
+var typing := false
+var _setup := false                                ## the first time: he has no profile yet
+var _at_click := Callable()                        ## what a controller chose and the browser only allows after a click or a key
+var _hits: Array[Dictionary] = []
+var _tex := {}
+var _font: Font
+var _back: ColorRect
+var _canvas: Control
+
+
+static func open_board(tree: SceneTree) -> ScoreScreens:
+	var s := ScoreScreens.new()
+	tree.root.add_child(s)
+	s.closed.connect(s.queue_free)
+	s.show_board()
+	return s
+
+
+## Sign-in from anywhere, with no run to send. Signed in already: his profile, with Sign out.
+static func open_sign_in(tree: SceneTree) -> ScoreScreens:
+	var s := ScoreScreens.new()
+	tree.root.add_child(s)
+	s.closed.connect(s.queue_free)
+	if SuiLink.address() != "":
+		s.show_profile()
+	else:
+		s._ask_sign_in(false)
+	return s
+
+
+## What a menu calls that entry. "" = there is no sign-in on this page, so leave the entry out.
+static func account_word() -> String:
+	if not SuiLink.available():
+		return ""
+	return "Sign in" if SuiLink.address() == "" else "Profile"
+
+
+func _init() -> void:
+	layer = 45
+	name = "ScoreScreens"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _ready() -> void:
+	_font = load(StoryHud.FONT)
+	_tex["faces"] = load("res://art/ui/faces/faces.png")
+	for n in ["plate_cap_l", "plate_mid", "plate_cap_r", "bullet"]:
+		_tex[n] = load(StoryHud.KIT + n + ".png")
+	_back = ColorRect.new()
+	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back.color = PauseMenu.DIM
+	add_child(_back)
+	_canvas = Control.new()
+	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_canvas.draw.connect(_draw_screen)
+	add_child(_canvas)
+	visible = view != ""
+
+
+func _exit_tree() -> void:
+	if view != "":
+		get_tree().paused = false
+
+
+func _process(delta: float) -> void:
+	if view != "":
+		_t += delta / maxf(Engine.time_scale, 0.01)
+		_canvas.queue_redraw()
+	elif _waiting:
+		_look -= delta
+		if _look <= 0.0:
+			_look = 0.1
+			if not _page_covers():
+				_waiting = false
+				_go("challenge")
+
+
+# --- Opening and closing ------------------------------------------------------------------------------------------
+
+func show_run(result: Dictionary) -> void:
+	run = result
+	rank = -1
+	note = ""
+	busy = ""
+	_run_no += 1
+	_trail.clear()
+	_go("over")
+	if SuiLink.address() != "" and not SuiLink.known():
+		SuiLink.profile()                              # so the card can offer him one
+
+
+func show_board() -> void:
+	_enter("board")
+	_fetch_board()
+
+
+func show_profile() -> void:
+	_enter("profile")
+	_fill_profile()
+	_fetch_board()                                     # for his best run
+	if SuiLink.known():
+		return
+	busy = "Fetching your profile"
+	var answer := await SuiLink.profile()
+	if not is_inside_tree() or view != "profile":
+		return
+	busy = ""
+	if answer["ok"]:
+		_fill_profile()
+	else:
+		note = SuiLink.words(answer["error"])
+
+
+func _fill_profile() -> void:
+	typing = false
+	_setup = SuiLink.known() and SuiLink.me["name"] == ""
+	draft_name = SuiLink.me["name"] if SuiLink.known() else ""
+	draft_face = SuiLink.me["face"] if SuiLink.known() else SuiLink._face(-1, SuiLink.address())
+	if draft_name == "":
+		_other_name()
+
+
+## A made-up one, so nobody has to type (a controller can't).
+func _other_name() -> void:
+	var old := draft_name
+	while draft_name == old:
+		draft_name = "%s %s" % [NAMES_A.pick_random(), NAMES_B.pick_random()]
+
+
+func _changed() -> bool:
+	return not SuiLink.known() or draft_name.strip_edges() != SuiLink.me["name"] or draft_face != SuiLink.me["face"]
+
+
+func _save_profile() -> void:
+	typing = false
+	draft_name = draft_name.strip_edges()
+	if draft_name.length() < SuiLink.NAME_MIN:
+		note = SuiLink.words("bad_name")
+		return
+	note = ""
+	busy = "Saving your profile"
+	var answer := await SuiLink.save_profile(draft_name, draft_face)
+	if not is_inside_tree() or view != "profile":
+		return
+	busy = ""
+	if not answer["ok"]:
+		note = SuiLink.words(answer["error"])
+	elif _setup:
+		_after_sign_in()
+	else:
+		Sound.menu("save")
+		note = "Saved. The leaderboard shows it from now on."
+		_fetch_board()
+
+
+func _ask_sign_in(then_send: bool) -> void:
+	_wallets = SuiLink.wallets()
+	note = ""
+	_send_after = then_send
+	_enter("sign_in")
+
+
+## Opens a view on top of this one: Back returns here.
+func _enter(to: String) -> void:
+	if view != "":
+		_trail.append(view)
+	_go(to)
+
+
+func _go(to: String) -> void:
+	view = to
+	typing = false
+	_at_click = Callable()
+	focus = 0
+	_t = 0.0
+	_pressed = ""
+	visible = true
+	get_tree().paused = true
+
+
+func close() -> void:
+	view = ""
+	visible = false
+	get_tree().paused = false
+	closed.emit()
+
+
+func back() -> void:
+	note = ""
+	if view == "over":
+		return                                         # the card stays until he picks something
+	Sound.menu("ui_back")
+	_send_after = false
+	if _trail.is_empty():
+		close()
+	else:
+		_go(_trail.pop_back())
+
+
+# --- Rows ---------------------------------------------------------------------------------------------------------
+
+func rows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	match view:
+		"over":
+			out.append({"name": "Try again", "do": "retry"})
+			if SuiLink.available():
+				if rank < 0 and int(run.get("score", 0)) > 0:
+					if SuiLink.address() != "":
+						out.append({"name": "Put it on the leaderboard", "do": "send"})
+					else:
+						out.append({"name": "Sign in to put this score on the leaderboard", "do": "sign_in"})
+				out.append({"name": "See the leaderboard", "do": "board"})
+				if SuiLink.address() != "":
+					var new: bool = SuiLink.known() and SuiLink.me["name"] == ""
+					out.append({"name": "Choose your name and picture" if new else "Your profile", "do": "profile"})
+			if int(run.get("score", 0)) > 0 and Challenge.can_share():
+				out.append({"name": "Challenge a friend", "do": "share"})
+			out.append({"name": "Main menu", "do": "menu"})
+		"challenge":
+			out.append({"name": "Take it", "do": "take"})
+			out.append({"name": "Main menu", "do": "leave"})
+		"board":
+			if SuiLink.available() and SuiLink.address() == "":
+				out.append({"name": "Sign in to take part", "do": "sign_in"})
+		"sign_in":
+			if SuiLink.address() != "" and busy == "":
+				out.append({"name": "Your profile", "do": "profile"})
+				out.append({"name": "See the leaderboard", "do": "board"})
+				out.append({"name": "Sign out", "do": "sign_out"})
+				return out
+			for w in _wallets:
+				out.append({"name": "Google" if w["google"] else w["name"], "do": "wallet:" + str(w["id"]), "google": w["google"]})
+		"profile":
+			out.append({"name": "Name", "do": "name", "value": draft_name + ("|" if typing and fmod(_t, 1.0) < 0.6 else "")})
+			out.append({"name": "Another name", "do": "other_name"})
+			out.append({"name": "Picture", "do": "face", "value": FACE_NAMES[draft_face]})
+			if _setup:
+				out.append({"name": "Save and go on", "do": "save"})
+				out.append({"name": "Not now", "do": "skip"})
+			else:
+				if _changed():
+					out.append({"name": "Save", "do": "save"})
+				out.append({"name": "See the leaderboard", "do": "board"})
+				out.append({"name": "Sign out", "do": "sign_out"})
+	return out
+
+
+## `by_pad`: a controller button. Browsers never open a window for one, only for a click, a tap or a key.
+func activate(by_pad := false) -> void:
+	var list := rows()
+	if focus < 0 or focus >= list.size() or _t < HOLD and view == "over" and rank < 0 and busy == "" and note == "":
+		return
+	var what := str(list[focus]["do"])
+	if (busy == "" or what in ["retry", "board"]) and not what in ["take", "leave"]:       # (those two have a sound of their own)
+		Sound.menu("ui_choose")
+	if what == "retry":
+		close()
+		retry.emit()
+	elif what == "board":
+		show_board()
+	elif busy != "":
+		return                                         # one thing at a time
+	elif what == "profile":
+		show_profile()
+	elif what == "name":
+		_type_name(by_pad)
+	elif what == "other_name":
+		note = ""
+		_other_name()
+	elif what == "face":
+		_next_face(1)
+	elif what == "save":
+		_save_profile()
+	elif what == "skip":
+		_after_sign_in()
+	elif what == "share":
+		_share(by_pad)
+	elif what == "take":
+		_take_challenge()
+	elif what == "leave":
+		back()
+	elif what == "menu":
+		close()
+		TitleScreen.back_to_menu(get_tree())
+	elif what == "send":
+		_send()
+	elif what == "sign_in":
+		_ask_sign_in(view == "over")
+	elif what == "sign_out":
+		_sign_out()
+	elif what.begins_with("wallet:") and list[focus]["google"] and by_pad:
+		_at_click = _sign_in.bind(what.trim_prefix("wallet:"), true)
+		note = NEEDS_CLICK
+	elif what.begins_with("wallet:"):
+		_sign_in(what.trim_prefix("wallet:"), list[focus]["google"])
+
+
+func _sign_in(id: String, google: bool) -> void:
+	note = ""
+	_at_click = Callable()
+	busy = "Waiting for the Google window" if google else "Waiting for your wallet"
+	var answer := await SuiLink.sign_in(id)
+	if not is_inside_tree():
+		return
+	if not answer["ok"]:
+		busy = ""
+		note = SuiLink.words(answer["error"])
+		return
+	busy = "Looking for your profile"
+	await SuiLink.profile()
+	if not is_inside_tree():
+		return
+	busy = ""
+	if view != "sign_in":
+		return
+	if SuiLink.known() and SuiLink.me["name"] == "":
+		_go("profile")                                 # the first time, as other games do: a name and a picture
+		_fill_profile()
+	else:
+		_after_sign_in()
+
+
+## Signed in, and past the first setup: back to where he came from, and on with what he wanted.
+func _after_sign_in() -> void:
+	var send := _send_after
+	_send_after = false
+	if _trail.is_empty():
+		_go("profile")                                 # opened from a menu: stay, and show who is signed in
+		_fill_profile()
+		_setup = false
+		_fetch_board()
+		return
+	_go(_trail.pop_back())
+	if view == "board":
+		_fetch_board()                                 # so it can mark his own row
+	if send:
+		_send()                                        # it is what he signed in for
+
+
+## Phones open their share sheet, computers copy the link.
+func _share(by_pad := false) -> void:
+	note = ""
+	_at_click = Callable()
+	if by_pad:
+		_at_click = _share
+		note = NEEDS_CLICK_LINK
+		return
+	var mine := _run_no
+	var how: String = await Challenge.share(int(run.get("score", 0)))
+	if not is_inside_tree() or mine != _run_no or view != "over":
+		return
+	note = {"copied": "Copied. Paste the link to a friend.", "shared": "Sent. Now they have to beat it.",
+		"blocked": "Your browser didn't let the game copy the link. Try again."}.get(how, "")
+
+
+## The game was opened with a friend's score to beat: says so once, over the main menu.
+static func open_challenge(tree: SceneTree) -> ScoreScreens:
+	if _challenge_shown or Challenge.target().is_empty():
+		return null
+	_challenge_shown = true
+	LateArt.want("wolves")                             # "Take it" leads straight to them, so they get ready while he reads
+	LateArt.when("wolves", func() -> void: BeastView.warm_slowly("dire_wolf", tree))
+	var s := ScoreScreens.new()
+	tree.root.add_child(s)
+	s.closed.connect(s.queue_free)
+	if _page_covers():
+		s._waiting = true
+	else:
+		s._go("challenge")
+	return s
+
+
+## The page's "Press any key" may still lie over the menu. That press must not choose anything here.
+static func _page_covers() -> bool:
+	return OS.has_feature("web") and str(JavaScriptBridge.eval("window.LofiLoader ? LofiLoader.covers() : ''", true)) == "yes"
+
+
+static var _challenge_shown := false
+var _waiting := false
+var _look := 0.0
+
+
+## Straight into survival, the way the main menu does it.
+func _take_challenge() -> void:
+	var tree := get_tree()
+	close()
+	for n in tree.root.get_children():
+		if n is TitleScreen and not n.leaving:
+			(n as TitleScreen).choose("yard")
+			return
+
+
+func _type_name(by_pad: bool) -> void:
+	note = ""
+	if by_pad:
+		note = "Type it on a keyboard, or take \"Another name\"."
+	elif _touch():
+		var said: Variant = SuiLink.ask_name(draft_name)
+		if said is String:
+			draft_name = ""
+			for c: String in said:
+				_add_letter(c)
+	else:
+		typing = true
+		_t = 0.0
+
+
+func _add_letter(c: String) -> void:
+	if draft_name.length() < SuiLink.NAME_MAX and SuiLink.name_letter(c) and not (c == " " and (draft_name == "" or draft_name.ends_with(" "))):
+		draft_name += c
+
+
+## Every key belongs to the name while he types it: W A S D and J are letters now.
+func _type(event: InputEventKey) -> void:
+	if not event.pressed:
+		return
+	_t = 0.0
+	match event.keycode:
+		KEY_BACKSPACE:
+			draft_name = draft_name.left(-1)
+		KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_TAB, KEY_UP, KEY_DOWN:
+			typing = false
+		_:
+			if event.unicode > 0 and not event.ctrl_pressed and not event.meta_pressed:
+				_add_letter(char(event.unicode))
+
+
+func _next_face(by: int) -> void:
+	draft_face = posmod(draft_face + by, FACE_NAMES.size())
+
+
+func _sign_out() -> void:
+	await SuiLink.sign_out()
+	if not is_inside_tree():
+		return
+	note = ""
+	focus = 0
+	if view == "profile":
+		_go("sign_in")
+	if view == "sign_in":
+		_wallets = SuiLink.wallets()
+
+
+func _send() -> void:
+	var mine := _run_no
+	note = ""
+	busy = "Sending your run"
+	var answer := await SuiLink.submit(run)
+	if not is_inside_tree() or mine != _run_no:
+		return
+	busy = ""
+	if answer["ok"]:
+		rank = answer["data"]["rank"]
+		focus = 0
+	else:
+		note = SuiLink.words(answer["error"])
+
+
+func _fetch_board() -> void:
+	board_state = "loading"
+	var answer := await SuiLink.board()
+	if not is_inside_tree():
+		return
+	if answer["ok"]:
+		entries = answer["data"]["entries"]
+		board_state = "ready"
+	else:
+		board_state = SuiLink.words(answer["error"])
+
+
+# --- Input ----------------------------------------------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if view == "":
+		return
+	get_viewport().set_input_as_handled()
+	if typing and event is InputEventKey:
+		_type(event)
+		return
+	var n := rows().size()
+	var on_face: bool = view == "profile" and focus < n and rows()[focus]["do"] == "face"
+	if on_face and (event.is_action_pressed("ui_left") or event.is_action_pressed("move_left")):
+		Sound.menu("ui_move")
+		_next_face(-1)
+	elif on_face and (event.is_action_pressed("ui_right") or event.is_action_pressed("move_right")):
+		Sound.menu("ui_move")
+		_next_face(1)
+	elif event.is_action_pressed("pause") or PauseMenu.is_back(event):
+		back()
+	elif n > 0 and (event.is_action_pressed("ui_up") or event.is_action_pressed("move_up")):
+		_go_to(posmod(focus - 1, n))
+	elif n > 0 and (event.is_action_pressed("ui_down") or event.is_action_pressed("move_down")):
+		_go_to(posmod(focus + 1, n))
+	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("attack") or _is_a(event):
+		activate(event is InputEventJoypadButton or event is InputEventJoypadMotion)
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		return                                           # the browser's copy of a tap
+	elif event is InputEventMouseMotion:
+		var over := _hit_at(event.position)
+		if over.begins_with("row:"):
+			_go_to(int(over.get_slice(":", 1)))
+	elif event is InputEventScreenTouch or event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit := _hit_at(event.position)
+		if event.is_pressed():
+			typing = false
+			_pressed = hit
+			if hit.begins_with("row:"):
+				focus = int(hit.get_slice(":", 1))
+		elif hit != "" and hit == _pressed:
+			_pressed = ""
+			if hit.begins_with("row:"):
+				focus = int(hit.get_slice(":", 1))
+				activate()
+			elif hit == "back":
+				back()
+			elif hit.begins_with("face:") and busy == "":
+				Sound.menu("ui_move")
+				draft_face = int(hit.get_slice(":", 1))
+		elif _at_click.is_valid() and busy == "":
+			_at_click.call()                             # anywhere will do
+
+
+func _go_to(i: int) -> void:
+	if i != focus:
+		focus = i
+		Sound.menu("ui_move")
+
+
+## The controller's A. Godot's ui_accept has only keys, so without this the button in our own "Select A" does nothing.
+func _is_a(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_A
+
+
+func _hit_at(at: Vector2) -> String:
+	for h in _hits:
+		if (h["r"] as Rect2).has_point(at):
+			return h["do"]
+	return ""
+
+
+# --- Drawing (the menu's measures: PauseMenu) --------------------------------------------------------------------------
+
+func _who() -> String:
+	return "Signed in as " + (str(SuiLink.me["name"]) if SuiLink.known() and SuiLink.me["name"] != "" else SuiLink.short_address())
+
+
+func _touch() -> bool:
+	return InputDevice.scheme() == "touch"
+
+
+func _draw_screen() -> void:
+	_hits.clear()
+	if view == "":
+		return
+	var s := get_viewport().get_visible_rect().size
+	_back.color = Color(PauseMenu.DIM, 0.74 if view == "board" else PauseMenu.DIM.a)   # small numbers need a quieter back
+	if view == "board":
+		_draw_board(s)
+	else:
+		_draw_list(s)
+	_draw_hints(s)
+
+
+func _draw_list(s: Vector2) -> void:
+	var list := rows()
+	focus = clampi(focus, 0, maxi(list.size() - 1, 0))
+	var h := 48.0 if _touch() else ROW.size.y
+	var step := h + 11.0
+	var top := roundf((s.y - 96.0 - maxf(list.size() - 1, 3) * step) * 0.5)
+	if view == "profile":
+		top = roundf((s.y - 470.0) * 0.5)                # level with the card beside it
+	var title := "Sign in" if SuiLink.address() == "" or busy != "" else "Signed in"
+	if view == "over":
+		title = "You died"
+	elif view == "challenge":
+		title = "A challenge"
+		top += 46.0                                      # clear of the last line of the game's name behind it
+	elif view == "profile":
+		title = "Set up your profile" if _setup else "Your profile"
+	_text(Vector2(75, top + 35), title, 32)
+	_canvas.draw_line(Vector2(75, top + 44), Vector2(553, top + 44), Color(PauseMenu.CREAM, 0.22), 1.0)
+	var y := top + 60.0
+	for i in list.size():
+		var r := Rect2(ROW.position.x, y, ROW.size.x, h)
+		var on := i == focus
+		_hits.append({"r": r.grow(4), "do": "row:%d" % i})
+		if on:
+			_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
+			_plate(r, Color.WHITE)
+			_canvas.draw_texture_rect(_tex["bullet"], Rect2(r.position.x + 14, r.get_center().y - 4.5, 9, 9), false)
+		_text(Vector2(97, r.get_center().y + 7), str(list[i]["name"]), 21, PauseMenu.GOLD if on else Color(PauseMenu.CREAM, 0.9))
+		if list[i].has("value"):
+			_right(r.end.x - 26, r.get_center().y + 7, str(list[i]["value"]), 21, PauseMenu.CREAM)
+		y += step
+	if view == "sign_in" and list.is_empty():
+		_words(Vector2(75, y + 24), "No Sui wallet found in this browser, and Google sign-in is not open yet.", 470)
+	var x := maxf(s.x - 480.0, 640.0)
+	if view == "over":
+		_draw_run(x, top)
+	elif view == "challenge":
+		_draw_challenge(x, top)
+	elif view == "profile":
+		_draw_profile(x, top)
+	else:
+		if SuiLink.address() != "" and busy == "":
+			_words(Vector2(x, top + 82), "Your Sui address: %s\nAfter a survival run you can put your score on the leaderboard." % SuiLink.short_address(), 400)
+			return
+		_words(Vector2(x, top + 82), "Signing in only puts your runs on the leaderboard.\nIt costs nothing, and the game never sees your keys.", 400)
+		_draw_status(x, top + 170)
+
+
+func _draw_run(x: float, top: float) -> void:
+	_text(Vector2(x, top + 35), "Score", 19, Color(PauseMenu.CREAM, 0.75))
+	_text(Vector2(x, top + 88), commas(int(run.get("score", 0))), 54)
+	_canvas.draw_line(Vector2(x, top + 106), Vector2(x + 330, top + 106), Color(PauseMenu.CREAM, 0.22), 1.0)
+	var secs := int(run.get("time_ms", 0)) / 1000
+	var facts := [["Wave", str(run.get("wave", 0))], ["Defeated", str(run.get("kills", 0))], ["Time", "%d:%02d" % [secs / 60, secs % 60]]]
+	for i in facts.size():
+		_text(Vector2(x + i * 115, top + 132), facts[i][0], 17, Color(PauseMenu.CREAM, 0.75))
+		_text(Vector2(x + i * 115, top + 160), facts[i][1], 24)
+	var to_beat := int(Challenge.target().get("score", 0))
+	if to_beat > 0:
+		var left := to_beat - int(run.get("score", 0))
+		_text(Vector2(x, top + 198), versus(left, _whose(to_beat)), 19,
+			PauseMenu.GOLD if left < 0 else Color(PauseMenu.CREAM, 0.9))
+	_draw_status(x, top + (240 if to_beat > 0 else 206))
+
+
+## How a run did against a friend's score, with `left` points missing.
+static func versus(left: int, whose: String) -> String:
+	if left < 0:
+		return "You beat %s!" % whose
+	if left == 0:
+		return "Level with %s" % whose
+	return "%s point%s short of %s" % [commas(left), "" if left == 1 else "s", whose]
+
+
+func _whose(points: int) -> String:
+	var name := str(Challenge.target().get("name", ""))
+	return "%s's %s" % [name if name != "" else "your friend", commas(points)]
+
+
+func _draw_challenge(x: float, top: float) -> void:
+	var t := Challenge.target()
+	if t.get("name", "") != "":
+		_face(Rect2(x, top, 110, 110), t["face"])
+	var at := x + (130.0 if t.get("name", "") != "" else 0.0)
+	_text(Vector2(at, top + 35), "%s reached" % Challenge.who(), 22)
+	_text(Vector2(at, top + 88), commas(int(t.get("score", 0))), 54, PauseMenu.GOLD)
+	_words(Vector2(x, top + 146), "Hold out against the waves and beat that score. You don't need an account.", 400)
+
+
+## His card as others see it, all the pictures to pick from, and what we are waiting for.
+func _draw_profile(x: float, top: float) -> void:
+	_face(Rect2(x, top, 120, 120), draft_face)
+	_text(Vector2(x + 140, top + 42), draft_name if draft_name != "" else "...", 30)
+	_text(Vector2(x + 140, top + 72), SuiLink.short_address(), 17, Color(PauseMenu.CREAM, 0.65))
+	var best := entries.filter(func(e: Dictionary) -> bool: return e["you"]) if board_state == "ready" else []
+	if not best.is_empty():
+		_text(Vector2(x + 140, top + 104), "Number %d with %s points" % [best[0]["rank"], commas(best[0]["score"])], 19, PauseMenu.GOLD)
+	elif board_state == "ready":
+		_text(Vector2(x + 140, top + 104), "Not on the leaderboard yet", 19, Color(PauseMenu.CREAM, 0.75))
+	var cell := 78.0
+	for i in FACE_NAMES.size():
+		var r := Rect2(x + (i % 5) * cell, top + 146 + (i / 5) * cell, cell - 8, cell - 8)
+		_face(r, i, 1.0 if i == draft_face else 0.62)
+		if i == draft_face:
+			_canvas.draw_arc(r.get_center(), r.size.x * 0.5 + 1.0, 0.0, TAU, 48, PauseMenu.GOLD, 3.0, true)
+		_hits.append({"r": r.grow(4), "do": "face:%d" % i})
+	if busy != "" or note != "":
+		_draw_status(x, top + 146 + 3 * cell + 24)
+	else:
+		_words(Vector2(x, top + 146 + 3 * cell + 24), "Everyone can see your name and picture. Choose a player name, not your real one.", 400, Color(PauseMenu.CREAM, 0.75))
+
+
+func _face(r: Rect2, face: int, light := 1.0) -> void:
+	var size: float = _tex["faces"].get_width() / 4.0
+	_canvas.draw_texture_rect_region(_tex["faces"], r, Rect2((face % 4) * size, (face / 4) * size, size, size), Color(light, light, light))
+
+
+## Under the details: what we are waiting for, what went wrong, or the place he took.
+func _draw_status(x: float, y: float) -> void:
+	if busy != "":
+		_words(Vector2(x, y), busy + ".".repeat(1 + int(_t * 2.0) % 3), 400)
+	elif note != "":
+		_words(Vector2(x, y), note, 400)
+	elif view == "over" and rank > 0:
+		_words(Vector2(x, y), "You are number %d on the leaderboard." % rank, 400, PauseMenu.GOLD)
+	elif view == "over" and rank == 0:
+		_words(Vector2(x, y), "Sent. The board didn't change: it keeps your best run, and the top %d players." % SuiLink.ON_BOARD, 400)
+	elif view == "over" and SuiLink.available() and SuiLink.address() != "":
+		_words(Vector2(x, y), _who(), 400, Color(PauseMenu.CREAM, 0.75))
+
+
+## Two columns of ten, so the rows stay big enough to read on a phone.
+func _draw_board(s: Vector2) -> void:
+	var step := 40.0
+	var top := maxf(roundf((s.y - 130.0 - step * 10.0) * 0.5) - 24.0, 20.0)
+	_text(Vector2(75, top + 35), "Community leaderboard", 32)
+	var under := "Survival. One best run for each player. Scores come from the players' own browsers, so they are not checked."
+	_text(Vector2(75, top + 66), under, 17, Color(PauseMenu.CREAM, 0.75))
+	_canvas.draw_line(Vector2(75, top + 80), Vector2(s.x - 75, top + 80), Color(PauseMenu.CREAM, 0.22), 1.0)
+	_draw_board_button(s)
+	if board_state != "ready":
+		_words(Vector2(75, top + 124), "Fetching the board" + ".".repeat(1 + int(_t * 2.0) % 3) if board_state == "loading" else board_state, 560)
+		return
+	if entries.is_empty():
+		_words(Vector2(75, top + 124), "Nobody is on it yet. The first run takes the top.", 560)
+		return
+	var gap := 50.0
+	var w := (s.x - 150.0 - gap) * 0.5
+	var dim := Color(PauseMenu.CREAM, 0.65)
+	for col in (1 if entries.size() <= 10 else 2):
+		var x := 75.0 + col * (w + gap)
+		_right(x + w - 116, top + 104, "Wave", 16, dim)      # where he fell, as on the "You died" card
+		_right(x + w - 16, top + 104, "Score", 16, dim)
+		for i in 10:
+			var k := col * 10 + i
+			if k >= entries.size():
+				break
+			var e := entries[k]
+			var y := top + 134.0 + i * step
+			var ink := PauseMenu.CREAM
+			if e["you"]:
+				var r := Rect2(x - 12, y - 24, w + 26, 34)
+				_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
+				_plate(r, Color.WHITE)
+				ink = PauseMenu.GOLD
+			_right(x + 34, y, str(e["rank"]), 20, ink if e["you"] else dim)
+			_face(Rect2(x + 48, y - 25, 36, 36), e["face"])
+			var player: String = e["name"] if e["name"] != "" else e["short"]
+			_text(Vector2(x + 96, y), player, 20, ink)
+			var more: String = "You" if e["you"] else (e["short"] if e["name"] != "" else "")   # names can be taken twice, addresses can't
+			_text(Vector2(x + 96 + _width(player, 20) + 12, y), more, 20 if e["you"] else 15, ink if e["you"] else dim)
+			_right(x + w - 116, y, commas(e["wave"]), 20, ink)
+			_right(x + w - 16, y, commas(e["score"]), 20, ink)
+
+
+## Bottom left of the board: sign in, or who is signed in. (No Sign out here: a habitual Enter would do it.)
+func _draw_board_button(s: Vector2) -> void:
+	if SuiLink.address() != "":
+		_text(Vector2(75, s.y - 42.0), _who(), 18, Color(PauseMenu.CREAM, 0.75))
+	var list := rows()
+	if list.is_empty():
+		return
+	focus = 0
+	var words := str(list[0]["name"])
+	var h := 46.0 if _touch() else 36.0
+	var r := Rect2(63, s.y - 48.0 - h * 0.5, _width(words, 21) + 74.0, h)
+	_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
+	_plate(r, Color.WHITE)
+	_canvas.draw_texture_rect(_tex["bullet"], Rect2(r.position.x + 18, r.get_center().y - 4.5, 9, 9), false)
+	_text(Vector2(r.position.x + 38, r.get_center().y + 7), words, 21, PauseMenu.GOLD)
+	_hits.append({"r": r.grow(6), "do": "row:0"})
+
+
+func _draw_hints(s: Vector2) -> void:
+	var y := s.y - 48.0
+	var x := s.x - 75.0
+	var pad := InputDevice.scheme() == "pad"
+	if view != "over":
+		if _touch():
+			var r := Rect2(x - 110, y - 24, 110, 46)
+			_plate(r, Color.WHITE)
+			_canvas.draw_string(_font, Vector2(r.position.x, r.get_center().y + 7), "Back", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 21, PauseMenu.CREAM)
+			_hits.append({"r": r.grow(8), "do": "back"})
+			return
+		var x0 := x
+		x = _hint(x, y, "Back", "B" if pad else "Esc")
+		_hits.append({"r": Rect2(x, y - 18, x0 - x, 36), "do": "back"})
+		x -= 28
+	if not _touch() and not rows().is_empty():
+		_hint(x, y, "Select", "A" if pad else "Enter")
+
+
+## Words and a key tag, ending at `x`. Returns where they start.
+func _hint(x: float, y: float, words: String, key: String) -> float:
+	var w := maxf(_width(key, 16) + 18.0, PauseMenu.TAG_H)
+	var r := Rect2(x - w, y - PauseMenu.TAG_H * 0.5, w, PauseMenu.TAG_H)
+	_plate(r, Color.WHITE)
+	_canvas.draw_string(_font, Vector2(r.position.x, y + 5.5), key, HORIZONTAL_ALIGNMENT_CENTER, w, 16, PauseMenu.CREAM)
+	var at := x - w - 8 - _width(words, 19)
+	_text(Vector2(at, y + 6.5), words, 19)
+	return at
+
+
+func _text(at: Vector2, text: String, size: int, color := PauseMenu.CREAM) -> void:
+	_canvas.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+func _right(x: float, y: float, text: String, size: int, color: Color) -> void:
+	_text(Vector2(x - _width(text, size), y), text, size, color)
+
+
+func _words(at: Vector2, text: String, width: float, color := PauseMenu.CREAM) -> void:
+	_canvas.draw_multiline_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, 19, 6, color)
+
+
+func _width(text: String, size: int) -> float:
+	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## The kit's slanted plate stretched to a rect, as in PauseMenu. The pieces have 4 empty columns where they meet, which
+## showed as a light seam on rows this wide, so those are left out.
+func _plate(r: Rect2, tint: Color) -> void:
+	const EMPTY := 5.0
+	var cap := roundf(r.size.y * 84.0 / 162.0)
+	var part := func(piece: String, x: float, w: float, left: float, right: float) -> void:
+		var tex: Texture2D = _tex[piece]
+		_canvas.draw_texture_rect_region(tex, Rect2(r.position.x + x, r.position.y, w, r.size.y),
+			Rect2(left, 0, tex.get_width() - left - right, tex.get_height()), tint)
+	part.call("plate_cap_l", 0.0, cap, 0.0, EMPTY)
+	part.call("plate_mid", cap, r.size.x - cap * 2.0, EMPTY, EMPTY)
+	part.call("plate_cap_r", r.size.x - cap, cap, EMPTY, 0.0)
+
+
+## 12345 -> "12,345"
+static func commas(n: int) -> String:
+	var s := str(n)
+	var i := s.length() - 3
+	while i > 0:
+		s = s.insert(i, ",")
+		i -= 3
+	return s
