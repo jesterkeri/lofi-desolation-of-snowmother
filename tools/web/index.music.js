@@ -25,6 +25,8 @@ window.LofiMusic = (() => {
 	const held = new Map(); // file -> the promise of its sound
 	const waiting = []; // the effects (index.sound.js) share this clock and want to know when it runs
 	let bow = null; // the music bows for a moment to something loud
+	let back = null; // it steps back while the storyteller speaks
+	let aim = 0; // when the opening's song would have begun, on this clock: it goes along with the pictures (0 = none)
 	const next = {}; // scene -> which of its songs comes next
 
 	const songs = (scene) => window.LofiLoader?.songs()[scene] || [];
@@ -39,7 +41,8 @@ window.LofiMusic = (() => {
 		veil.Q.value = -3; // no hump at its edge
 		veil.frequency.value = 20000;
 		bow = ctx.createGain();
-		veil.connect(bow).connect(main).connect(ctx.destination);
+		back = ctx.createGain();
+		veil.connect(bow).connect(back).connect(main).connect(ctx.destination);
 		for (const f of waiting) f(ctx);
 		set(0.05);
 		go();
@@ -144,8 +147,9 @@ window.LofiMusic = (() => {
 		gain.gain.setValueAtTime(0, at);
 		gain.gain.linearRampToValueAtTime(1, at + up);
 		source.connect(gain).connect(veil);
-		source.start(at, song.pre);
-		now = { scene, song, source, gain, began: at };
+		const into = scene === 'story' && aim ? Math.min(Math.max(at - aim, 0), song.loop - 0.1) : 0; // (it was still being fetched when the first picture came)
+		source.start(at, song.pre + into);
+		now = { scene, song, source, gain, began: at - into };
 		follow();
 		if (scene === 'explore') for (const s of songs('fight').slice((next.fight || 0) % Math.max(songs('fight').length, 1)).slice(0, 1)) sound(s).catch(() => {}); // ready before the wolves are
 	}
@@ -167,7 +171,33 @@ window.LofiMusic = (() => {
 		/** What is happening ('' = silence). Asking for the scene that plays does nothing. */
 		play(scene) {
 			want = scene;
+			if (scene !== 'story') aim = 0;
 			go();
+		},
+		/** The opening's pictures: its song should be at this second now. It is, as long as nobody presses anything; whoever goes on to the next
+		 *  picture early takes the song along. */
+		along(seconds) {
+			if (!ctx) return;
+			aim = ctx.currentTime - seconds;
+			if (now?.scene !== 'story' || Math.abs(ctx.currentTime - now.began - seconds) < 0.25) return;
+			const { song, scene } = now;
+			const at = ctx.currentTime + 0.03;
+			now.gain.gain.cancelScheduledValues(at);
+			now.gain.gain.setTargetAtTime(0, at, 0.12);
+			now.source.stop(at + 0.9);
+			const source = ctx.createBufferSource();
+			const gain = ctx.createGain();
+			Object.assign(source, { buffer: now.source.buffer, loop: true, loopStart: song.pre, loopEnd: song.pre + song.loop });
+			gain.gain.setValueAtTime(0, at);
+			gain.gain.linearRampToValueAtTime(1, at + 0.35);
+			source.connect(gain).connect(veil);
+			source.start(at, song.pre + Math.min(seconds, song.loop - 0.1));
+			now = { scene, song, source, gain, began: at - seconds };
+		},
+		/** Somebody speaks: the music steps back by this many decibels (a negative number), until under(0). later = seconds until his first word. */
+		under(db, later = 0) {
+			back?.gain.cancelScheduledValues(ctx.currentTime);
+			back?.gain.setTargetAtTime(10 ** (db / 20), ctx.currentTime + later, db < 0 ? 0.1 : 0.2);
 		},
 		/** 0..1, as it is heard. */
 		volume(v) {
@@ -193,7 +223,7 @@ window.LofiMusic = (() => {
 			else waiting.push(f);
 		},
 		/** For the tests: what plays, for how long, and what is held. */
-		state: () => JSON.stringify({ sound: ctx?.state || 'not yet', want, now: now?.scene || '', song: now?.song.name || '', at: ctx && now ? +(ctx.currentTime - now.began).toFixed(2) : 0, held: [...held.keys()].map((f) => f.slice(12, -4)) }),
+		state: () => JSON.stringify({ sound: ctx?.state || 'not yet', want, now: now?.scene || '', song: now?.song.name || '', at: ctx && now ? +(ctx.currentTime - now.began).toFixed(2) : 0, held: [...held.keys()].map((f) => f.slice(12, -4)), under: back ? +(20 * Math.log10(back.gain.value)).toFixed(1) : 0 }),
 		/** For the tests: listens for a moment and says how loud it is (dB). */
 		async listen(ms = 1500) {
 			if (!ctx) return -200;

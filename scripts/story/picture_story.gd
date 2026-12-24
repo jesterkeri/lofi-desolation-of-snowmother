@@ -22,6 +22,7 @@ var pictures: Array = []                           ## as in the file
 var at := -1                                       ## the picture that shows
 var t := 0.0                                       ## seconds since it came
 var ending := false
+var song_at := 0.0                                 ## the second of the song that belongs to this picture's beginning
 var _after: Callable
 var _all: Control
 var _old: TextureRect
@@ -193,6 +194,10 @@ func _turn_to(i: int) -> void:
 	_all.move_child(_new, _snow.get_index() - 1)   # the new one lies on the last one
 	at = i
 	t = 0.0
+	song_at = 0.0
+	for k in i:
+		song_at += float(pictures[k]["stay"])
+	Music.along(song_at)
 	_said = false
 	_sent = 0
 	_lines_for = Vector2.ZERO

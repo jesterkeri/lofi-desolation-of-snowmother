@@ -5672,6 +5672,7 @@ func _test_picture_story() -> void:
 	Input.parse_input_event(_key_event(KEY_SPACE))
 	await _idle(3)
 	_check(s.at == 2 and back[0] == 0, "a press goes on to the next picture")
+	_check(is_equal_approx(s.song_at, 7.0), "and the song goes along to where that picture begins (%.1f s)" % s.song_at)
 	for i in 60:
 		await process_frame
 	await _pad(JOY_BUTTON_START)

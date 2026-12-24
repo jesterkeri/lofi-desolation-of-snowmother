@@ -308,6 +308,19 @@ function word(i, rows) {
 	const step = Math.min(PHONE ? 58 : 50, (vh - 34 - top) / rows);
 	return [((vw - 1536 * k) / 2 + 740 * k) * (W / vw), (top + step * i) * (H / vh)];
 }
+/** New Game. The old yeti's story comes first (since 24 Dec): it is skipped, with Esc, or on a phone with the word "Skip" in the corner. */
+const newGame = async (rows = 4) => {
+	await press(...word(0, rows));
+	for (let i = 0; i < 12; i++) {
+		await wait(250);
+		if (JSON.parse(await js('LofiMusic.state()', false)).want !== 'story') continue;
+		await wait(2600);
+		if (PHONE) await press(W - 60 * (H / 720), 48 * (H / 720));
+		else await key('Escape', 'Escape', 27);
+		await wait(1500);
+		break;
+	}
+};
 // a row of the pause menu (pause_menu.gd): one block, centred on the height
 const row = (i, rows) => [200 * (H / 720), ((720 - (96 + (rows - 1) * 47)) / 2 + 78 + 47 * i) * (H / 720)];
 
@@ -360,7 +373,7 @@ try {
 		await visit('after it was closed');
 		await wait(2500);
 		await picture('light_menu');
-		await press(...word(0, 4));
+		await newGame();
 		await wait(3000);
 		await picture('light_village');
 	}
@@ -388,7 +401,7 @@ try {
 			await press(...s.at);
 			s = await say('pressed again');
 		}
-		await press(...word(0, 4));
+		await newGame();
 		await wait(2500);
 		await say('he plays');
 		if (s.full) await js('document.exitFullscreen()');
@@ -434,7 +447,7 @@ try {
 		await press(W / 2, H / 2);
 		await wait(3000);
 		await tell('main menu', true);
-		await press(...word(0, 4));
+		await newGame();
 		await wait(4000);
 		await tell('in the village', true);
 		for (let i = 0; i < 40 && !(await js("['late_open.pck', 'late_turns.pck'].every((n) => LofiLoader.progress(n) === 1)", false)); i++) await wait(1000);
@@ -449,7 +462,7 @@ try {
 	}
 	if (what === 'pause') {
 		await start(URL_);
-		await press(...word(0, 4));                          // New Game (no save yet, and no sign-in on localhost)
+		await newGame();                          // New Game (no save yet, and no sign-in on localhost)
 		await wait(1600);
 		await picture('1_playing');
 		if (PHONE) await press(0.885 * W, 0.072 * H);
@@ -565,7 +578,7 @@ try {
 		await press(...row(2, 3));
 		await wait(2500);
 		await picture('3_main_menu');
-		await press(...word(0, 4));
+		await newGame();
 		await wait(2500);
 		await strike('4_strike_in_the_village');
 	}
@@ -602,6 +615,15 @@ try {
 		for (let i = 0; i < 3; i += 1) await hit(12);         // up again to New Game
 		await hit(A);
 		await wait(4500);
+		if (JSON.parse(await js('LofiMusic.state()', false)).want === 'story') { // the old yeti's story: he can be heard, A goes on, B goes into the game
+			await ears('the opening');
+			await picture('2_opening');
+			await hit(A);
+			await wait(1500);
+			await ears('A: the next picture');
+			await hit(B);
+			await wait(3000);
+		}
 		await ears('in the village');
 		await picture('2_new_game_by_A');
 		await hit(START);
@@ -819,7 +841,7 @@ try {
 		for (let i = 0; i < 5; i += 1) await press(...row(1, 4));
 		await song('all the way round');
 		await key('Escape', 'Escape', 27);
-		await press(...word(0, 4));                          // New Game
+		await newGame();                          // New Game
 		await until('the village', 'village', 8);
 		await key('Escape', 'Escape', 27);
 		await wait(2500);
@@ -853,7 +875,7 @@ try {
 		await wait(2500);
 		for (const dir of [['ArrowDown', 40], ['ArrowUp', 38]]) await key(dir[0], dir[0], dir[1]);
 		await say('main menu');
-		await press(...word(0, 4));                          // New Game
+		await newGame();                          // New Game
 		await wait(1500);
 		await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
 		await wait(1500);
@@ -881,16 +903,17 @@ try {
 		await press(...word(0, 4));                          // New Game
 		const t0 = Date.now();
 		const now = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(5);
+		const tune = async () => { const m = JSON.parse(await js('LofiMusic.state()')); return `${m.song || '-'} at ${m.at} s, ${m.under} dB`; }; // where the song is, and how far it has stepped back for him
 		for (const at of (opt('at', '2.5,7,10,21,23,36')).split(',')) {
 			await wait(Math.max(0, +at * 1000 - (Date.now() - t0)));
 			const heard = await js('LofiMusic.listen(300)');
-			console.log(`${now()} s  music ${JSON.parse(await js('LofiMusic.state()')).song || '-'}  sound ${JSON.stringify(heard)} dB  ${await js('LofiSound.state()')}`);
+			console.log(`${now()} s  music ${await tune()}  sound ${JSON.stringify(heard)} dB  ${JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(await js('LofiSound.state()'))).filter(([k]) => ['telling', 'heard'].includes(k))))}`);
 			await picture(`story_${at}`);
 		}
 		await frames('frames in the opening', 2);
 		await key(' ', 'Space', 32);
 		await wait(1700);
-		console.log(`${now()} s  after a press: ${await js('LofiSound.state()')}`);
+		console.log(`${now()} s  after a press: music ${await tune()}  ${JSON.stringify(JSON.parse(await js('LofiSound.state()')).heard)}`);
 		await picture('story_next');
 		await key('Escape', 'Escape', 27);
 		await wait(2600);
@@ -916,7 +939,7 @@ try {
 	}
 	if (what === 'first') {
 		await start(URL_);
-		await press(...word(0, 4));                          // New Game
+		await newGame();                          // New Game
 		await wait(2600);
 		await picture('1_begin');
 		const run = async (k, code, vk, ms) => {

@@ -75,7 +75,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 24 Dec 2026, 18:50 (`index.pck` `e5ec36297caf5557`), a lighter version for iPhones and a Full screen button on phones
+Live now: the build of 24 Dec 2026, 19:59 (`index.pck` `c14e35b7225248fb`), the opening: seven paintings told by the old yeti
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

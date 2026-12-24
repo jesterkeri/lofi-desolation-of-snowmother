@@ -78,6 +78,8 @@ The other places were made the same way: laid out in 3D, then painted over. The 
 
 The music is our own: one lullaby, set for every scene. It is played with single-note recordings of real instruments from two libraries by Versilian Studios, both CC0 1.0 (public domain): VCSL (https://github.com/sgossner/VCSL) and VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE).
 
+The storyteller of the opening is a synthetic voice, designed from a written description with Qwen3-TTS 1.7B VoiceDesign by the Qwen team (Apache License 2.0, https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). It is not modelled on any real person.
+
 The sound effects are layered from free recordings, all CC0 1.0 or public domain, and a little noise and music of our own:
 
 - "Impact Sounds", "RPG Audio" and "Interface Sounds" by Kenney (www.kenney.nl), CC0 1.0, https://kenney.nl/assets/impact-sounds

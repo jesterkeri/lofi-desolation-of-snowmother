@@ -48,6 +48,12 @@ static func dip(depth: float, seconds: float) -> void:
 	_tell("dip(%.2f, %.2f)" % [depth, seconds])
 
 
+## The opening's song goes along with its pictures: now it should be at this second (PictureStory). While the storyteller speaks it steps back by
+## itself (index.sound.js).
+static func along(seconds: float) -> void:
+	_tell("along(%.2f)" % seconds)
+
+
 static func _tell(what: String) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.LofiMusic && LofiMusic.%s" % what, true)

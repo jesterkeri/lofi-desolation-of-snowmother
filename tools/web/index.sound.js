@@ -154,6 +154,7 @@ window.LofiSound = (() => {
 				line.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
 				line.s.stop(ctx.currentTime + 0.4);
 				line = null;
+				window.LofiMusic?.under?.(0);
 			}
 			const at = name && window.LofiLoader?.sounds()?.voice?.lines[name];
 			if (!at || !ctx) return;
@@ -166,8 +167,11 @@ window.LofiSound = (() => {
 				s.connect(g).connect(out);
 				s.start(0, Math.max(at[0] + told.tick, 0), at[1] + 0.05);
 				line = { s, g };
+				window.LofiMusic?.under?.(at[2] || 0, at[3] || 0);
 				s.onended = () => {
-					if (line?.s === s) line = null;
+					if (line?.s !== s) return;
+					line = null;
+					window.LofiMusic?.under?.(0);
 				};
 			});
 		},

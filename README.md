@@ -33,7 +33,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 59 server tests, 844 game tests, 145 tests of survival and the leaderboard |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 59 server tests, 845 game tests, 145 tests of survival and the leaderboard |
 | **Size** | About 42,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard**, defeat one wolf, fall, sign in with Google and look for your name |
 
@@ -194,6 +194,8 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 
 <details>
 <summary><b>The story</b>: from the village to the wounded mammoth</summary>
+
+**New Game opens with the old yeti's story** ([`picture_story.gd`](scripts/story/picture_story.gd)): seven paintings and 72 seconds about why the ice is melting, what Ullr wants to do about it, and why Lofi has to stop him. The words appear as they are spoken, the music steps back while he talks and follows along when a player goes on early, and any player can skip it.
 
 Places, fires, fights and people are listed in [`level1.json`](data/story/level1.json) and run by [`story.gd`](scripts/story/story.gd).
 
@@ -395,7 +397,7 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count | 59 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes | 844 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening | 845 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboard side of the game, with a stand-in wallet | 145 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
@@ -500,7 +502,7 @@ This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and 
 
 The code is under the [MIT licence](LICENSE). The art is not: [all rights reserved](ART_LICENSE.md), it is here so the game can be built and judged.
 
-**Made with AI tools.** The paintings and character sheets were made with ChatGPT and the character models with Tripo, from the maker's own designs and direction. Much of the code was written with Claude.
+**Made with AI tools.** The paintings and character sheets were made with ChatGPT, the character models with Tripo and the storyteller's voice with Qwen3-TTS, from the maker's own designs and direction. Much of the code was written with Claude.
 
 Lofi the Yeti, his name and his look belong to the Lofi team. This is a fan-made entry for their hackathon.
 
