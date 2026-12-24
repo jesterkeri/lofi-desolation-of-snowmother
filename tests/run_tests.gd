@@ -54,12 +54,6 @@ func _check(cond: bool, label: String) -> void:
 		print("  FAIL  ", label)
 
 
-func _check_there(what: Object, label: String) -> bool:
-	if what == null:
-		_check(false, label)
-	return what != null
-
-
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
@@ -2259,7 +2253,7 @@ func _test_new_yetis_on_the_road() -> void:
 		return
 	var guard: YetiMob = en.living[0]
 	var blade: YetiMob = en.living[1]
-	_check(guard.get("shield") == Growth.foe_health(9, 5) and guard.get("shield") > 9 and blade.max_hp > 5 and blade.get("stab_damage") > 14, "stronger, like everyone at that level (shield %d, stab %d)" % [guard.get("shield"), blade.get("stab_damage")])
+	_check(guard.get("shield") == roundi(Growth.foe_health(9, 5) * Growth.ahead(5).x) and guard.get("shield") > 9 and blade.max_hp > 5 and blade.get("stab_damage") > 14, "stronger, like everyone at that level (shield %d, stab %d)" % [guard.get("shield"), blade.get("stab_damage")])
 	guard.take_hit(1, lofi.global_position, Vector2.RIGHT)
 	await _frames(3)
 	_check(en.awake and guard.target == lofi and blade.target == lofi and guard.hp == guard.max_hp, "a blow on the shield wakes them, though it doesn't hurt him")
@@ -2980,6 +2974,14 @@ func _test_growth() -> void:
 	_check(not Growth.ready() and not Growth.level_up() and Growth.level == 2 and Growth.needed() == 70, "the next one costs more, and without the mork there is none")
 	Growth.level = 10
 	_check(Growth.lofi_health(100) > 180 and Growth.foe_blow(12, Growth.foe_level(1)) > 18, "at level 10 he has far more health, and the same wolf bites much harder")
+	# a place far above him: it hurts until he has caught up, but no single blow is ever the end
+	Growth.level = 1
+	var far := Growth.ahead(10)
+	var worst := roundi(Growth.foe_blow(22, 10) * far.y)
+	_check(Growth.ahead(2) == Vector2.ONE and far.x > 1.5 and far.y > 1.9 and far == Growth.ahead(20) and worst > 60 and worst < 90, "too weak for a place, its enemies last longer and hit harder, up to %d of his 100 health with one blow" % worst)
+	Growth.level = 9
+	_check(Growth.ahead(10) == Vector2.ONE and Growth.ahead(4) == Vector2.ONE, "and nothing of it is left when he has caught up")
+	Growth.level = 10
 	_check(Growth.foe_health(8, Growth.foe_level(1)) >= 7 and Growth.foe_health(8, 14) > Growth.foe_health(8, 10), "his enemies keep up with him, and a harder place is harder still")
 	_check(Growth.foe_level(14) == 14 and Growth.foe_level(3) == 10, "a place he comes to too early is stronger than he is")
 	var few := []
@@ -3566,24 +3568,21 @@ func _test_map_and_profile() -> void:
 	await _idle(2)
 	_check(not PauseMenu.is_open() and not paused and menu._map == null, "and back to the game")
 	# on a phone: a tap on the small map, beside the pause button
-	var pads := lofi.find_children("*", "TouchControls", true, false) + root.find_children("*", "TouchControls", true, false)
-	var pad: TouchControls = pads[0] if pads else null
-	if _check_there(pad, "the touch controls are there"):
-		var on_phone := pad.mobile
-		pad.mobile = true
-		var small := StoryHud.phone_map(root.get_visible_rect().size)
-		for down in [true, false]:
-			var tap := InputEventScreenTouch.new()
-			tap.index = 0
-			tap.position = small.get_center()
-			tap.pressed = down
-			pad._input(tap)
-			await _idle(2)
-		_check(PauseMenu.is_open() and menu.tab == "map" and menu._map != null and pad._touches.is_empty(), "a tap on the small map opens the big one")
-		menu.close()
-		pad._set_shown(false)
-		pad.mobile = on_phone
+	var pad := TouchControls.instance()
+	var on_phone := pad.mobile
+	pad.mobile = true
+	for down in [true, false]:
+		var tap := InputEventScreenTouch.new()
+		tap.index = 0
+		tap.position = StoryHud.phone_map(root.get_visible_rect().size).get_center()
+		tap.pressed = down
+		pad._input(tap)
 		await _idle(2)
+	_check(PauseMenu.is_open() and menu.tab == "map" and menu._map != null and pad._touches.is_empty(), "a tap on the small map opens the big one")
+	menu.close()
+	pad._set_shown(false)
+	pad.mobile = on_phone
+	await _idle(2)
 	Growth.reset()
 	Progress.owned = {}
 	# a game from before there was a map
@@ -5077,6 +5076,9 @@ func _test_picture_story() -> void:
 	var rows := {}
 	for w: Array in s._lines.slice(4):
 		rows[w[1]] = true
+	var own := s._lay_out({"parts": [{"at": 0.0, "text": "Then, one morning, the icicles began to drip."}, {"at": 4.0, "text": "Drip."}, {"at": 5.0, "text": "Drop."}, {"at": 6.0, "text": "Nobody worried."}]}, view, 30)
+	var line_of := func(k: int) -> Array: return own.filter(func(w: Array) -> bool: return w[3] == [0.0, 4.0, 5.0, 6.0][k]).map(func(w: Array) -> float: return w[1])
+	_check(line_of.call(0)[0] < line_of.call(1)[0] and line_of.call(1)[0] == line_of.call(2)[0] and line_of.call(2)[0] < line_of.call(3)[0], "every sentence has its own line, only the very short ones share one")
 	_check(s._lines.size() == 28 and rows.size() >= 2 and s._lines.all(func(w: Array) -> bool: return float(w[0]) > 0.0 and float(w[1]) < view.y - 10.0 and float(w[0]) < view.x), "all the words are on the screen, in %d lines" % rows.size())
 	_check(float(s._lines[0][4]) < 1.5 and float(s._lines[4][4]) == INF, "and the greeting makes room for the story")
 	for i in 300:
@@ -5108,10 +5110,47 @@ func _test_picture_story() -> void:
 			break
 	_check(s.ending and back[0] == 2 and Sound.heard.has("story_3"), "left alone, it tells everything and then begins the game")
 	Sound.listening = false
+	for i in 120:
+		await process_frame
+	await _test_new_game_after_the_opening(name)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % name))
 	PictureStory.folder = old_folder
 	for i in 120:
 		await process_frame
+
+
+## New Game by way of the opening: the main menu is gone by the time it ends, and the new game has to begin like one all the same (24 Dec: it didn't).
+func _test_new_game_after_the_opening(name: String) -> void:
+	var lofi := await _on_road(Vector2(1800, 1500))
+	var story := _story()
+	Growth.level = 6
+	story.grow()
+	Progress.opened["gate_ice"] = true
+	Progress.save()
+	_check(lofi.max_hp > 100, "(he comes from an older game: %d health)" % lofi.max_hp)
+	DirAccess.copy_absolute("user://%s.json" % name, "user://intro.json")
+	var t := TitleScreen.open(self)
+	await _idle(3)
+	t.choose("new")
+	t.choose("new")
+	var s: PictureStory = null
+	for n in root.get_children():
+		if n is PictureStory:
+			s = n
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://intro.json"))
+	if s == null:
+		_check(false, "New Game tells the opening first")
+		t.queue_free()
+		return
+	for i in 300:
+		await process_frame
+		if s.at == 0 and s.t > 0.5:
+			break
+	_check(not is_instance_valid(t) and s.at == 0 and paused, "New Game tells the opening first, and the main menu is gone behind it")
+	Input.parse_input_event(_key_event(KEY_ESCAPE))
+	await _idle(3)
+	_check(s.ending and not paused and Growth.level == 1 and lofi.max_hp == 100 and lofi.hp == 100 and not Progress.opened.has("gate_ice"), "and then it really is a new game (level %d, %d health)" % [Growth.level, lofi.max_hp])
+	Progress.forget()
 
 
 ## The big ground paintings come in parts (tools/art/split_grounds.py), so that new land does not stop the game for a moment.

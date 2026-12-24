@@ -400,6 +400,12 @@ func _appear() -> void:
 			continue
 		var w: Dictionary = all[i]
 		var e := enemy(w["kind"], foe)
+		var too := Growth.ahead(place_level)              # he is still too weak for this place
+		if e is DireWolf:
+			(e as DireWolf).max_hp = roundi((e as DireWolf).max_hp * too.x)
+			(e as DireWolf).bite_damage = roundi((e as DireWolf).bite_damage * too.y)
+		elif too != Vector2.ONE:
+			(e as YetiMob).toughen(too.x, too.y)
 		e.set("coat", int(w.get("coat", -1)))
 		e.set("stays", true)
 		e.position = w["at"]

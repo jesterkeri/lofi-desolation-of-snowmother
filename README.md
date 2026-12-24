@@ -33,7 +33,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 761 game tests, 142 tests of survival and the leaderboard |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 783 game tests, 142 tests of survival and the leaderboard |
 | **Size** | About 42,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard**, defeat one wolf, fall, sign in with Google and look for your name |
 
@@ -210,7 +210,7 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 - **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
 - **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
 - **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 10 for a wolf to 200 for the mammoth. He spends it on levels at a fire, up to level 30, or on what the round yeti sells at the workshop: vines that hold small enemies for a moment, for 150 mork. Points only exist in survival.
-- **The trail climbs** from level 1 at the edge of the forest to level 10 at its end, and enemies grow with Lofi too ([`growth.gd`](scripts/story/growth.gd)). Early ones warn longer and come one at a time. Later ones are quicker, attack together, and packs get bigger.
+- **The trail climbs** from level 1 at the edge of the forest to level 10 at its end, and enemies grow with Lofi too ([`growth.gd`](scripts/story/growth.gd)). Early ones warn longer and come one at a time. Later ones are quicker, attack together, and packs get bigger. A place far above Lofi's level hits harder still until he has caught up; the map shows it in red. Robots that can fall [measure how hard it is](DEVLOG.md).
 - **Nobody stands where they stood before.** After every rest, journey or new level the enemies in the open land are dealt anew ([`shuffle.gd`](scripts/story/shuffle.gd)). Only the forest always belongs to the wolves.
 - **The map** shows the land Lofi has seen, with its fires, rune stones and names ([`map_page.gd`](scripts/ui/map_page.gd)).
 - **Saving** ([`progress.gd`](scripts/story/progress.gd)) keeps the spot, health, level, fires and beaten enemies in the browser, and **Continue** brings them back. It also saves after a beaten pack, a fire and a fall. There is no saving and no resting while something hunts you.
@@ -393,7 +393,7 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count | 54 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 761 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 783 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboard side of the game, with a stand-in wallet | 142 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).

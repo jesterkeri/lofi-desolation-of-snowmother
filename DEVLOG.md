@@ -17,3 +17,13 @@ How the game grew, day by day. The repository was opened on 24 December 2026, ne
 | **24 Dec** | The boss: the wounded mammoth, hunted by humans, in the Bone Canyon. The vine attack. Yetis that hunt together, a shield yeti and an assassin who comes out of portals. Then in one day: enemies that are dealt anew after every rest, a camp of Ullr's followers, a healing flask, a map of the whole land, Lofi's own page, difficulty that climbs along the trail, the mammoth in survival, the hunt, a second kind of survival across the whole map, and bands of human hunters who circle Lofi with clubs and throw spears |
 
 **How it is tested:** a suite of game tests plays every rule without a screen, a robot walks the whole trail and fights whoever it meets, another one survives waves for minutes on end, and a hidden browser plays every exported build on a computer and as a phone before it goes online.
+
+**How the difficulty is measured:** other robots can fall. They see most blows coming, but not all, and play the trail, the hunt and survival at different levels ([`tests/soak_trail.gd`](tests/soak_trail.gd), [`tests/soak_waves.gd`](tests/soak_waves.gd), [`tests/soak_hunt.gd`](tests/soak_hunt.gd)). On 24 December they showed that the trail was too easy: one that never took a level came through without a single fall. Since then a place far above Lofi's level hurts more until he has caught up.
+
+| Robot | What happens |
+|---|---|
+| The trail, never levelling up | falls 5 to 9 times |
+| The trail, levelling up at the fires | falls up to 3 times, almost always before the second fire |
+| Survival at level 1, 5, 10, 16 | falls in wave 8, 10 to 11, 15, 20 to 21 |
+| The hunt | lasts 4 to 12 minutes, longer at a higher level |
+

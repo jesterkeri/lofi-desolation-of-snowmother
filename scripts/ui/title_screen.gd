@@ -256,11 +256,7 @@ func choose(id: String) -> void:
 				return
 			Progress.forget()
 			DayNight.hour = DayNight.START
-			var begin := func() -> void:
-				var story := _story()
-				if story:
-					story.grow()
-					story.things_again()                 # the gate is frozen again
+			var begin := Story.begin_anew.bind(get_tree())
 			if PictureStory.here("intro"):                 # first the old yeti tells how it all came about
 				leaving = true
 				PictureStory.play(get_tree(), "intro", begin).covered.connect(queue_free)

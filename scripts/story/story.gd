@@ -179,6 +179,15 @@ static func _v(a: Array) -> Vector2:
 	return Vector2(a[0], a[1])
 
 
+## A new game: he is as strong as at the very beginning, and the village gate is frozen again. (Static, so it belongs to nobody: the main menu that asks for
+## it is long gone when the opening has been told.)
+static func begin_anew(tree: SceneTree) -> void:
+	var story := tree.get_first_node_in_group("story") as Story
+	if story:
+		story.grow()
+		story.things_again()
+
+
 ## His health for his level. (His blows are counted on the enemies' side: Growth.foe_health.)
 func grow() -> void:
 	var full := lofi.hp >= lofi.max_hp

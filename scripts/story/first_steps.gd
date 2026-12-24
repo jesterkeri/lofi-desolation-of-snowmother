@@ -146,9 +146,14 @@ func _process(delta: float) -> void:
 	_canvas.queue_redraw()
 
 
+## (Who stands at a place is dealt anew every time: only a real wolf growls.)
+func _a_wolf_near(w: Variant) -> bool:
+	return is_instance_valid(w) and w is DireWolf and (w as DireWolf).global_position.distance_to(_lofi.global_position) < 1000.0
+
+
 ## The line for this moment. A growl and a fire come first: they are about what is in front of him.
 func _next() -> String:
-	if not seen.has("growl") and _story.encounters.any(func(e: Encounter) -> bool: return e.awake and e.pack == "wolves" and not e.living.is_empty()):
+	if not seen.has("growl") and _story.encounters.any(func(e: Encounter) -> bool: return e.awake and e.living.any(_a_wolf_near)):
 		return "growl"
 	if not seen.has("flask") and _lofi.flasks > 0 and _lofi.hp < _lofi.max_hp * 0.5:
 		return "flask"

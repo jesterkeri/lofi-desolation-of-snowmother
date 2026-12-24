@@ -11,6 +11,8 @@ const LOFI_BLOW := 0.10
 const FOE_HEALTH := 0.09
 const SHOWN := 10.0                             ## one point of a blow as the player reads it: Lofi's first swing is 10 (the menu's page about him)
 const FOE_BLOW := 0.08
+static var AHEAD := Vector2(0.12, 0.2)          ## (static only so that tests/soak_trail.gd can try others)
+const AHEAD_MOST := 5                           ## levels: more than that count no more, so no blow ever takes all his health at once
 ## The very first enemies are weaker still, so that somebody who has never played can learn on them (23 Dec, after a first-time player's
 ## game). [health, blow] for enemies of level 1 and 2.
 const GENTLE := {1: [0.7, 0.6], 2: [0.85, 0.8]}
@@ -70,6 +72,13 @@ static func foe_health(start: int, foe: int) -> int:
 
 static func foe_blow(start: int, foe: int) -> int:
 	return roundi(start * float(GENTLE.get(foe, [1.0, 1.0])[1]) * (1.0 + FOE_BLOW * (foe - 1)))
+
+
+## Too weak for a place: every level that it is ahead of him, past the first, lets its enemies last longer and hit harder on top of their own level: [health, blow].
+## Once he has caught up nothing of it is left. (24 Dec: robots that never took a level still came through the whole trail without a single fall; with this they
+## fall six times and more, and those who level up at the fires two or three times. The map shows such places in red.)
+static func ahead(place: int) -> Vector2:
+	return Vector2.ONE + AHEAD * clampi(place - level - 1, 0, AHEAD_MOST)
 
 
 ## A group brings one more with every four levels he has gained, two at most.

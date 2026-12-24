@@ -10,7 +10,7 @@ extends RefCounted
 
 static var live := true                        ## tests that are about something else switch it off
 
-## Hunters come as a band of their own, never with Ullr's yetis or the wolves. Two levels of the place are one step here (4 and 5: the first row), and one step more for every four levels that Lofi has gained (Growth.more).
+## Hunters come as a band of their own, never with Ullr's yetis or the wolves. Two levels of the place are one step here (up to 4 the first row, 5 and 6 the second), and one step more for every four levels that Lofi has gained (Growth.more).
 const HANDS := {
 	2: [["wolf"], ["yeti"], ["dagger"], ["clubber"], ["spearman"]],
 	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"], ["clubber", "spearman"]],
@@ -60,7 +60,7 @@ static func deal(story: Story, all := true) -> void:
 
 
 static func hand_level(e: Encounter) -> int:
-	return clampi(floori(e.place_level / 2.0) + Growth.more(), 2, 6)
+	return clampi(ceili(e.place_level / 2.0) + Growth.more(), 2, 6)
 
 
 static func _hand(e: Encounter, left: Dictionary) -> Array:

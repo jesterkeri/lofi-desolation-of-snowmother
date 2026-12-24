@@ -14,6 +14,7 @@ const TURN := 1.5                                  ## seconds in which the next 
 const LEAD := 0.7                                  ## seconds a picture stands before the voice begins
 const DARK := 0.7                                  ## seconds until the screen is dark, at the very beginning
 const GAP := 0.35                                  ## seconds between two presses that count
+const SHORT := 9                                   ## letters: two sentences as short as that share a line
 
 static var folder := "res://data/story/"           ## (the tests bring their own)
 
@@ -211,7 +212,7 @@ func _end() -> void:
 	Sound.say("")
 	_behind(true)
 	get_tree().paused = false
-	if _after.is_valid():
+	if not _after.is_null():                       # (not is_valid(): asking that of a function whose owner is gone reads freed memory)
 		_after.call()
 	var fade := create_tween()
 	fade.tween_interval(0.1)
@@ -268,17 +269,21 @@ static func _v(a: Array) -> Vector2:
 	return Vector2(a[0], a[1])
 
 
-## The words of a picture in centred lines: [x, y, word, the second at which it is spoken, the second at which it goes]. A part that is
-## "fresh" begins on an empty page: what was said before makes room, so there are never more than a few lines.
+## The words of a picture in centred lines: [x, y, word, the second at which it is spoken, the second at which it goes]. Every sentence has a line of its own, so
+## it stands in the middle from its first moment; only the very short ones share one ("Drip. Drop."). A part that is "fresh" begins on an empty page: what was
+## said before makes room, so there are never more than a few lines.
 func _lay_out(p: Dictionary, s: Vector2, fs: int) -> Array:
 	var pages := []                                # [words, when it goes]
+	var long := 0                                  # letters of the sentence before
 	for part: Dictionary in p.get("parts", []):
 		if pages.is_empty() or part.get("fresh", false):
 			if not pages.is_empty():
 				pages[-1][1] = float(part["at"]) - 0.25
 			pages.append([[], INF])
-		for w in str(part["text"]).split(" ", false):
-			(pages[-1][0] as Array).append([w, float(part["at"])])
+		var words := str(part["text"]).split(" ", false)
+		for i in words.size():
+			(pages[-1][0] as Array).append([words[i], float(part["at"]), i == 0 and maxi(str(part["text"]).length(), long) > SHORT])
+		long = str(part["text"]).length()
 	var space := _font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var most := minf(s.x * 0.84, fs * 31.0)
 	var step := fs * 1.32
@@ -288,7 +293,7 @@ func _lay_out(p: Dictionary, s: Vector2, fs: int) -> Array:
 		var wide := [0.0]
 		for w: Array in page[0]:
 			var ww := _font.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			if wide[-1] > 0.0 and wide[-1] + space + ww > most:
+			if wide[-1] > 0.0 and (w[2] or wide[-1] + space + ww > most):
 				rows.append([])
 				wide.append(0.0)
 			var x: float = wide[-1] + (space if wide[-1] > 0.0 else 0.0)
