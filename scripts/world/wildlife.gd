@@ -16,7 +16,7 @@ const APPEAR := 1900.0                         ## px from Lofi when they are put
 const GONE := 2400.0                           ## ... and taken away again
 const FETCH := 5200.0                          ## so far away their drawings begin to come
 const LOOK_EVERY := 0.25
-const COMPANY := 0.25                          ## one at a time, and so often a second one somewhere else
+const NEAR_HIM := 2  ## foxes about him at once, at the most. Every place has its own: fourteen on the whole map
 const UNSEEN := 1150.0                         ## px from Lofi: nearer than that none appears before his eyes
 
 static var live := true
@@ -32,7 +32,6 @@ var ravens: Array[Node2D] = []
 var _every := Vector2(25, 60)
 var _most := 2
 var _lands := 0.5
-var foxes := 1                                 ## at a time, until he rests
 var _back := 3.0                               ## seconds: he has just begun, rested or travelled, so whoever lives right here may be there at once
 var _next := 6.0                               ## seconds until the next raven
 var _asked := {}
@@ -57,7 +56,6 @@ func setup(its_world: Node2D, his: Lofi, d: Dictionary) -> void:
 		herds.append({"at": _points(h["at"]), "level": int(h.get("level", 1)), "roam": float(h.get("roam", 260.0)), "here": {}, "fallen": {}})
 	for f: Dictionary in d.get("foxes", []) if foxes_in else []:
 		dens.append({"at": Vector2(f["at"][0], f["at"][1]), "roam": float(f.get("roam", 600.0)), "fox": null, "fallen": null})
-	_deal_foxes()
 	if foxes_in and d.has("tells"):
 		_let_him_tell(d["tells"])
 	var r: Dictionary = d.get("ravens", {})
@@ -104,7 +102,6 @@ func again() -> void:
 		if is_instance_valid(f["fallen"]):
 			f["fallen"].queue_free()
 		f["fallen"] = null
-	_deal_foxes()
 	_back = 3.0
 	for r: Variant in ravens:
 		if is_instance_valid(r):
@@ -212,12 +209,6 @@ func _elk(h: Dictionary, i: int) -> Node2D:
 
 # --- the foxes -----------------------------------------------------------------------------------------------------------
 
-## How many are about until he rests, and at whose place he meets the first one.
-func _deal_foxes() -> void:
-	foxes = 2 if randf() < COMPANY else 1
-	dens.shuffle()
-
-
 func _look_at_den(f: Dictionary) -> void:
 	if is_instance_valid(f["fox"]):
 		if (f["fox"] as Node2D).global_position.distance_to(lofi.global_position) > GONE:
@@ -226,8 +217,13 @@ func _look_at_den(f: Dictionary) -> void:
 	var far: float = (f["at"] as Vector2).distance_to(lofi.global_position)
 	if not _ready_to_come("fox", far) or far > APPEAR or far < UNSEEN and _back <= 0.0 or is_instance_valid(f["fallen"]):
 		return
-	if dens.filter(func(o: Dictionary) -> bool: return is_instance_valid(o["fox"])).size() >= foxes:
-		return
+	var others := dens.filter(func(o: Dictionary) -> bool: return is_instance_valid(o["fox"]))
+	if others.size() >= NEAR_HIM:                      # the one furthest behind him goes home, unseen, and this one comes
+		var off := func(o: Dictionary) -> float: return (o["fox"] as Node2D).global_position.distance_to(lofi.global_position)
+		others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return off.call(a) > off.call(b))
+		if off.call(others[0]) < maxf(UNSEEN, far + 200.0):
+			return
+		_send_home(others[0])
 	var x := FOX.new()
 	x.name = "Fox"
 	x.position = f["at"]

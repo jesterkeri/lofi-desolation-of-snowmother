@@ -75,7 +75,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 24 Dec 2026, 16:10 (`index.pck` `d2ec6688f490c579`), with arctic foxes by the pond and the frozen lake, one or two enemies at ordinary places and crowds only at the followers' tents and under the last spire, and the Cowards in both kinds of survival (none of them in the story's first level, apart from the fight with the mammoth).
+Live now: the build of 24 Dec 2026, 16:33 (`index.pck` `b043d323ade7a599`), with fourteen arctic foxes, softer footsteps, one or two enemies at ordinary places and crowds only at the followers' tents and under the last spire, and the Cowards in both kinds of survival (none of them in the story's first level, apart from the fight with the mammoth).
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

@@ -1,8 +1,8 @@
 [
  {"name": "Hunter", "portrait": "hunter", "text": "You are going out there? Then take a hunter's advice."},
  {"name": "Hunter", "portrait": "hunter", "text": "Everything that falls out there leaves a green light behind. A wolf leaves a little of it, and it bites you first."},
- {"name": "Hunter", "portrait": "hunter", "text": "A white fox leaves more. It never bites. It only runs."},
+ {"name": "Hunter", "portrait": "hunter", "text": "A white fox leaves more. It never bites. It only runs. Be quick, or you will only see a tail."},
  {"name": "Lofi", "portrait": "lofi_standin", "text": "Where do I find them?"},
- {"name": "Hunter", "portrait": "hunter", "text": "They live alone. One keeps to the small pond outside the village, others to the shores of the frozen lake, past the camp. Be quick, or you will only see a tail."},
+ {"name": "Hunter", "portrait": "hunter", "text": "They live alone. One keeps to the small pond outside the village. You will see more around, but watch out for enemies."},
  {"name": "Hunter", "portrait": "hunter", "text": "And when you have caught one, rest at a fire. It will be back when you wake."}
 ]

@@ -336,7 +336,7 @@ try {
 			else await key('e', 'KeyE', 69);
 			await wait(250);
 			last = await heard();
-			if (i === 5) await picture('2_later');
+			if (i === Number(opt('press', 5))) await picture('2_later');
 		}
 		await picture('3_after');
 		console.log(first === 0 ? 'NOBODY SPOKE' : `lines spoken after the first press ${first}, after forty more ${last}${last <= first ? ': STUCK' : ''}`);

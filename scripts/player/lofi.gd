@@ -1761,7 +1761,8 @@ func _has_anim(anim_name: String) -> bool:
 ## Called by the run animation on each foot contact: a footprint pressed into the snow and a puff kicked backwards.
 func _on_step(foot: String) -> void:
 	var trail := _snow()
-	Sound.at(Sound.ground(global_position, trail == null or trail.surface_at(global_position) > 0.5), self, 1.25 if sprinting else 1.0, 1.06 if sprinting else 1.0, 0.07)
+	if state != State.RUN or foot == "left":  # running, one hears every second step: all of them are four to five a second, and that is a horse
+		Sound.at(Sound.ground(global_position, trail == null or trail.surface_at(global_position) > 0.5), self, 1.0, 1.0, 0.05)
 	if trail:
 		var side := Vector2(-aim.y, aim.x) * (7.0 if foot == "left" else -7.0)
 		if sprinting and state == State.RUN:

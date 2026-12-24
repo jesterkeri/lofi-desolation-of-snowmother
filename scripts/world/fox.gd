@@ -39,6 +39,7 @@ var _yaw := 0.0
 var _speed := 0.0
 var _look_t := 0.0
 var _dived := false
+var _shore := false                            ## it lives by the ice
 var _ran := 0.0                                ## seconds it has been running
 var _held := 0.0
 var _slide := Vector2.ZERO                     ## floor px/s: the blow throws it over
@@ -48,6 +49,7 @@ var _face := Vector2.RIGHT                     ## which way it faces on the scre
 func _ready() -> void:
 	if not home.is_finite():
 		home = global_position
+	_shore = not ice.is_empty() and _off(home) < bank + 80.0
 	_yaw = randf() * TAU
 	modulate.a = 0.0
 	add_to_group("foxes")
@@ -242,9 +244,9 @@ func _spot(least: float, most: float, worth: Callable, at_home := true) -> Vecto
 	return best
 
 
-## Near enough to the ice, where it lives by a lake (or nearer than it is now).
+## Near enough to the ice, if it lives by a lake (or nearer than it is now). The others may go anywhere round their place.
 func _by_the_bank(p: Vector2) -> bool:
-	if ice.is_empty():
+	if ice.is_empty() or not _shore:
 		return true
 	return _off(p) < bank or _off(p) < _off(global_position)
 
@@ -276,7 +278,15 @@ func _free(from: Vector2, to: Vector2) -> bool:
 	for edge in ice:
 		if Geometry2D.is_point_in_polygon(to, edge) or not Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([from, to]), edge).is_empty():
 			return false
-	return Ground.clear_way(get_world_2d().direct_space_state, from, to, THIN, 2.0)
+	# clear_way looks past whatever it touches at the start: so it never stops right against something, and no edge lies across its way
+	var space := get_world_2d().direct_space_state
+	var room := PhysicsShapeQueryParameters2D.new()
+	room.shape = CircleShape2D.new()
+	(room.shape as CircleShape2D).radius = THIN + 4.0
+	room.collision_mask = 1
+	room.transform = Transform2D(0.0, to)
+	return space.intersect_shape(room, 1).is_empty() and space.intersect_ray(PhysicsRayQueryParameters2D.create(from, to, 1)).is_empty() \
+		and Ground.clear_way(space, from, to, THIN, 2.0)
 
 
 # --- small things --------------------------------------------------------------------------------------------------------

@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -2655,17 +2655,48 @@ func _test_foxes() -> void:
 	lofi.global_position = Vector2(12900, -500)
 	land.look(lofi.global_position, true)
 	await _frames(30)
-	# how many at a time: three of them live there, and all three places are near enough
-	lofi.global_position = Vector2(14500, -200)
-	var many := {0: 0, 1: 0, 2: 0, 3: 0}
-	for n in 40:
+	# fourteen on the whole map, each alone on ground of its own; wherever he goes the one that lives there is there, and never more than two are about him
+	var all: Array = w.dens.duplicate()
+	var about := func() -> int: return all.filter(func(f: Dictionary) -> bool: return is_instance_valid(f["fox"])).size()
+	var tight := []
+	for a in all.size():
+		if not _on_floor(all[a]["at"]) or wet.call(all[a]["at"]):
+			tight.append(all[a]["at"])
+		for b in a:
+			if (all[a]["at"] as Vector2).distance_to(all[b]["at"]) < 1100.0:
+				tight.append([all[a]["at"], all[b]["at"]])
+	_check(all.size() == 14 and tight.is_empty(), "fourteen foxes on the map, each with ground of its own (%s)" % [tight])
+	var nobody := []
+	var most := 0
+	for f: Dictionary in all:
+		lofi.global_position = Ways.free_near((f["at"] as Vector2) + Vector2(-420, 60))
 		call_group("wildlife", "again")
 		w._look_t = 0.0
 		await _frames(2)
-		many[w.dens.filter(func(f: Dictionary) -> bool: return is_instance_valid(f["fox"])).size()] += 1
-	_check(many[0] == 0 and many[3] == 0 and many[1] > many[2] and many[2] > 0, "foxes live alone: 40 times he comes to the lake, and there is one (%d times) or two (%d), never more" % [many[1], many[2]])
+		most = maxi(most, about.call())
+		if not is_instance_valid(f["fox"]):
+			nobody.append(f["at"])
+	_check(nobody.is_empty() and most == 2, "he begins beside any of them: there it is, and never more than two are about (missing %s, most %d)" % [nobody, most])
+	nobody = []
+	var way := [Vector2(12080, -1280), Vector2(13760, -2320), Vector2(15440, -4000), Vector2(17760, -4160), Vector2(17920, -2400), Vector2(16320, -1680), Vector2(14960, -400), Vector2(18240, 80)]
+	lofi.global_position = way[0]
 	call_group("wildlife", "again")
-	w.foxes = 2
+	for to: Vector2 in way.slice(1):
+		while lofi.global_position.distance_to(to) > 60.0:
+			lofi.global_position = lofi.global_position.move_toward(to, 117.0)       # (a quarter of a second at a run)
+			w._back = 0.0
+			w._look_t = 0.0
+			await physics_frame
+			most = maxi(most, about.call())
+		if not all.any(func(f: Dictionary) -> bool: return f["at"] == to and is_instance_valid(f["fox"])):
+			nobody.append(to)
+	_check(nobody.is_empty() and most == 2, "and when he runs from one to the next each is there before he sees the place (missing %s)" % [nobody])
+	w.dens.assign(all.filter(func(f: Dictionary) -> bool: return f["at"] in [Vector2(13560, 400), Vector2(14700, 1360), Vector2(15820, 960)]))      # from here on the three at the lake
+	for f: Dictionary in all:
+		w._send_home(f)
+	lofi.global_position = Vector2(14500, -200)
+	await _frames(20)
+	call_group("wildlife", "again")
 	w._look_t = 0.0
 	await _frames(2)
 	var foxes: Array = w.dens.map(func(f: Dictionary) -> Variant: return f["fox"]).filter(func(f: Variant) -> bool: return is_instance_valid(f))
@@ -2743,6 +2774,7 @@ func _test_foxes() -> void:
 	await _frames(30)
 	_check(fox.hp <= 0 and v.reached.has(fox), "his vines catch one too")
 	# one by the pond outside the village, for whoever is only beginning
+	w.dens.assign(all)
 	var pond: PackedVector2Array = PackedVector2Array(JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/pond.json"))["ice"].map(func(q: Array) -> Vector2: return Vector2(q[0], q[1])))
 	lofi.global_position = Vector2(5120, 1960)
 	call_group("wildlife", "again")
@@ -2769,6 +2801,46 @@ func _test_foxes() -> void:
 	var said := DialogueBox.load_lines(spot_.dialogue) if spot_ else []
 	_check(said.size() >= 4 and said.any(func(l: Dictionary) -> bool: return "fox" in str(l["text"])), "the hunter in the village street tells him about the foxes (%d lines)" % said.size())
 	WILD.foxes_in = shown
+
+
+## Every fox has a place where it can live: it roams there, stays near it, and never leaves the ground. (24 Dec: those far from the lake drifted towards its shore and then
+## stood still, and one that stood right against a rock walked through its edge.)
+func _test_fox_places() -> void:
+	print("Where the foxes live")
+	const FOX := preload("res://scripts/world/fox.gd")
+	seed(3)
+	var lofi := await _on_road(Vector2(12900, -500))
+	var w = _story().get_node_or_null("Wildlife")
+	for c in _story().encounters:
+		c.set_physics_process(false)
+	w.set_physics_process(false)
+	lofi.global_position = Vector2(9000, 900)       # nobody near them
+	var all := []
+	for f: Dictionary in w.dens:
+		if is_instance_valid(f["fox"]):
+			f["fox"].queue_free()
+		var x := FOX.new()
+		x.position = f["at"]
+		x.home = f["at"]
+		x.roam = f["roam"]
+		x.netted = true
+		for lake in get_nodes_in_group("ice"):
+			if lake.get("ice") is PackedVector2Array and not (lake.get("ice") as PackedVector2Array).is_empty():
+				x.ice.append(lake.get("ice"))
+		w.world.add_child(x)
+		all.append({"fox": x, "was": x.position, "late": 0.0, "far": 0.0, "off": 0})
+	for i in 2400:
+		await physics_frame
+		for a: Dictionary in all:
+			var p: Vector2 = a["fox"].global_position
+			a["late"] += p.distance_to(a["was"]) if i > 1000 else 0.0
+			a["was"] = p
+			a["far"] = maxf(a["far"], p.distance_to(a["fox"].home) - a["fox"].roam)
+			if i % 10 == 0 and not _on_floor(p):
+				a["off"] += 1
+	var least: float = all.map(func(a: Dictionary) -> float: return a["late"]).min()
+	_check(all.size() >= 10 and least > 250.0, "all %d foxes keep roaming round their places (each at least %d px in 23 s)" % [all.size(), least])
+	_check(all.all(func(a: Dictionary) -> bool: return a["off"] == 0 and a["far"] < 260.0), "none leaves the ground or its own place")
 
 
 ## Every enemy on two legs is drawn in thirty-two directions when he stands and when he runs, as Lofi is.
@@ -4786,6 +4858,25 @@ func _test_healing() -> void:
 	lofi.on_enemy_beaten()
 	await _frames(20)
 	_check(not lofi.aura.visible, "whole already: no light")
+
+
+## Running, he is heard with every second step only: all of them, four to five a second, sounded like a horse.
+func _test_steps() -> void:
+	print("His steps in the snow")
+	var lofi := await _on_road(Vector2(5150, 1720))
+	var feet := [0]
+	var count := func(_foot: String) -> void: feet[0] += 1
+	Input.action_press("move_right")
+	await _frames(12)
+	lofi._view.stepped.connect(count)
+	Sound.listening = true
+	Sound.heard.clear()
+	await _frames(100)
+	var steps := Sound.heard.count("step_snow")
+	Sound.listening = false
+	_release_all()
+	lofi._view.stepped.disconnect(count)
+	_check(feet[0] >= 6 and absi(steps * 2 - feet[0]) <= 1, "of %d steps one hears %d" % [feet[0], steps])
 
 
 ## Sounds. Nothing sounds here, but every one that is asked for is written down: does each thing that happens
