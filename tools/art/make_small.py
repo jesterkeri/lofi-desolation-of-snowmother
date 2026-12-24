@@ -14,7 +14,7 @@ Image.MAX_IMAGE_PIXELS = None
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art'))
 SCALE = {'lofi3d': 0.6}                       # he is on screen all the time; everything else is half size
 OTHERS = 0.5
-FOLDERS = ['characters/lofi3d', 'characters/villagers', 'characters/dire_wolf', 'characters/yeti_club', 'characters/yeti_shield', 'characters/yeti_dagger', 'characters/hunter_club', 'characters/hunter_spear', 'characters/yeti_spar', 'characters/yeti_spar_shield', 'characters/mammoth', 'characters/human_spearman', 'characters/human_clubber', 'world/road/parts', 'world/open/parts', 'world/open/props', 'world/arena/parts', 'world/arena/props', 'world/pass/parts', 'world/pass/props', 'world/pass/ice', 'world/open/lake', 'world/road/pond']      # under art/ (files right in them)
+FOLDERS = ['characters/lofi3d', 'characters/villagers', 'characters/dire_wolf', 'characters/yeti_club', 'characters/yeti_shield', 'characters/yeti_dagger', 'characters/hunter_club', 'characters/hunter_spear', 'characters/yeti_spar', 'characters/yeti_spar_shield', 'characters/mammoth', 'characters/human_spearman', 'characters/human_clubber', 'characters/giant_elk', 'characters/arctic_fox', 'characters/raven', 'world/road/parts', 'world/open/parts', 'world/open/props', 'world/arena/parts', 'world/arena/props', 'world/pass/parts', 'world/pass/props', 'world/pass/ice', 'world/open/lake', 'world/road/pond']      # under art/ (files right in them)
 
 
 def small(job):

@@ -10,7 +10,7 @@ if 'ROLL_LIVE := true' in open(os.path.join(GAME, 'scripts', 'player', 'sprite_v
 if os.path.exists(os.path.join(D, 'late_story.pck')): MUST.append('late_story.pck')          # the opening, for New Game
 LATER = ['late_wolves.pck', 'late_pass.pck', 'late_spar.pck', 'late_road.pck', 'late_ends.pck', 'late_yeti.pck', 'late_shield.pck', 'late_open.pck', 'late_mammoth.pck', 'late_band.pck', 'late_turns.pck']      # in the order he needs them (the wolves first: Survival can be chosen as soon as the menu is there)
 # only fetched when he comes near them (LateArt.want): whoever just plays survival never downloads the hunter of the yard or the boss
-ASKED = [n for n in ('late_vine.pck', 'late_yeti_shield.pck', 'late_yeti_dagger.pck', 'late_hunters.pck', 'late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck', 'late_arena.pck') if os.path.exists(os.path.join(D, n))]
+ASKED = [n for n in ('late_vine.pck', 'late_yeti_shield.pck', 'late_yeti_dagger.pck', 'late_hunters.pck', 'late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck', 'late_arena.pck', 'late_elk.pck', 'late_fox.pck', 'late_raven.pck') if os.path.exists(os.path.join(D, n))]
 LATER = [n for n in LATER if n not in ('late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck')]
 
 

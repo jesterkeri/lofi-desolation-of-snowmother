@@ -402,10 +402,13 @@ func _appear() -> void:
 		var e := enemy(w["kind"], foe)
 		var too := Growth.ahead(place_level)              # he is still too weak for this place
 		if e is DireWolf:
+			(e as DireWolf).grit = 0 if foe < 4 else 3 if foe < 7 else 2      # the stronger ones don't flinch for ever: hammering one button beat everybody
 			(e as DireWolf).max_hp = roundi((e as DireWolf).max_hp * too.x)
 			(e as DireWolf).bite_damage = roundi((e as DireWolf).bite_damage * too.y)
-		elif too != Vector2.ONE:
-			(e as YetiMob).toughen(too.x, too.y)
+		else:
+			(e as YetiMob).grit = 2 if foe < 7 else 1
+			if too != Vector2.ONE:
+				(e as YetiMob).toughen(too.x, too.y)
 		e.set("coat", int(w.get("coat", -1)))
 		e.set("stays", true)
 		e.position = w["at"]

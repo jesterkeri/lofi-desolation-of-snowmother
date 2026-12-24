@@ -363,7 +363,7 @@
   },
   {
    "name": "the ribs",
-   "level": 6,
+   "level": 8,
    "who": [
     {
      "kind": "wolf",
@@ -378,7 +378,7 @@
   },
   {
    "name": "the south shore",
-   "level": 6,
+   "level": 8,
    "who": [
     {
      "kind": "wolf",
@@ -393,7 +393,7 @@
   },
   {
    "name": "between the spires",
-   "level": 7,
+   "level": 9,
    "who": [
     {
      "kind": "wolf",
@@ -408,7 +408,7 @@
   },
   {
    "name": "the yeti on the plain",
-   "level": 8,
+   "level": 9,
    "who": [
     {
      "kind": "shield",
@@ -423,7 +423,7 @@
   },
   {
    "name": "the tents",
-   "level": 10,
+   "level": 11,
    "who": [
     {
      "kind": "dagger",
@@ -471,7 +471,7 @@
   },
   {
    "name": "the high plain",
-   "level": 9,
+   "level": 10,
    "who": [
     {
      "kind": "dagger",
@@ -486,7 +486,7 @@
   },
   {
    "name": "the east side",
-   "level": 9,
+   "level": 11,
    "who": [
     {
      "kind": "wolf",
@@ -509,7 +509,7 @@
   },
   {
    "name": "the far corner",
-   "level": 8,
+   "level": 10,
    "who": [
     {
      "kind": "wolf",
@@ -532,7 +532,7 @@
   },
   {
    "name": "the great bones",
-   "level": 8,
+   "level": 11,
    "who": [
     {
      "kind": "wolf",
@@ -547,7 +547,7 @@
   },
   {
    "name": "under the last spire",
-   "level": 10,
+   "level": 12,
    "who": [
     {
      "kind": "wolf",

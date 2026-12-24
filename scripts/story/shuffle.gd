@@ -14,9 +14,9 @@ static var live := true                        ## tests that are about something
 const HANDS := {
 	2: [["wolf"], ["yeti"], ["dagger"], ["clubber"], ["spearman"]],
 	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"], ["clubber", "spearman"]],
-	4: [["shield"], ["yeti", "yeti"], ["yeti", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf"], ["wolf", "wolf", "wolf"], ["clubber", "spearman", "spearman"], ["clubber", "clubber", "spearman"]],
-	5: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "dagger"], ["shield", "dagger"], ["yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf"], ["clubber", "clubber", "spearman", "spearman"]],
-	6: [["shield", "yeti"], ["yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf"], ["clubber", "clubber", "spearman", "spearman", "clubber"]],
+	4: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "wolf", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf", "wolf"], ["clubber", "spearman", "spearman"], ["clubber", "clubber", "spearman"]],
+	5: [["shield", "wolf", "wolf"], ["yeti", "yeti", "wolf"], ["yeti", "dagger", "wolf"], ["shield", "dagger"], ["yeti", "yeti", "yeti"], ["wolf", "wolf", "wolf", "wolf"], ["clubber", "clubber", "spearman", "spearman"]],
+	6: [["shield", "yeti", "yeti"], ["yeti", "yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf", "wolf"], ["clubber", "clubber", "clubber", "spearman", "spearman"]],
 }
 const FOLLOWERS := ["yeti", "shield", "dagger"]
 const ROAM := 300.0                            ## px round the middle of the place where they may stand ...

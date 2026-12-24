@@ -18,12 +18,12 @@ How the game grew, day by day. The repository was opened on 24 December 2026, ne
 
 **How it is tested:** a suite of game tests plays every rule without a screen, a robot walks the whole trail and fights whoever it meets, another one survives waves for minutes on end, and a hidden browser plays every exported build on a computer and as a phone before it goes online.
 
-**How the difficulty is measured:** other robots can fall. They see most blows coming, but not all, and play the trail, the hunt and survival at different levels ([`tests/soak_trail.gd`](tests/soak_trail.gd), [`tests/soak_waves.gd`](tests/soak_waves.gd), [`tests/soak_hunt.gd`](tests/soak_hunt.gd)). On 24 December they showed that the trail was too easy: one that never took a level came through without a single fall. Since then a place far above Lofi's level hurts more until he has caught up.
+**How the difficulty is measured:** other robots can fall. They see most blows coming, but not all, and play the trail, the hunt and survival at different levels ([`tests/soak_trail.gd`](tests/soak_trail.gd), [`tests/soak_waves.gd`](tests/soak_waves.gd), [`tests/soak_hunt.gd`](tests/soak_hunt.gd)). On 24 December they showed that the trail was too easy: one that never took a level came through without a single fall, by hammering one button. Since then a place far above Lofi's level hurts more until he has caught up, the later places hold more enemies, and the stronger ones stop flinching after a few strikes and answer.
 
 | Robot | What happens |
 |---|---|
-| The trail, never levelling up | falls 5 to 9 times |
-| The trail, levelling up at the fires | falls up to 3 times, almost always before the second fire |
+| The trail, never levelling up | falls 1 to 8 times, almost always in the last third |
+| The trail, levelling up at the fires | falls once at most |
 | The mammoth at level 4, 6, 8 | loses, wins every second time, wins |
 | Survival at level 1, 5, 10, 16 | falls in wave 8, 10 to 11, 15, 20 to 21 |
 | The hunt | lasts 4 to 12 minutes, longer at a higher level |

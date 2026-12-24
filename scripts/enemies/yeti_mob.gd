@@ -41,6 +41,7 @@ const FOLLOWERS := ["yeti", "shield", "dagger"]      ## Ullr's, without the huma
 @export var strike_rate := 1.15
 @export var recover_rate := 0.9
 @export var cooldown := Vector2(1.1, 2.2)
+@export var grit := 2                  ## so many blows in a row knock him back; from then on he feels them but goes on (the stronger places set it lower: Encounter)
 @export var nerve := 1.0               ## how sure of himself he is (Growth.nerve): under 1 he winds up slower and waits longer, over 1 less
 @export var body_height := 1.05        ## metres, for the hurtbox
 
@@ -390,7 +391,7 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 		return
 	if state == S.HELD:                                              # no blow knocks him out of the vines
 		return
-	var braced := state == S.SMASH or (state == S.SWING and _clip >= _strike().x - 0.1) or _staggers >= 2
+	var braced := state == S.SMASH or (state == S.SWING and _clip >= _strike().x - 0.1) or _staggers >= grit
 	if braced and not _last_slam:
 		return                                                       # he feels it but keeps going
 	_blow_shape.set_deferred("disabled", true)

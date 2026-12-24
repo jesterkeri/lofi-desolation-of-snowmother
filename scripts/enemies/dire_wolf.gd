@@ -13,6 +13,7 @@ signal died(wolf: DireWolf, by_slam: bool)
 
 enum S { SPAWN, CHASE, WINDUP, LUNGE, RECOVER, STAGGER, DEAD, HELD }
 
+const ANSWER := 0.36                   ## seconds it crouches before it answers a row of blows: a short warning, but a warning
 const ISO := 0.5                       ## floor to screen squash (as Lofi.ISO_Y)
 const TEX := {
 	"side": preload("res://art/characters/dire_wolf/standin_side.png"),
@@ -59,6 +60,9 @@ var _run_phase := 0.0
 var _flash := 0.0
 var _last_slam := false
 var _held := 0.0                       ## how long the vines hold it (S.HELD)
+var grit := 0                           ## so many blows in a row make it flinch; the next one it takes and answers with a leap (0 = every blow does; the stronger places set it: Encounter)
+var _blows := 0                        ## in a row
+var _blow_t := 0.0                     ## seconds since the last of them
 var stays := false                     ## beaten, it lies there until he rests at a fire (the story); otherwise it fades away (survival)
 var detour := Vector2.INF              ## something solid stands between it and him: the place to run to first (Survival)
 var _pacing := false                   ## walking its place on the ring, watching him
@@ -146,6 +150,9 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_sent += delta
 	_cool -= delta
+	_blow_t += delta
+	if _blow_t > 1.4:
+		_blows = 0
 	_flash = maxf(_flash - delta / 0.15, 0.0)
 	var lofi_down: bool = target == null or not is_instance_valid(target) or int(target.get("state")) == Lofi.State.DEAD
 	match state:
@@ -172,6 +179,7 @@ func _physics_process(delta: float) -> void:
 				_lunge_dir = to.normalized() if to != Vector2.ZERO else _floor(_face).normalized()
 				_bit = false
 				Fx.dust(get_parent(), global_position, -_screen(_lunge_dir), 6, 1.4, 0.45)
+				_blows = 0                               # after its leap it flinches again
 				_go(S.LUNGE)
 		S.LUNGE:
 			velocity = _screen(_lunge_dir) * lunge_speed
@@ -353,6 +361,13 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	hp -= damage
 	_flash = 1.0
 	_last_slam = damage >= 3
+	_blows += 1
+	_blow_t = 0.0
+	if hp > 0 and grit > 0 and _blows > grit and not _last_slam and state not in [S.HELD, S.SPAWN]:       # it has had enough of it
+		if state not in [S.WINDUP, S.LUNGE]:
+			_go(S.WINDUP)
+			_crouch = ANSWER
+		return
 	_bite_shape.set_deferred("disabled", true)
 	var push := direction if direction != Vector2.ZERO else global_position - from_position
 	push = _floor(push).normalized()

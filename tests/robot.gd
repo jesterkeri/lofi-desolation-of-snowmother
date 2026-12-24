@@ -45,6 +45,16 @@ func _notice(e: Node, what: String) -> bool:
 	return _sees[key]
 
 
+## Is its blow about to land? (Whoever rolls as soon as an enemy draws back is too early: they follow him until just before it.)
+func _due(e: Node2D) -> bool:
+	if e is DireWolf:
+		return e.state == DireWolf.S.WINDUP and e._crouch - e._t < 0.12 or e.state == DireWolf.S.LUNGE and e._t < 0.08
+	if e is YetiMob and e.state in [YetiMob.S.SWING, YetiMob.S.SMASH]:
+		var st: Vector2 = e.call("_strike")
+		return float(e.get("_clip")) > st.x - 0.17 and float(e.get("_clip")) < st.y
+	return false
+
+
 ## One frame of play. toward = where it goes when nobody is near.
 func play(toward: Vector2) -> void:
 	for a: String in TAPS:
@@ -60,9 +70,7 @@ func play(toward: Vector2) -> void:
 	foes.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.distance_to(here) < b.global_position.distance_to(here))
 	var near: float = foes[0].global_position.distance_to(here) if foes else INF
 	for e: Node2D in foes.slice(0, 4):
-		var d := e.global_position.distance_to(here)
-		var warns: bool = e is DireWolf and e.state in [DireWolf.S.WINDUP, DireWolf.S.LUNGE] and d < 330.0 or e is YetiMob and e.state in [YetiMob.S.SWING, YetiMob.S.SMASH] and d < 300.0
-		if warns and _notice(e, str(e.state)) and lofi.can_roll() and lofi._roll_cooldown <= 0.0:
+		if e.global_position.distance_to(here) < 330.0 and _due(e) and _notice(e, str(e.get("state"))) and lofi.can_roll() and lofi._roll_cooldown <= 0.0:
 			steer((here - e.global_position).orthogonal().normalized() * (1.0 if e.get_instance_id() % 2 else -1.0))
 			tap("roll")
 			return

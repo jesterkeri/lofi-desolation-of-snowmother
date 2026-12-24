@@ -129,6 +129,7 @@ func _begin() -> void:
 	if OS.has_feature("web"):                          # their drawings page by page, long before he meets the first of them
 		LateArt.when("wolves", func() -> void: BeastView.warm_slowly("dire_wolf", get_tree()))
 		LateArt.when("yeti", func() -> void: BeastView.warm_slowly("yeti_club", get_tree()))
+	preload("res://scripts/world/wildlife.gd").put_into(self)          # elk, foxes, ravens: each kind comes as soon as it is drawn
 
 
 func _add_person(p: Dictionary) -> void:
@@ -510,6 +511,7 @@ func everyone_back() -> void:
 	for e in encounters:
 		e.reset()
 	Shuffle.deal(self)
+	get_tree().call_group("wildlife", "again")
 
 
 ## "You died", then he wakes at the last fire he rested at.

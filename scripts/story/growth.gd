@@ -16,7 +16,7 @@ const AHEAD_MOST := 5                           ## levels: more than that count 
 ## The very first enemies are weaker still, so that somebody who has never played can learn on them (23 Dec, after a first-time player's
 ## game). [health, blow] for enemies of level 1 and 2.
 const GENTLE := {1: [0.7, 0.6], 2: [0.85, 0.8]}
-const WORTH := {"wolf": 10, "clubber": 15, "spearman": 15, "yeti": 25, "dagger": 35, "shield": 40, "mammoth": 200}        ## mork for beating one
+const WORTH := {"wolf": 10, "clubber": 15, "spearman": 15, "yeti": 25, "dagger": 35, "shield": 40, "elk": 30, "mammoth": 200}        ## mork for beating one
 
 static var level := 1
 static var learned := 0                        ## his mork
@@ -59,7 +59,7 @@ static func lofi_health(start: int) -> int:
 	return roundi(start * (1.0 + LOFI_HEALTH * (level - 1)))
 
 
-## An enemy's level: the place's own, or Lofi's when he is past that. The places climb from 1 in the woods to 10 at the followers' camp and the mammoth.
+## An enemy's level: the place's own, or Lofi's when he is past that. The places climb from 1 in the woods to 12 under the last spire.
 static func foe_level(place: int) -> int:
 	return maxi(place, level)
 

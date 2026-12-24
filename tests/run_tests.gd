@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_wildlife, _test_animals_at_home, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -2406,6 +2406,259 @@ func _test_hunters() -> void:
 	_check(clubs.call() == 0, "and with him goes his club")
 
 
+## The animals of the open land.
+## They are tested without drawings too, by the lengths Astra was asked for.
+func _test_wildlife() -> void:
+	print("The animals of the open land")
+	const WILD := preload("res://scripts/world/wildlife.gd")
+	const ELK := preload("res://scripts/enemies/elk.gd")
+	var lofi := await _bare_ground(5)
+	var w = WILD.new()
+	w.blind = true
+	w.setup(_world, lofi, {"elks": [{"at": [[330, 0], [720, -190], [700, 210]], "level": 4, "roam": 150}]})
+	root.add_child(w)
+	await _frames(40)
+	var elks: Array = (w.herds[0]["here"] as Dictionary).values()
+	var y := Encounter.enemy("yeti", 4) as YetiMob
+	_check(elks.size() == 3 and elks[0].max_hp >= y.max_hp * 2 and elks[0].charge_speed > lofi.tuning.sprint_speed if "sprint_speed" in lofi.tuning else elks[0].max_hp >= y.max_hp * 2, "three elks stand there, each takes %d (a yeti of that place %d) and runs faster than he sprints" % [elks[0].max_hp, y.max_hp])
+	y.free()
+	Input.action_press("move_right")            # right past the first one
+	Input.action_press("move_up")
+	await _frames(25)
+	Input.action_release("move_up")
+	await _frames(120)
+	_release_all()
+	_check(lofi.hp == lofi.max_hp and get_nodes_in_group("enemies").is_empty() and not w.angry(), "he walks past them and nobody minds (he is at %s)" % lofi.global_position.round())
+	lofi.global_position = Vector2.ZERO
+	await _frames(500)
+	_check(lofi.hp == lofi.max_hp and elks.all(func(e: Node2D) -> bool: return e.global_position.distance_to(e.home) < 330.0), "they graze round their place")
+	# he strikes one
+	var e: CharacterBody2D = elks[0]
+	e.global_position = Vector2(300, 0)
+	e._go(ELK.S.GRAZE)
+	elks[1].global_position = Vector2(700, -190)
+	elks[1]._go(ELK.S.GRAZE)
+	var stood: Vector2 = elks[1].global_position
+	e.take_hit(1, lofi.global_position, Vector2.RIGHT)
+	elks[2].take_hit(1, lofi.global_position, Vector2.RIGHT)
+	_check(e.angry() and e.state == ELK.S.WARN and e.is_in_group("enemies") and elks[2].state == ELK.S.FLEE and get_nodes_in_group("enemies").size() == 1, "he strikes one: it turns on him, and only that one (the next one he strikes runs)")
+	await _frames(60)
+	_check(lofi.hp == lofi.max_hp and e.state == ELK.S.WARN, "it warns him for a good second")
+	var first := 60
+	var hits := 0
+	var charges := 0
+	var was := -1
+	var fastest := 0.0
+	for i in 1500:
+		await physics_frame
+		if e.state == ELK.S.CHARGE and was != ELK.S.CHARGE:
+			charges += 1
+		was = e.state
+		fastest = maxf(fastest, YetiMob._floor(e.velocity).length())
+		if lofi.hp < lofi.max_hp:
+			hits += 1
+			first = i + 60 if hits == 1 else first
+			lofi.hp = lofi.max_hp
+			Engine.time_scale = 1.0
+	_check(hits >= 3 and charges >= 3 and first > 66, "a Lofi who stands still is caught %d times in 25 s (%d runs), the first time %.1f s after his blow" % [hits, charges, first / 60.0])
+	_check(fastest > 700.0, "it runs at %d (he sprints at 611)" % fastest)
+	var off: float = YetiMob._floor(elks[1].global_position - lofi.global_position).length()
+	_check(elks[1].global_position.distance_to(stood) > 200.0 and off > 600.0 and not elks[1].angry(), "the others have run away and keep away from him (%d px)" % off)
+	# out of its way in time
+	lofi.hp = lofi.max_hp
+	hits = 0
+	charges = 0
+	was = -1
+	for i in 1500:
+		await physics_frame
+		var to: Vector2 = YetiMob._floor(lofi.global_position - e.global_position)
+		if e.state == ELK.S.CHARGE and was != ELK.S.CHARGE:
+			charges += 1
+		was = e.state
+		if e.state in [ELK.S.CHARGE, ELK.S.GORE] and to.length() < 760.0 and to.dot(e._dir) > 0.0:
+			var side: Vector2 = e._dir.orthogonal() * (-1.0 if e._dir.cross(to) >= 0.0 else 1.0)
+			for a: Array in [["move_right", side.x], ["move_left", -side.x], ["move_down", side.y], ["move_up", -side.y]]:
+				if a[1] > 0.35:
+					Input.action_press(a[0])
+			if e.state == ELK.S.GORE and e._clip > 0.1 and lofi._can_flash_step():
+				Input.action_press("flash_step")
+		else:
+			_release_all()
+		if lofi.hp < lofi.max_hp:
+			hits += 1
+			lofi.hp = lofi.max_hp
+			Engine.time_scale = 1.0
+	_release_all()
+	_check(charges >= 3 and hits <= charges / 3.0, "whoever steps out of its way in time is not hit (%d of %d runs)" % [hits, charges])
+	# vines, a slam, and far away
+	e._go(ELK.S.OPEN)
+	e._for = 5.0
+	e.global_position = lofi.global_position + YetiMob._screen(YetiMob._floor(lofi.aim).normalized()) * 230.0
+	e.velocity = Vector2.ZERO
+	var had: int = e.hp
+	Growth.level = 12
+	Vines.burst(lofi)
+	await _frames(20)
+	_check(e.has_node("Thorns") and e.state != ELK.S.FLINCH and e.angry(), "his vines are not strong enough to hold it")
+	lofi.invincible = true
+	await _frames(390)
+	Growth.reset()
+	_check(e.hp < had and e.hp > 0, "but their thorns hurt it (%d of %d)" % [had - e.hp, e.max_hp])
+	e._go(ELK.S.OPEN)
+	e._for = 5.0
+	e._steady = 0.0
+	e.take_hit(3, lofi.global_position, Vector2.RIGHT)
+	_check(e.state == ELK.S.FLINCH, "a slam throws it off")
+	lofi.invincible = false
+	e.global_position = e.home + Vector2(120, 0)
+	lofi.global_position = e.home + Vector2(1950, 0)
+	await _frames(130)
+	_check(not e.angry() and not e.is_in_group("enemies"), "he is far away: it lets him be")
+	await _frames(500)
+	_check(e.state in [ELK.S.GRAZE, ELK.S.WALK] and e.hp == e.max_hp, "and grazes again, and is whole")
+	# beaten
+	lofi.global_position = e.global_position + Vector2(-260, 0)
+	var mork := Growth.learned
+	e.take_hit(99, lofi.global_position, Vector2.RIGHT)
+	await _frames(150)
+	_check(is_instance_valid(e) and e.state == ELK.S.DEAD and not e.is_physics_processing() and not e.is_in_group("enemies") and Growth.learned == mork + 30, "beaten, it lies there, and he gets 30 mork")
+	w.again()
+	await _frames(20)
+	elks = (w.herds[0]["here"] as Dictionary).values()
+	_check(not is_instance_valid(e) and elks.size() == 3 and elks.all(func(o: Node2D) -> bool: return o.hp == o.max_hp and not o.angry()), "after his rest all three are back")
+	w.queue_free()
+	Story.hunting = true
+	var none: bool = WILD.put_into(Story.new()) == null
+	Story.hunting = false
+	_check(none and WILD.put_into(null) == null, "in the hunt there are none")
+
+
+## ... and where they live.
+func _test_animals_at_home() -> void:
+	print("The animals at home")
+	const WILD := preload("res://scripts/world/wildlife.gd")
+	const ELK := preload("res://scripts/enemies/elk.gd")
+	seed(7)
+	var lofi := await _on_road(Vector2(15100, -3900))
+	var land := _world.get_child(0).get_node("OpenLand") as Outland
+	var story := _story()
+	var w = story.get_node_or_null("Wildlife")
+	if w == null:
+		w = WILD.put_into(story)
+	w._next = 9999.0
+	await _frames(40)
+	if not LateArt.has("elk"):
+		_check((w.herds[0]["here"] as Dictionary).is_empty() and get_nodes_in_group("wildlife").size() == 1, "none of them comes before it is drawn")
+	w.blind = true
+	for h: Dictionary in w.herds:                # (nothing is drawn yet, but here they know the ground)
+		h["here"] = {}
+	await _frames(20)
+	var elks: Array = (w.herds[0]["here"] as Dictionary).values()
+	for e: Node2D in elks:
+		e.netted = true
+	var spots: Array = w.herds[0]["at"] + w.packs[0]["at"]
+	var lonely: bool = spots.all(func(p: Vector2) -> bool: return _on_floor(p) and Ways.free_near(p).distance_to(p) < 80.0)
+	var apart: float = w.herds[0]["at"].map(func(p: Vector2) -> float: return story.encounters.map(func(c: Encounter) -> float: return c.global_position.distance_to(p)).min()).min()
+	var fires: float = w.herds[0]["at"].map(func(p: Vector2) -> float: return story.fires.values().map(func(f: SaveFire) -> float: return f.global_position.distance_to(p)).min()).min()
+	_check(elks.size() == 3 and lonely and apart > 780.0 and fires > 1300.0, "the elks and the foxes live on open ground, %d px from the nearest enemies and %d from a fire" % [apart, fires])
+	for c in story.encounters:
+		c.set_physics_process(false)
+	lofi.global_position = Vector2(15560, -3860)
+	lofi.invincible = true
+	var badly := []
+	await _frames(300)
+	elks[0].take_hit(1, lofi.global_position, Vector2.RIGHT)
+	_check(elks[0].angry() and not story.hunted() and story.can_save() and story.encounters.all(func(c: Encounter) -> bool: return not c.awake), "he strikes one: no pack wakes, and it stands in the way of no fire and no save")
+	var charges := 0
+	var was := -1
+	for i in 1500:
+		await physics_frame
+		if i % 240 == 0:                          # he moves about
+			_release_all()
+			Input.action_press(["move_left", "move_up", "move_right", "move_down"][(i / 240) % 4])
+		if i % 240 == 90:
+			_release_all()
+		if elks[0].state == ELK.S.CHARGE and was != ELK.S.CHARGE:
+			charges += 1
+		was = elks[0].state
+		for e: Node2D in elks:
+			if i % 5 == 0 and not _on_floor(e.global_position):
+				badly.append(e.global_position.round())
+	_release_all()
+	_check(charges >= 3 and badly.is_empty(), "it runs at him %d times in 25 s, and none of them ever leaves the ground (%d times)" % [charges, badly.size()])
+	lofi.resting = true
+	await _frames(5)
+	_check(not w.angry(), "he sits down to rest: it lets him be")
+	lofi.resting = false
+	# the foxes
+	var ice: PackedVector2Array = PackedVector2Array(JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/lake.json"))["ice"].map(func(q: Array) -> Vector2: return Vector2(q[0], q[1])))
+	# (asked twice, a hair apart: on a line with a corner of the lake the question alone can be answered wrongly)
+	var wet := func(p: Vector2) -> bool: return [p, p + Vector2(0.37, 0.61)].all(func(q: Vector2) -> bool: return not _on_floor(q) or Geometry2D.is_point_in_polygon(q, ice))
+	lofi.global_position = Vector2(12900, -500)
+	land.look(lofi.global_position, true)
+	await _frames(30)
+	var foxes: Array = (w.packs[0]["here"] as Dictionary).values()
+	for f: Node2D in foxes:
+		f.netted = true
+	badly = []
+	var went := 0.0
+	var before: Array = foxes.map(func(f: Node2D) -> Vector2: return f.global_position)
+	var alone := INF
+	for i in 1800:
+		await physics_frame
+		for k in foxes.size():
+			var p: Vector2 = foxes[k].global_position
+			went += p.distance_to(before[k])
+			before[k] = p
+			if i % 5 == 0 and wet.call(p):
+				badly.append(p.round())
+	_check(foxes.size() == 3 and went > 2000.0 and badly.is_empty() and foxes.all(func(f: Node2D) -> bool: return f._off(f.global_position) < 700.0), "three foxes roam round the frozen lake (%d px in 30 s), never on the ice (%s)" % [went, badly])
+	lofi.global_position = Ways.free_near(foxes[1].global_position + Vector2(-330, 60))
+	var caught := 0
+	var ran := false
+	for i in 900:                                 # he goes after it
+		await physics_frame
+		var to: Vector2 = foxes[1].global_position - lofi.global_position
+		_release_all()
+		if absf(to.x) > 20.0:
+			Input.action_press("move_right" if to.x > 0.0 else "move_left")
+		if absf(to.y) > 20.0:
+			Input.action_press("move_down" if to.y > 0.0 else "move_up")
+		ran = ran or foxes[1].state == 3
+		caught += 1 if to.length() < 90.0 else 0
+		if i % 5 == 0 and wet.call(foxes[1].global_position):
+			badly.append(foxes[1].global_position.round())
+	_release_all()
+	_check(ran and caught < 60 and badly.is_empty(), "he runs after one: it is off, over firm ground (%d of 900 steps beside him; %s)" % [caught, badly])
+	# the ravens
+	lofi.global_position = Vector2(14600, -1000)
+	var r: Node2D = w.send_raven()
+	var closest := INF
+	for i in 700:
+		await physics_frame
+		if not is_instance_valid(r):
+			break
+		closest = minf(closest, absf(r.global_position.x - lofi.global_position.x))
+	_check(closest < 200.0 and not is_instance_valid(r), "a raven crosses his sky and is gone")
+	var spot := Ways.free_near(lofi.global_position + Vector2(620, 60))
+	r = w.send_raven(spot)
+	var sat := false
+	for i in 900:
+		await physics_frame
+		if not is_instance_valid(r) or r.state == 2:
+			sat = is_instance_valid(r)
+			break
+	if not sat:
+		_check(false, "a raven comes down at %s beside him at %s" % [spot, lofi.global_position])
+		return
+	_check(r.high == 0.0 and _on_floor(r.global_position), "another one comes down beside him")
+	r.sits = 99.0
+	await _frames(120)
+	lofi.global_position = r.global_position + Vector2(-240, 0)
+	await _frames(100)
+	_check(r.state != 2 and r.high > 0.8 and r.global_position.distance_to(lofi.global_position) > 300.0, "and flies off as he walks up to it (%.1f m up)" % r.high)
+
+
 ## Lofi alone on open ground, in the middle.
 func _bare_ground(number: int) -> Lofi:
 	_release_all()
@@ -2963,6 +3216,60 @@ func _on_floor(p: Vector2) -> bool:
 	return true
 
 
+## In the stronger places nobody can be kept flinching by hammering one button (24 Dec: robots that never dodged came through the whole trail like that).
+func _test_grit() -> void:
+	print("Enemies that have had enough")
+	var lofi := await _setup()
+	lofi.invincible = true
+	var strike := func(e: Node2D) -> void:
+		e.call("take_hit", 1, lofi.global_position, Vector2.RIGHT)
+		await _frames(9)
+	for grit in [0, 2]:
+		var w := DireWolf.new()
+		w.max_hp = 50
+		w.grit = grit
+		w.position = Vector2(160, 0)
+		w.target = lofi
+		_world.add_child(w)
+		await _frames(40)
+		var states := []
+		for i in 4:
+			await strike.call(w)
+			states.append(w.state)
+		if grit == 0:
+			_check(states.all(func(s: int) -> bool: return s == DireWolf.S.STAGGER), "a wolf in the forest flinches at every blow (%s)" % [states])
+		else:
+			_check(states.slice(0, 2) == [DireWolf.S.STAGGER, DireWolf.S.STAGGER] and states[2] == DireWolf.S.WINDUP, "a stronger one only twice, then it crouches (%s)" % [states])
+			var leapt := false
+			for i in 40:
+				await physics_frame
+				leapt = leapt or w.state == DireWolf.S.LUNGE
+			_check(leapt and w._blows == 0, "and leaps at him")
+			await strike.call(w)
+			_check(w.state == DireWolf.S.STAGGER, "after that it flinches again")
+			for i in 3:
+				w.call("take_hit", 1, lofi.global_position, Vector2.RIGHT)
+			w.call("take_hit", 3, lofi.global_position, Vector2.RIGHT)
+			_check(w.state == DireWolf.S.STAGGER, "the slam knocks everybody back")
+		w.queue_free()
+		await _frames(2)
+	var lofi2 := await _on_road(Vector2(5500, 1650))
+	var story := _story()
+	var by_level := {}
+	for e: Encounter in story.encounters:
+		for lv in [2, 5, 9]:
+			if by_level.has(lv) or e.mix == "":
+				continue
+			e.reset()
+			e.place_level = lv
+			e.take([{"kind": "wolf", "at": e.global_position, "coat": -1}])
+			e._appear()
+			by_level[lv] = (e.living[0] as DireWolf).grit
+			e.reset()
+			break
+	_check(by_level == {2: 0, 5: 3, 9: 2} and lofi2 != null, "how soon it comes to that goes by the place (%s)" % [by_level])
+
+
 func _test_growth() -> void:
 	print("Growth: Lofi's level and the enemies'")
 	Growth.reset()
@@ -3195,7 +3502,7 @@ func _test_shuffle() -> void:
 	_check(first.keys().size() == 5 and strong.is_empty(), "right behind the camp it stays one alone, of any kind, and nowhere are they stronger than the place (%s)" % [strong])
 	_check(off.is_empty() and close.is_empty(), "everyone on the floor, nobody near a fire, a stone or on the ice (off %s, close %s)" % [off, close])
 	_check(moved > 120.0 and moved < 480.0, "and not always on the same spot (up to %.0f px away)" % moved)
-	_check(many.min() >= 16 and many.max() <= 36, "%d to %d enemies in the open land" % [many.min(), many.max()])
+	_check(many.min() >= 24 and many.max() <= 44, "%d to %d enemies in the open land" % [many.min(), many.max()])
 	_check(camps.size() > 8, "the five at the tents stand there in another order every time (%d of 40)" % camps.size())
 	# what was dealt is in the save, also who lies beaten
 	var one := open[0] as Encounter

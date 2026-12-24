@@ -31,6 +31,9 @@ const PACKS := {                              ## name -> a file that shows it is
 	"shield": "res://art/characters/yeti_spar_shield/yeti_spar_shield_0.png",      ## ... and with spear and shield
 	"mammoth": "res://art/characters/mammoth/mammoth_0.png",                        ## the boss at the end of the trail
 	"band": "res://art/characters/human_clubber/human_clubber_0.png",               ## the hunters who fight it
+	"elk": "res://art/characters/giant_elk/giant_elk_0.png",                        ## the animals of the open land (world/wildlife.gd): each comes when Astra has drawn it
+	"fox": "res://art/characters/arctic_fox/arctic_fox_0.png",
+	"raven": "res://art/characters/raven/raven_0.png",
 }
 const FILE := "/late/late_%s.pck"
 const LOOK_EVERY := 0.25                      ## seconds between two looks for new files
