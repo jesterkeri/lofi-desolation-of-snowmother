@@ -19,6 +19,10 @@ export const PLAY_CAPS = {
 const KEEP_DAYS = 400;
 const NOW_SECONDS = 300; // "playing now" = seen in this piece of 5 minutes or the one before
 const SHOW_DAYS = 14;
+// Everything is counted under these names since the release. What stands under the plain ones are the tests before it, twenty browsers of which two were
+// people: nobody reads them any more, and the days before are not listed.
+const BOOK = 'v1:';
+const FIRST_DAY = '2026-12-24';
 
 const piece = (now) => Math.floor(now / 1000 / NOW_SECONDS);
 
@@ -46,16 +50,16 @@ export function play(request, { env, fetch, now = Date.now() }) {
 			], now);
 			if (players > PLAY_CAPS.newPerNetworkPerDay) throw new Refusal(429, 'daily_limit');
 
-			const recent = `players:now:${piece(now)}`;
+			const recent = `${BOOK}players:now:${piece(now)}`;
 			const commands = [
-				['PFADD', 'players:all', id],
-				['PFADD', `players:day:${day}`, id],
-				['EXPIRE', `players:day:${day}`, KEEP_DAYS * DAY],
+				['PFADD', `${BOOK}players:all`, id],
+				['PFADD', `${BOOK}players:day:${day}`, id],
+				['EXPIRE', `${BOOK}players:day:${day}`, KEEP_DAYS * DAY],
 				['PFADD', recent, id],
 				['EXPIRE', recent, 3 * NOW_SECONDS],
 			];
 			if (what === 'run') {
-				commands.push(['INCR', 'runs:all'], ['INCR', `runs:day:${day}`], ['EXPIRE', `runs:day:${day}`, KEEP_DAYS * DAY]);
+				commands.push(['INCR', `${BOOK}runs:all`], ['INCR', `${BOOK}runs:day:${day}`], ['EXPIRE', `${BOOK}runs:day:${day}`, KEEP_DAYS * DAY]);
 			}
 			await store(config, fetch, commands, now);
 			return {};
@@ -88,15 +92,15 @@ export function stats(request, { env, fetch, now = Date.now() }) {
 			const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
 			if (!timingSafeEqual(digest(given), digest(password))) throw new Refusal(401, 'wrong_password');
 
-			const days = Array.from({ length: SHOW_DAYS }, (_, i) => today(now - i * DAY * 1000));
+			const days = Array.from({ length: SHOW_DAYS }, (_, i) => today(now - i * DAY * 1000)).filter((day, i) => i === 0 || day >= FIRST_DAY);
 			const [used, players, runs, playing, ...perDay] = await store(config, fetch, [
 				['GET', monthKey(now)],
-				['PFCOUNT', 'players:all'],
-				['GET', 'runs:all'],
-				['PFCOUNT', `players:now:${piece(now)}`, `players:now:${piece(now) - 1}`],
+				['PFCOUNT', `${BOOK}players:all`],
+				['GET', `${BOOK}runs:all`],
+				['PFCOUNT', `${BOOK}players:now:${piece(now)}`, `${BOOK}players:now:${piece(now) - 1}`],
 				...days.flatMap((day) => [
-					['PFCOUNT', `players:day:${day}`],
-					['GET', `runs:day:${day}`],
+					['PFCOUNT', `${BOOK}players:day:${day}`],
+					['GET', `${BOOK}runs:day:${day}`],
 				]),
 			], now);
 			return {

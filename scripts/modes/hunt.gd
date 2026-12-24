@@ -79,6 +79,7 @@ func _ready() -> void:
 	while is_inside_tree() and not (LateArt.has("road") and _here("wolf")):       # (the browser may still be fetching them)
 		await get_tree().create_timer(0.3).timeout
 	_on = true
+	PlayCount.run_started()
 
 
 func _exit_tree() -> void:

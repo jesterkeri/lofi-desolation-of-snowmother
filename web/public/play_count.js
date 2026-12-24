@@ -32,8 +32,15 @@
 		tell('open');
 	};
 	for (const name of ['pointerdown', 'keydown', 'touchstart']) addEventListener(name, open, true);
+	// A controller sends the page no event. Chrome and Edge count its button as the player's press all the same, elsewhere the button itself
+	// can be seen. So the page looks now and then, until somebody plays (24 Dec: whoever used nothing but a controller was never counted).
+	const held = () => [...(navigator.getGamepads?.() ?? [])].some((pad) => pad?.buttons.some((button) => button.pressed));
+	const look = setInterval(() => {
+		if (!opened && (navigator.userActivation?.hasBeenActive || held())) open();
+		if (opened) clearInterval(look);
+	}, 250);
 
-	// The game calls this when a survival run starts (scripts/net/play_count.gd).
+	// The game calls this when a survival run starts, in the yard or in the hunt (scripts/net/play_count.gd).
 	window.LofiPlay = Object.freeze({
 		run() {
 			opened = true;

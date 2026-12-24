@@ -40,7 +40,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 - **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss fight and a new sign-in to the end.
 
 **On this computer:**
-- `npm test`: 54 pass (server, players, packages, session, profiles, challenge). `tests/test_sui.gd`: 145 pass. `sui move test`: 28 pass.
+- `npm test`: 59 pass (server, players, player count, packages, session, profiles, challenge). `tests/test_sui.gd`: 145 pass. `sui move test`: 28 pass.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
@@ -75,7 +75,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 24 Dec 2026, 16:33 (`index.pck` `b043d323ade7a599`), with fourteen arctic foxes, softer footsteps, one or two enemies at ordinary places and crowds only at the followers' tents and under the last spire, and the Cowards in both kinds of survival (none of them in the story's first level, apart from the fight with the mammoth).
+Live now: the build of 24 Dec 2026, 17:13 (`index.pck` `88ec6d1675e69dc9`), with a player counter that sees controllers and the hunt too, fourteen arctic foxes, softer footsteps, one or two enemies at ordinary places, and the Cowards in both kinds of survival (none of them in the story's first level, apart from the fight with the mammoth).
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 
@@ -103,6 +103,7 @@ The time counts from the first 1.2 s wait, which the contract's fastest times co
 ## Things to know
 
 - **Made-up scores are possible.** The numbers come from the player's browser. The contract only refuses impossible runs. If someone fills the board with made-up ones, the holder of the `AdminCap` (the address that publishes) can take them off with `remove_entry`. Nobody can write or change a score for someone else.
+- **The count began anew on 24 Dec 2026, 17:15** (`BOOK` in `lib/players.js`). What was counted before that were test browsers. Those counts are still in the store, under the old names, and nothing reads them. The tests in `tools/web_probe.mjs` never tell the counter.
 - **The counters cost money, within limits.** Upstash store `lofi-counters`, $0.20 per 100,000 commands. Measured: starting to play costs 13 commands, a survival run 16, a sent score 22, a refused request about 3. `COMMANDS_PER_MONTH` in `lib/server.js` stops everything at 1,000,000 a month ($2); Upstash itself stops at $20. At the limit counting AND submitting stop until the next month, and the game goes on.
 - **Names are not on the chain.** The contract has no room for them, so they are in the same store for 400 days after the last change. Two players can take the same name, so the board shows the short address beside it. A few insults and names like "Admin" are refused; the rest can be taken off on `numbers.html`, and that player can't set a name again. Showing the board costs about 5 commands, saving a profile about 12 (counted in the code, not measured).
 - **Controllers can't open Google's window.** Browsers only open one after a click, a tap or a key. The game says so and opens it at the next click or Enter.

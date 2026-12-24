@@ -48,9 +48,9 @@ test('counts players once, runs every time, per day and in total', async () => {
 		{ day: '2026-12-27', players: 1, runs: 1 },
 		{ day: '2026-12-26', players: 2, runs: 2 },
 	]);
-	assert.equal(seen.days.length, 14);
+	assert.deepEqual([seen.days.length, seen.days.at(-1)], [4, { day: '2026-12-24', players: 0, runs: 0 }]); // the list begins with the first day of counting
+	assert.equal((await look({ now: NOON + 30 * DAY })).days.length, 14); // and later shows two weeks
 	assert.equal(seen.usedPercent, 1); // rounded up, so the first command already shows
-	assert.deepEqual(seen.days[5], { day: '2026-12-22', players: 0, runs: 0 });
 });
 
 test('playing now: the last 5 to 10 minutes', async () => {

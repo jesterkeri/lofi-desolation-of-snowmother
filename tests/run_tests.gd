@@ -3967,11 +3967,13 @@ func _test_hunt() -> void:
 	_world = Node2D.new()
 	root.add_child(_world)
 	var hunt := Hunt.new()
+	var told := PlayCount.told
 	_world.add_child(hunt)
 	await _frames(10)
 	var story := hunt.story
 	var lofi := hunt.lofi
 	lofi.mouse_enabled = false
+	_check(hunt._on and PlayCount.told == told + 1, "it counts as a run, like the waves in the yard")
 	_check(story != null and story.encounters.is_empty() and story.boss == null and story.get_node_or_null("FirstSteps") == null and story.world.find_children("*", "BossGate", true, false).is_empty(), "the land is there without its enemies, the mammoth and the lessons")
 	_check(Growth.level == 3 and Progress.owned.has("vine") and lofi.max_hp == Growth.lofi_health(100) and lofi.hp == lofi.max_hp and Lofi.flasks_full == 2, "his level, what he has bought and his flasks count")
 	_check(not Progress.lit.has("camp") and not story.fires["camp"].lit and not story.can_save(), "its fires are cold, and nothing can be saved")

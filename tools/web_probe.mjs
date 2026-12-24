@@ -147,9 +147,11 @@ if (PHONE) {
 	else await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', platform: 'Android' });
 }
 // --no=late_title: that file never arrives (what does it cost?)
-if (opt('no', '')) {
+// On the live site a test is not a player: the counter (web/public/play_count.js) is never told.
+const away = !/localhost|127\.0\.0\.1/.test(URL_);
+if (opt('no', '') || away) {
 	await send('Network.enable');
-	await send('Network.setBlockedURLs', { urls: [`*${opt('no', '')}*`] });
+	await send('Network.setBlockedURLs', { urls: [...(opt('no', '') ? [`*${opt('no', '')}*`] : []), ...(away ? ['*/api/play*'] : [])] });
 }
 if (what === 'cost') {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -906,5 +908,6 @@ try {
 	console.log('STOPPED:', err.message);
 }
 if (opt('say', '')) console.log(said.filter((x) => x[1].includes(opt('say', ''))).map((x) => `${((x[0] - said[0][0]) / 1000).toFixed(1)} s: ${x[1]}`).slice(0, Number(opt('lines', 60))).join('\n') || `nothing with "${opt('say', '')}" in the console`); // --say=FOX: what the game itself wrote
+if (away) console.log(`the player counter was ${await js("fetch('/api/play').then((r) => 'NOT blocked, it answered ' + r.status, () => 'never told')", false)}`); // (a GET counts nobody)
 console.log(problems.length ? `console: ${problems.length} messages\n  ${[...new Set(problems)].slice(0, Number(opt('lines', 12))).join('\n  ')}` : 'console: clean');
 goAway(0);
