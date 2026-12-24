@@ -1,9 +1,9 @@
 class_name PictureStory
 extends CanvasLayer
 ## A story in painted pictures, like a picture book: a voice reads, the words come as they are spoken, and the picture moves slowly. New Game shows the
-## opening; survival never does. data/story/<name>.json says which pictures, which words at which second and which small sounds:
-## CLAY_Hackathon_III/intro/ship.py writes it from the script, the reading and the paintings. The voice itself plays in the page (Sound.say). Any press
-## goes on to the next picture; Esc, Start, B or the word "Skip" goes straight into the game.
+## opening; survival never does. data/story/<name>.json says which pictures, which words at which second and which small sounds: art_sources/intro/ship.py
+## writes it from the script, the reading and the paintings. The voice itself plays in the page (Sound.say). Any press goes on to the next picture; Esc,
+## Start, B or the word "Skip" goes straight into the game.
 ##   PictureStory.here("intro") are its pictures in this build?
 ##   PictureStory.play(get_tree(), "intro", callable) shows it over everything; the callable runs as the game comes back
 

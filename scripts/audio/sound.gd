@@ -1,7 +1,7 @@
 class_name Sound
 extends RefCounted
 ## The sound effects. The page plays them (tools/web/index.sound.js), so there is sound in the web build only; everywhere else these
-## calls do nothing. The effects and their takes are made by CLAY_Hackathon_III/sound/tools (make.py, pack.py), from CC0 and public
+## calls do nothing. The effects and their takes are made by art_sources/sound/tools (make.py, pack.py), from CC0 and public
 ## domain recordings (CREDITS.md).
 ##   Sound.at("wolf_growl", self) something in the world: quieter further away, from its side of the screen
 ##   Sound.play("wave") a sign, from nowhere in particular

@@ -200,7 +200,7 @@ func _layout(s: Vector2) -> void:
 		L["health"] = Rect2(114, 44, 170, 15)
 		L["flash"] = Rect2(114, 64, 112, 8)
 		L["points"] = Rect2(114, 77, 200, 26)
-		L["map"] = Rect2(s.x - 22 - 112, 18, 112, 112)
+		L["map"] = phone_map(s)
 		L["objective"] = Rect2(s.x - 22 - 190, 140, 190, 25)
 		L["area"] = Rect2(s.x - 22 - 190, 170, 190, 25)
 		L["feed"] = Rect2(22, 126, 190, 24)
@@ -210,6 +210,11 @@ func _layout(s: Vector2) -> void:
 	var r: Rect2 = L["map"]
 	_map.position = r.position + r.size * 0.06
 	_map.size = r.size * 0.88
+
+
+## Where a phone has the small map (a tap on it opens the big one: TouchControls).
+static func phone_map(s: Vector2) -> Rect2:
+	return Rect2(s.x - 22 - 112, 18, 112, 112)
 
 
 func _draw_all() -> void:

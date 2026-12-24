@@ -1,7 +1,6 @@
 """Terrain textures for the village, sampled from the approved village painting so the ground matches it.
 
-the director 5 Dec: build the village from the ChatGPT v4 painting, "follow the hades design language", "start with terrain
-then build assets one by one". Hades builds rooms from painted tiles and props: a quiet floor, detail at the edges.
+the director 5 Dec: build the village from the ChatGPT v4 painting. Hades builds rooms from painted tiles and props: a quiet floor, detail at the edges.
 
  python tools/art/make_village_terrain.py <village_concept_chatgpt_v4.webp>
 

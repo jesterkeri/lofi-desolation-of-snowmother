@@ -97,6 +97,9 @@ func _bar_the_village() -> void:
 	var shape := CollisionPolygon2D.new()
 	shape.polygon = PackedVector2Array([Vector2(5040, 1340), Vector2(5085, 1340), Vector2(5150, 1600), Vector2(5110, 2420), Vector2(5060, 2420), Vector2(5100, 1600)])
 	wall.add_child(shape)
+	var gap := CollisionPolygon2D.new()                            # and the gap between the camp's tent and its fire: he is thin enough for it, those who hunt him are not
+	gap.polygon = PackedVector2Array([Vector2(11204, 322), Vector2(11292, 316), Vector2(11300, 366), Vector2(11226, 372)])
+	wall.add_child(gap)
 	story.world.add_child(wall)
 	LateArt.when("open", func() -> void:
 		var tex: Texture2D = load("res://art/world/open/props/open_hide_tent_stakes_2_a.png")
@@ -161,11 +164,14 @@ func _send() -> void:
 	if can.is_empty():
 		_gap = 1.0
 		return
+	var at := spot()
+	if not at.is_finite():                                          # nobody could get to him from anywhere out of his sight: they try again in a moment
+		_gap = 1.5
+		return
 	can = can.slice(maxi(can.size() - 7, 0))
 	var who: Array = can.pick_random()[1]
 	_was = who
 	_gap = lerpf(15.0, 7.0, clampf(t / 300.0, 0.0, 1.0)) + 1.5 * who.size()
-	var at := spot()
 	var ground := Ways.open_round(at, 260.0)                        # each on open ground: whoever began in a gap between two rocks stayed there
 	ground.shuffle()
 	var taken: Array[Vector2] = [at]
@@ -180,23 +186,28 @@ func _send() -> void:
 	Sound.play(CALLS[who[0]], 0.7)
 
 
-## Somewhere out of his sight, on ground that leads to him, rather where he is running to.
+## Somewhere out of his sight, on ground that leads to him: rather open ground, neither too near nor too far, and where he is running to. It looks at every spot
+## of the net: tries at random found none where the forest is narrow, and then they began inside the rocks. Vector2.INF = there is none.
 func spot() -> Vector2:
 	var here := lofi.global_position
 	var ahead := lofi.velocity.normalized() if lofi.velocity.length() > 100.0 else Vector2.ZERO
-	for tries in 70:
-		var way := Vector2.from_angle(randf() * TAU)
-		if ahead != Vector2.ZERO and tries < 35 and way.dot(ahead) < 0.2:
+	var best: Array[Vector2] = []
+	var most_good := -1
+	for p in Ways.round_about(here, 9, 58):
+		var to := p - here
+		if absf(to.x) < 1130.0 and absf(to.y) < 720.0 or Encounter.VILLAGE.has_point(p) or p.x < 5180.0 and p.y > 900.0:
 			continue
-		var p := Ways.free_near(here + way * Vector2(1.0, 0.66) * randf_range(1300.0, 1800.0))
-		if not p.is_finite() or Encounter.VILLAGE.has_point(p) or p.x < 5180.0 and p.y > 900.0 or absf(p.x - here.x) < 1130.0 and absf(p.y - here.y) < 720.0:
+		var far := (to / Vector2(1.0, 0.66)).length()
+		var good := (3 if far > 1300.0 and far < 1800.0 else 2 if far < 2300.0 else 0) + (1 if ahead != Vector2.ZERO and to.normalized().dot(ahead) > 0.2 else 0)
+		if good + 4 < most_good:
 			continue
-		if Ways.open_round(p, 100.0).is_empty():
-			continue
-		var steps := Ways.steps(p, here)
-		if steps > 0 and steps < 60:
-			return p
-	return Ways.free_near(here + Vector2(1300, 0)) if Ways.free_near(here + Vector2(1300, 0)).is_finite() else here + Vector2(900, 0)
+		good += 4 if Ways.roomy(p) else 0
+		if good > most_good:
+			most_good = good
+			best.clear()
+		if good == most_good:
+			best.append(p)
+	return best.pick_random() if best else Vector2.INF
 
 
 func _put(kind: String, at: Vector2) -> void:

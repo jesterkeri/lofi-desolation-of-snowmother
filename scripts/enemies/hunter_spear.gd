@@ -2,10 +2,10 @@ extends "res://scripts/enemies/hunter_mob.gd"
 ## The hunter with the spears: he keeps his distance and throws (one sees it coming, and steps aside or rolls under it). Whoever gets close to him he thrusts at, and
 ## springs back.
 
-const REACH := 1.63 * PX + 22.0         ## the point, from where he stands (art_3d/weapon_reach.py)
-const BEGINS := 330.0                   ## floor px: his step carries him nearer
+const REACH := 1.81 * PX + 14.0         ## the point, from where he stands (art_3d/weapon_reach.py, bent forward by thrust_low.py)
+const BEGINS := 350.0                   ## floor px: his step carries him nearer
 const THROWS := Vector2(340.0, 740.0)   ## floor px: from here he throws
-const LETS_GO := 0.433                  ## seconds into the throw (Astra's frame 14)
+const LETS_GO := 0.467                  ## seconds into the throw: the first drawing with an empty hand
 const AIMS := 0.31                      ## ... and from here on he no longer follows Lofi
 
 var _throw_cool := 0.6

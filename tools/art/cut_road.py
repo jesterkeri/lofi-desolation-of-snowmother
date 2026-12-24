@@ -1,6 +1,6 @@
 """Level 1's road, cut for the game: snowfield, forest and last clearing (23 Dec 2026).
 
-ChatGPT painted them over the 3D (CLAY/art_3d/astra/level1_road/paint, already lined up by line_up.py); the floor, what blocks
+ChatGPT painted them over the 3D (art_sources/art_3d/astra/level1_road/paint, already lined up by line_up.py); the floor, what blocks
 it and which object is where come from the same 3D (tools/art/road_from_3d.py -> build/road). Everything here is in WORLD game px.
   - three ground pictures, each fading in over the end of the one before it, so there is no line between them
   - one floor for the whole road: where he can stand AND be seen (never behind a tree or a cliff), as one outline with holes

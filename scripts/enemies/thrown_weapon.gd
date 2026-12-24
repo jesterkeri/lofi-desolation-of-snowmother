@@ -10,6 +10,7 @@ const SPEED := 1080.0                   ## floor px/s
 const PAST := 250.0                     ## floor px behind the one it was meant for: there it comes down
 const TIP := 0.95 * PX                  ## from its middle to its point
 const WIDE := 40.0                      ## floor px to both sides of its line where it still hits him
+const CHEST := 0.82                     ## metres: its middle when the point is at Lofi (that is a little lower)
 const LIES := 6.0                       ## seconds a thrown one stays
 
 var _way := Vector2.RIGHT               ## where it points, on the floor
@@ -88,14 +89,17 @@ func _part() -> Sprite2D:
 
 
 func _draw_it() -> void:
-	_lay(_pic, Vector2(_way.x, _way.y * 0.5 - _up * 0.866), Vector2(0, -_high * PX * 0.866))
-	_lay(_shade, Vector2(_way.x, _way.y * 0.5), CastShadow.slide(_high * PX * 0.866))
+	var flat := 1.0 / sqrt(1.0 + _up * _up)                         # of a metre of it: so much along the floor, so much upwards
+	var rise := _up * flat
+	var on_floor := Vector2(_way.x, _way.y * 0.5) * flat
+	_lay(_pic, on_floor - Vector2(0, rise * 0.866), Vector2(0, -_high * PX * 0.866))
+	_lay(_shade, on_floor + CastShadow.slide(1.0) * rise * 0.866, CastShadow.slide(_high * PX * 0.866))      # its shadow meets it where it touches the ground
 
 
 func _lay(s: Sprite2D, seen: Vector2, at: Vector2) -> void:
 	s.position = at
 	s.rotation = seen.angle()
-	s.scale = Vector2(maxf(seen.length() / sqrt(1.0 + _up * _up), 0.25), -1.0 if seen.x < 0.0 else 1.0) * PX / PPM
+	s.scale = Vector2(maxf(seen.length(), 0.25), -1.0 if seen.x < 0.0 else 1.0) * PX / PPM
 
 
 func _physics_process(delta: float) -> void:
@@ -110,9 +114,10 @@ func _physics_process(delta: float) -> void:
 	var step := SPEED * delta
 	_gone += step
 	global_position += YetiMob._screen(_way) * step
-	# from his shoulder to Lofi's chest, and on down into the ground
-	var k := _gone / _far
-	var high := lerpf(1.55, 0.85, k) + 0.5 * k * (1.0 - k) if k <= 1.0 else 0.85 * (1.0 - pow((_gone - _far) / PAST, 1.4))
+	# from his shoulder to Lofi's chest (its point is there first), and on down into the ground
+	var near := maxf(_far - TIP, 30.0)
+	var k := _gone / near
+	var high := lerpf(1.55, CHEST, k) + 0.5 * k * (1.0 - k) if k <= 1.0 else CHEST * (1.0 - pow((_gone - near) / (PAST + _far - near), 1.4))
 	_up = clampf((high - _high) * PX / step, -0.9, 0.6)
 	_high = high
 	_draw_it()

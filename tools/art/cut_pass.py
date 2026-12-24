@@ -1,6 +1,6 @@
 """The way out of the training yard, cut for the game: the village gate and the gully down to the pond (tiles gate and pass), 23 Dec 2026.
 
-Painted over the 3D (CLAY/art_3d/astra/level1_pass/paint, lined up); where he can walk comes from art_3d/level1_pass/out/<tile>_walk.png,
+Painted over the 3D (art_sources/art_3d/astra/level1_pass/paint, lined up); where he can walk comes from art_3d/level1_pass/out/<tile>_walk.png,
 which object is where from the same 3D (tools/art/open_from_3d.py -> build/pass), the shade from art_3d/level1_pass/shadow.py. The same way
 as the open land (cut_open.py), in WORLD game px, with what is special here:
  - the two pictures lie over the ends of the yard's, the snowfield's and the forest's and fade into them; only where the painting is new

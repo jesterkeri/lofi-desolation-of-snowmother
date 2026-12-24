@@ -54,6 +54,12 @@ func _check(cond: bool, label: String) -> void:
 		print("  FAIL  ", label)
 
 
+func _check_there(what: Object, label: String) -> bool:
+	if what == null:
+		_check(false, label)
+	return what != null
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
@@ -2511,7 +2517,7 @@ func _test_villagers() -> void:
 
 
 ## The HUD. Its stand-in shapes were taken out of
-## the village ("this looks like absolute rubbish", "take it out"): the village has no HUD until the real art exists.
+## the village: the village has no HUD until the real art exists.
 ## The code (StoryHud) stays, and is checked here by switching it on for a test village: bound to Lofi, with the area,
 ## an objective and the minimap; health follows his hits; the feed shows pickups; on phones the plate moves to the top
 ## left and the action buttons go; it steps aside while someone talks.
@@ -2911,8 +2917,7 @@ func _test_street() -> void:
 	await _frames(50)
 	Input.action_release("move_right")
 	_check(lofi.global_position.x > 3260.0, "walking right he crosses the footbridge (x %.0f)" % lofi.global_position.x)
-	# from where he snagged in the director's recording (21 Dec: "Lofi gets to hang on the pathway because the pathway is so
-	# small due to the rock being there ... cover the pathway with snow"), and from the top of the snow ledge: running
+	# from where he snagged in the director's recording (21 Dec), and from the top of the snow ledge: running
 	# straight right takes him onto the bridge
 	for start in [Vector2(2703, 1982), Vector2(2690, 1866)]:
 		lofi.global_position = start
@@ -3185,10 +3190,10 @@ func _test_shuffle() -> void:
 		if five.size() != 5 or not Shuffle.FOLLOWERS.all(func(k: String) -> bool: return five.has(k)) or not camp.who.all(func(w: Dictionary) -> bool: return _on_floor(w["at"])):
 			strong.append(five)
 	_check(same == 0 and seen.size() >= 10, "no place has the same ones twice in a row (%d times, %d different hands)" % [same, seen.size()])
-	_check(first.keys().size() == 3 and strong.is_empty(), "right behind the camp it stays one alone, of any kind, and nowhere are they stronger than the place (%s)" % [strong])
+	_check(first.keys().size() == 5 and strong.is_empty(), "right behind the camp it stays one alone, of any kind, and nowhere are they stronger than the place (%s)" % [strong])
 	_check(off.is_empty() and close.is_empty(), "everyone on the floor, nobody near a fire, a stone or on the ice (off %s, close %s)" % [off, close])
 	_check(moved > 120.0 and moved < 480.0, "and not always on the same spot (up to %.0f px away)" % moved)
-	_check(many.min() >= 16 and many.max() <= 32, "%d to %d enemies in the open land" % [many.min(), many.max()])
+	_check(many.min() >= 16 and many.max() <= 36, "%d to %d enemies in the open land" % [many.min(), many.max()])
 	_check(camps.size() > 8, "the five at the tents stand there in another order every time (%d of 40)" % camps.size())
 	# what was dealt is in the save, also who lies beaten
 	var one := open[0] as Encounter
@@ -3432,7 +3437,7 @@ func _test_hunt() -> void:
 	lofi.invincible = true
 	var spots := []
 	var badly := []
-	for p: Vector2 in Hunt.STARTS:
+	for p: Vector2 in Hunt.STARTS + [Vector2(8589, 1045), Vector2(8400, 960), Vector2(8400, 800), Vector2(6000, 2080), Vector2(9040, 1120), Vector2(8240, 800)]:       # (and where the forest is narrow: they used to begin inside the rocks there)
 		lofi.global_position = p
 		for i in 12:
 			var s := hunt.spot()
@@ -3440,6 +3445,8 @@ func _test_hunt() -> void:
 			if not _on_floor(s) or absf(s.x - p.x) < 1100.0 and absf(s.y - p.y) < 690.0 or Encounter.VILLAGE.has_point(s) or Ways.steps(s, p) < 1:
 				badly.append([p, s])
 	_check(badly.is_empty(), "they always come from out of sight, on ground that leads to him (%d of %d badly: %s)" % [badly.size(), spots.size(), badly.slice(0, 3)])
+	await _frames(2)
+	_check(not Ground.clear_way(lofi.get_world_2d().direct_space_state, Vector2(11250, 270), Vector2(11268, 420), 7.0, 4.0), "he can't hide behind the camp's fire, where nobody gets in")
 	lofi.global_position = Vector2(14110, -2010)
 	hunt._gap = 0.0
 	var most := 0
@@ -3558,6 +3565,25 @@ func _test_map_and_profile() -> void:
 	menu.close()
 	await _idle(2)
 	_check(not PauseMenu.is_open() and not paused and menu._map == null, "and back to the game")
+	# on a phone: a tap on the small map, beside the pause button
+	var pads := lofi.find_children("*", "TouchControls", true, false) + root.find_children("*", "TouchControls", true, false)
+	var pad: TouchControls = pads[0] if pads else null
+	if _check_there(pad, "the touch controls are there"):
+		var on_phone := pad.mobile
+		pad.mobile = true
+		var small := StoryHud.phone_map(root.get_visible_rect().size)
+		for down in [true, false]:
+			var tap := InputEventScreenTouch.new()
+			tap.index = 0
+			tap.position = small.get_center()
+			tap.pressed = down
+			pad._input(tap)
+			await _idle(2)
+		_check(PauseMenu.is_open() and menu.tab == "map" and menu._map != null and pad._touches.is_empty(), "a tap on the small map opens the big one")
+		menu.close()
+		pad._set_shown(false)
+		pad.mobile = on_phone
+		await _idle(2)
 	Growth.reset()
 	Progress.owned = {}
 	# a game from before there was a map
@@ -4859,7 +4885,7 @@ func _test_mammoth() -> void:
 		await physics_frame
 		m._cool = 99.0
 	_check(absf(m.max_hp - m.hp - m.max_hp * 0.01) < 1.01 and m.state == Mammoth.S.STALK and m._pain == 0 and m.get_node_or_null("Thorns") == null, "at level 1 it hardly minds them, no flinch from it, nothing for the spears; then they let go (%d of %d)" % [m.max_hp - m.hp, m.max_hp])
-	_check([[1, 0.01], [10, 0.03], [15, 0.05], [30, 0.08]].all(func(x: Array) -> bool: return is_equal_approx(Vines.bleeds(x[0]), x[1])), "the higher his level, the more they take (the director: \"if the player is level 10, 3% level 15, 5%\")")
+	_check([[1, 0.01], [10, 0.03], [15, 0.05], [30, 0.08]].all(func(x: Array) -> bool: return is_equal_approx(Vines.bleeds(x[0]), x[1])), "the higher his level, the more they take ")
 	var sums := []
 	var due := []
 	for lv: int in [1, 10, 15]:

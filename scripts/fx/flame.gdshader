@@ -1,6 +1,6 @@
 shader_type canvas_item;
 render_mode blend_add;
-// The camp fire's flame, flickering over the painted one (8 Dec, "no life in the environment"). Flat painted colour
+// The camp fire's flame, flickering over the painted one (8 Dec). Flat painted colour
 // bands (amber outside, pale gold core), a tongue shape that licks upward, stepped at 12 drawings a second.
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear;

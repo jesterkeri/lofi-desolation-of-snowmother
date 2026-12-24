@@ -4,9 +4,8 @@ extends Node2D
 ## Lofi has stepped on it (not when he flash steps over it). Enemies alone don't break it. - His slam on the ice, or from the bank into it, breaks all of
 ## it, from the blow outward. Whoever strikes from the bank stays on the
 ##   bank: every move of the combo carries him forward, the slam over 200 px, and he would go in with the ones he has trapped.
-## - "Break the ice": on the bank, after he has crossed it or while a hunter is on it, one press of the talk button does the slam at once
-##   (the director, 24 Dec: "after crossing the ice we could tell the player to press A or any key based on the device and controller to break
-##   the ice, this way they do not need to use combos", "and only the slam will be used"). His other strikes don't break it.
+## - "Break the ice": on the bank, after he has crossed it or while a hunter is on it, one press of the talk button does the slam at once.
+##   His other strikes don't break it.
 ## - Whoever is on a piece as it goes drowns, and counts as beaten. Lofi himself loses a little health and is back on the bank.
 ## - What is broken is shut for everybody until he rests at a fire: walls, and the enemies' net leads round it (Ways).
 ## Its pictures are only there while he is near. While the open water isn't painted yet (no "water" in the file) the ice is firm ground.

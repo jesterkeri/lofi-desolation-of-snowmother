@@ -51,8 +51,7 @@ ring = ring * np.clip((cols[None, :] - yy_) / 40.0, 0, 1) * 0.85
 lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
 inner = ndi.binary_erosion(solid, iterations=2)
 
-# 2. the "ink" of Hades is its shading (the director: "the inking isnt neccesarily lines but how dark shades are applied
-#    to assets"): the shadow side of every big form becomes a flat, crisp-edged dark shape, the deepest part of it
+# 2. the "ink" of Hades is its shading: the shadow side of every big form becomes a flat, crisp-edged dark shape, the deepest part of it
 #    almost ink; the lit side stays painted. Shapes come from the brightness of the big forms (smoothed), cleaned of
 #    specks so they read as bold shapes, with a hard edge between light and shadow.
 big = ndi.gaussian_filter(lum, 3.0)

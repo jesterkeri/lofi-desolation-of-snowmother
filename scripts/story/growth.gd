@@ -12,7 +12,7 @@ const FOE_HEALTH := 0.09
 const SHOWN := 10.0                             ## one point of a blow as the player reads it: Lofi's first swing is 10 (the menu's page about him)
 const FOE_BLOW := 0.08
 ## The very first enemies are weaker still, so that somebody who has never played can learn on them (23 Dec, after a first-time player's
-## game: "the map has too much enemies in the beginning side"). [health, blow] for enemies of level 1 and 2.
+## game). [health, blow] for enemies of level 1 and 2.
 const GENTLE := {1: [0.7, 0.6], 2: [0.85, 0.8]}
 const WORTH := {"wolf": 10, "clubber": 15, "spearman": 15, "yeti": 25, "dagger": 35, "shield": 40, "mammoth": 200}        ## mork for beating one
 

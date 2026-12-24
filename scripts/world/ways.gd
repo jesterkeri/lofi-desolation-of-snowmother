@@ -62,6 +62,24 @@ static func _spot(p: Vector2) -> int:
 	return best
 
 
+## The free spot nearest to somebody who stands here that he can walk to in a straight line: a thin rock may lie between him and the nearest of all.
+static func _spot_by(space: PhysicsDirectSpaceState2D, p: Vector2) -> int:
+	var i := _spot(p)
+	if i < 0 or Ground.clear_way(space, p, _at(i), 16.0, 4.0):
+		return i
+	var c := Vector2i(((p - _from) / _step).round())
+	var near := []
+	for y in range(c.y - 3, c.y + 4):
+		for x in range(c.x - 3, c.x + 4):
+			if _is_free(x, y):
+				near.append([_at(y * _w + x).distance_squared_to(p), y * _w + x])
+	near.sort()
+	for n: Array in near.slice(1, 12):
+		if Ground.clear_way(space, p, _at(n[1]), 16.0, 4.0):
+			return n[1]
+	return i
+
+
 ## The free spot nearest to this place; Vector2.INF = there is none close by.
 static func free_near(p: Vector2) -> Vector2:
 	var i := _spot(p) if _read() else -1
@@ -105,8 +123,31 @@ static func open_round(at: Vector2, far: float) -> Array[Vector2]:
 	return out
 
 
-## Looks outward from Lofi's spot, only until it has reached this one.
-static func _look_from(goal: int, until: int) -> void:
+## Every spot from which it is that many steps of 80 px to here, round everything solid (the nearest first).
+static func round_about(here: Vector2, least: int, at_most: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var goal := _spot(here) if _read() else -1
+	if goal < 0:
+		return out
+	_look_from(goal, -1, at_most)
+	for i in _todo:
+		if _far[i] >= least and _far[i] <= at_most:
+			out.append(_at(i))
+	return out
+
+
+## Free ground on all sides of this spot of the net?
+static func roomy(p: Vector2) -> bool:
+	var c := Vector2i(((p - _from) / _step).round())
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			if not _is_free(c.x + dx, c.y + dy):
+				return false
+	return true
+
+
+## Looks outward from Lofi's spot, only until it has reached this one (until = -1: until it has looked at everything within so many steps).
+static func _look_from(goal: int, until: int, so_far := 0) -> void:
 	if goal != _goal or _far.size() != _w * _h:
 		_goal = goal
 		_far.resize(_w * _h)
@@ -114,7 +155,7 @@ static func _look_from(goal: int, until: int) -> void:
 		_far[goal] = 0
 		_todo = PackedInt32Array([goal])
 		_k = 0
-	while _k < _todo.size() and _far[until] == 99999:
+	while _k < _todo.size() and (_far[until] == 99999 if until >= 0 else _far[_todo[_k]] < so_far):
 		var i := _todo[_k]
 		var n := _far[i] + 1
 		if n > FAR:
@@ -146,14 +187,14 @@ static func show(enemies: Array, lofi: Node2D) -> void:
 	if not _read():
 		return
 	var space := lofi.get_world_2d().direct_space_state
+	var goal := _spot_by(space, lofi.global_position)
 	for e: Node2D in enemies:
 		if not is_instance_valid(e):
 			continue
 		if Ground.clear_way(space, e.global_position, lofi.global_position):
 			e.set("detour", Vector2.INF)
 			continue
-		var goal := _spot(lofi.global_position)
-		var at := _spot(e.global_position)
+		var at := _spot_by(space, e.global_position)
 		if goal < 0 or at < 0:
 			e.set("detour", Vector2.INF)
 			continue

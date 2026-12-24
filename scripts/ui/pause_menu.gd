@@ -1,17 +1,14 @@
 class_name PauseMenu
 extends CanvasLayer
 ## The game menu, opened by Esc, the controller's Start or the phone's pause button (TouchControls); the game is paused
-## while it shows. Built to the director's ChatGPT design (20 Dec, CLAY_Hackathon_III/art_3d/hud/menu_controls_design_v1.webp,
-## after his references: a tabbed menu "of this caliber", and The Witcher 3's polish), with his notes on it: a stronger
+## while it shows. Built to the director's ChatGPT design (20 Dec, art_sources/art_3d/hud/menu_controls_design_v1.webp,
+## after his references: a tabbed menu and The Witcher 3's polish), with his notes on it: a stronger
 ## selected row, larger key tags, and the HUD fading away while the menu is open (StoryHud).
-##   A see-through overlay: the whole screen behind it dimmed evenly (the director 20 Dec: "instead of darkening the controls
-##   only, dim the entire screen behind the menu"; it had darker boxes behind the list and the detail). Tabs at the top (Q / E, LB / RB, or a tap), the page title with
+##   A see-through overlay: the whole screen behind it dimmed evenly. Tabs at the top (Q / E, LB / RB, or a tap), the page title with
 ##   a thin rule, a list on the left (icon, name, the buttons as key tags on the right; the chosen row on a slanted plate
 ##   with a gold rim, the gold bullet and gold words), a detail panel on the right for the chosen row (its button disc,
 ##   name, a line or two, its key tag), and button hints at the bottom right.
-##   Only tabs that work show: Game while one is running (23 Dec: "when actually playing the game and pausing
-##   add the rest of the features like back to main menu or save and the likes"), Map in the story (MapPage), Lofi (24 Dec: "the profile
-##   showing lofi level and damage numbers"), Controls, Settings (full screen; Edit controls on phones).
+##   Only tabs that work show: Game while one is running (23 Dec), Map in the story (MapPage), Lofi (24 Dec), Controls, Settings (full screen; Edit controls on phones).
 ## Everything drawn is the HUD kit (plates, icons, the gold bullet, the button discs; the Move icon is cut from the
 ## design itself) and Crimson Pro.
 

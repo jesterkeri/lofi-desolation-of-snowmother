@@ -10,13 +10,13 @@ extends RefCounted
 
 static var live := true                        ## tests that are about something else switch it off
 
-## Two levels of the place are one step here (4 and 5: the first row), and one step more for every four levels that Lofi has gained (Growth.more).
+## Hunters come as a band of their own, never with Ullr's yetis or the wolves. Two levels of the place are one step here (4 and 5: the first row), and one step more for every four levels that Lofi has gained (Growth.more).
 const HANDS := {
-	2: [["wolf"], ["yeti"], ["dagger"]],
-	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"]],
-	4: [["shield"], ["yeti", "yeti"], ["yeti", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf"], ["wolf", "wolf", "wolf"]],
-	5: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "dagger"], ["shield", "dagger"], ["yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf"]],
-	6: [["shield", "yeti"], ["yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf"]],
+	2: [["wolf"], ["yeti"], ["dagger"], ["clubber"], ["spearman"]],
+	3: [["wolf", "wolf"], ["yeti"], ["shield"], ["dagger"], ["yeti", "wolf"], ["clubber", "spearman"]],
+	4: [["shield"], ["yeti", "yeti"], ["yeti", "wolf"], ["dagger", "wolf"], ["yeti", "dagger"], ["wolf", "wolf"], ["wolf", "wolf", "wolf"], ["clubber", "spearman", "spearman"], ["clubber", "clubber", "spearman"]],
+	5: [["shield", "wolf"], ["yeti", "yeti"], ["yeti", "dagger"], ["shield", "dagger"], ["yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf"], ["clubber", "clubber", "spearman", "spearman"]],
+	6: [["shield", "yeti"], ["yeti", "yeti", "yeti"], ["dagger", "dagger", "wolf"], ["shield", "yeti", "dagger"], ["yeti", "yeti", "wolf", "wolf"], ["wolf", "wolf", "wolf", "wolf"], ["clubber", "clubber", "spearman", "spearman", "clubber"]],
 }
 const FOLLOWERS := ["yeti", "shield", "dagger"]
 const ROAM := 300.0                            ## px round the middle of the place where they may stand ...
@@ -51,7 +51,8 @@ static func deal(story: Story, all := true) -> void:
 		else:
 			var free := _spots(story, e, e.global_position, ROAM, kinds.size())
 			while spots.size() < kinds.size():         # (no room found: close together, where the place is)
-				spots.append(e.global_position + Vector2(120, 0).rotated(2.1 * spots.size() + 0.8) * Vector2(1.0, 0.5))
+				var by := Ways.free_near(e.global_position + Vector2(120, 0).rotated(2.1 * spots.size() + 0.8) * Vector2(1.0, 0.5))
+				spots.append(by if by.is_finite() else e.global_position)
 			spots = free if free else spots
 		for i in kinds.size():
 			out.append({"kind": kinds[i], "at": spots[i], "coat": randi_range(-1, 1) if kinds[i] == "wolf" else -1})

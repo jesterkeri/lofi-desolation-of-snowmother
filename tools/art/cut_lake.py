@@ -1,7 +1,7 @@
 """The open land's lake and the small pond in the snowfield: their ice in the pieces it breaks into, and the open water under it (23 Dec 2026).
 
 The painted cracks lie on the slabs of the 3D (tools/art/lake_from_3d.py -> build/open/lake_slabs.json); each slab is cut off at the edge of
-the painted ice. The water is the director's painting of the lake without ice (CLAY/art_3d/astra/level1_open/paint/out/thaw_5_ice_broken.png, made
+the painted ice. The water is the director's painting of the lake without ice (art_sources/art_3d/astra/level1_open/paint/out/thaw_5_ice_broken.png, made
 from the download by lake.py in that folder). Only the lake itself is cut out of it, with a soft edge, to lie over the ground pictures.
 
  python tools/art/cut_lake.py -> data/levels/lake.json (and art/world/open/lake/water.png once it is painted)
@@ -14,7 +14,7 @@ picture {texture, at, size}: the painted ice by itself, a slab is drawn with it 
 of the ice, so that nothing that sinks shows over the bank. water {texture, at, size}. ground: the painting the ice was cut from.
 Without the painted water there are no pictures either, and the ice stays firm in the game (scripts/world/ice_patch.gd).
 pond.json is the same, and has a front {texture, at, size}: the ring of stones and the grass, to lie over water and slabs. Its painting is a
-close-up (CLAY/art_3d/astra/level1_pass/paint/pond.py -> out/pond_open.png), 4 px for 3 game px."""
+close-up (art_sources/art_3d/astra/level1_pass/paint/pond.py -> out/pond_open.png), 4 px for 3 game px."""
 import importlib.util, json, os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw

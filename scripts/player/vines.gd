@@ -1,10 +1,9 @@
 class_name Vines
 extends Node2D
-## Lofi's vine attack. He plants his sword in the snow and thorny vines burst out of the ground in front of him. Whoever they reach is hurt, and "the
-## vines also wrap around the enemies they hit holding them in place, this only happens for small sized enemies and humanoids anything bigger it wont
-## work", "for like 3 secs": an enemy that can be held has hold(seconds). Whoever is too big for that (prick(damage, at): the mammoth) keeps some of them
-## round its legs and bleeds for six seconds (thorns.gd). He buys it at the workshop (TradePage), and then it is his in the story and in survival. This
-## node is one burst: it finds who is in reach, hurts them, and goes when the vines have gone. What there is to see: SHOW.
+## Lofi's vine attack. He plants his sword in the snow and thorny vines burst out of the ground in front of him. Whoever they reach is hurt, and held in place if he is small: an enemy
+## that can be held has hold(seconds). Whoever is too big for that (prick(damage, at): the mammoth) keeps some of them round its legs and bleeds for six
+## seconds (thorns.gd). He buys it at the workshop (TradePage), and then it is his in the story and in survival. This node is one burst: it finds who is
+## in reach, hurts them, and goes when the vines have gone. What there is to see: SHOW.
 
 static var live := true
 

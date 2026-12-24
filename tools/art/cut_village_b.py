@@ -51,11 +51,10 @@ WALK = [
 # the bottom
 WALLS = [[(1000, 772), (1062, 868)]]
 HOLES = {                                                                # obstacles inside the walkable area
-    # the fire ring's stones only, so there is a lane round it on every side (playtest: "when i try passing the
-    # fireplace, i cant")
+    # the fire ring's stones only, so there is a lane round it on every side (playtest)
     'fire_pit': [(722, 704), (735, 693), (766, 686), (797, 693), (810, 704), (797, 716), (766, 722), (735, 716)],
     'log_pile': [(845, 692), (848, 668), (868, 658), (950, 656), (980, 672), (975, 692)],   # its footprint on the ground
-    # the drying rack is solid along its whole base, under the hides (playtest: "i pass through the cloth hanger")
+    # the drying rack is solid along its whole base, under the hides (playtest)
     'rack': [(870, 652), (905, 652), (1000, 664), (1032, 666), (1032, 680), (985, 682), (905, 668), (870, 666)],
 }
 # Props Lofi can walk behind: sprite region (polygon), the sort line (feet higher than this = behind it)
@@ -212,8 +211,7 @@ def main():
     out_dir = os.path.join(GAME, 'art', 'world', 'village_b'); os.makedirs(out_dir, exist_ok=True)
     big.save(os.path.join(out_dir, 'ground.png'))
     P = np.asarray(paint); G = np.asarray(ground)
-    # the river's left bank, traced from the water itself: stop a few px short of the water's edge (playtest: "when i
-    # go close to the water, i am supposed to reach the edge")
+    # the river's left bank, traced from the water itself: stop a few px short of the water's edge (playtest)
     wraw = np.asarray(water_mask(P)) > 100
     bank = []
     for y in range(780, 1001, 12):

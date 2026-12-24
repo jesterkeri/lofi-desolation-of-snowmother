@@ -3,7 +3,8 @@ Reads the finished walls out of scenes/levels/VillageSquare.tscn; run it again a
   python tools/art/make_ways.py      -> data/levels/ways.json: {step, x, y, w, h, free, links}  (free = one bit per spot, rows from the top, base64)
   python tools/art/make_ways.py <file>      the same, into another file, to look at it first
 links: [[spot, spot]]: two spots with a straight way between them through a pass so narrow that the net has no spot in it (the forest's mouth,
-24 Dec: without it the snowfield and the forest were two nets, and nobody who hunted Lofi found the way from one into the other).
+24 Dec: without it the snowfield and the forest were two nets, and nobody who hunted Lofi found the way from one into the other). A nook behind a rock is
+joined the same way; one that nobody can get into is left out of the net, so that they go to the nearest place outside it.
 """
 import base64, json, os, re, sys
 import numpy as np
@@ -24,10 +25,10 @@ d.polygon(f(out), fill=255)
 for h in polys.values(): d.polygon(f(h), fill=0)
 room = nd.distance_transform_edt(np.asarray(im) > 0) * FINE; w, h = int((x1 - x0) / STEP) + 1, int((y1 - y0) / STEP) + 1
 free = np.array([[room[min(j * STEP // FINE, room.shape[0] - 1), min(i * STEP // FINE, room.shape[1] - 1)] >= WIDTH for i in range(w)] for j in range(h)])
-lab, n = nd.label(free); size = nd.sum(free, lab, range(1, n + 1)); links = []
+lab, n = nd.label(free); size = nd.sum(free, lab, range(1, n + 1)); links = []; joined = set()
 for a in range(1, n + 1):
     for b in range(a + 1, n + 1):
-        if min(size[a - 1], size[b - 1]) < PIECE: continue
+        if max(size[a - 1], size[b - 1]) < PIECE: continue
         best = None
         for j, i in zip(*np.nonzero(lab == a)):
             for q in range(max(j - 3, 0), min(j + 4, h)):
@@ -38,6 +39,9 @@ for a in range(1, n + 1):
                     if way >= NARROW and (best is None or np.hypot(q - j, p - i) - way / 20 < best[0]): best = (np.hypot(q - j, p - i) - way / 20, (int(j), int(i)), (q, p), way)
         if best:
             links.append([best[1][0] * w + best[1][1], best[2][0] * w + best[2][1]])
+            joined |= {a, b}
             print('a pass between two pieces (%d and %d spots): (%d, %d) to (%d, %d), %d px wide' % (size[a - 1], size[b - 1], x0 + best[1][1] * STEP, y0 + best[1][0] * STEP, x0 + best[2][1] * STEP, y0 + best[2][0] * STEP, 2 * best[3]))
+for a in range(1, n + 1):
+    if size[a - 1] < PIECE and a not in joined: free[lab == a] = False
 json.dump(dict(step=STEP, x=x0, y=y0, w=w, h=h, links=links, free=base64.b64encode(np.packbits(free.ravel()).tobytes()).decode()), open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(G, 'data', 'levels', 'ways.json'), 'w'), separators=(',', ':'))
 print('%d things on the floor, a net of %d x %d, %d spots free' % (len(polys), w, h, free.sum()))

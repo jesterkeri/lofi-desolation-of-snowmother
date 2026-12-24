@@ -1,6 +1,6 @@
 """The village street's painting, lined up with Astra's 3D (20 Dec 2026).
 
-ChatGPT's paint-over of Astra's street blockout (`CLAY_Hackathon_III/art_3d/street/street_paintover_v1.webp`, 1536 x 1024)
+ChatGPT's paint-over of Astra's street blockout (`art_sources/art_3d/street/street_paintover_v1.webp`, 1536 x 1024)
 keeps every object, but the whole picture comes back about 1% off: shifted left and stretched about 2% taller. Collision
 comes from the 3D, so the painting is put back onto the 3D first:
   1. upscale it 4x with Real-ESRGAN (anime model, as the yard) and bring it to the game's 3072 x 2048
@@ -11,7 +11,7 @@ comes from the 3D, so the painting is put back onto the 3D first:
      square and the yard instead of meeting them at a line
 
   python tools/art/register_street.py
-     -> CLAY_Hackathon_III/art_3d/street/street_ground_3072.png, build/street/_register_check.png, build/street/register.json
+     -> art_sources/art_3d/street/street_ground_3072.png, build/street/_register_check.png, build/street/register.json
 """
 import json, os, subprocess, sys
 import numpy as np

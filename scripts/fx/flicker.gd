@@ -1,5 +1,5 @@
 extends Node2D
-## Fire light that breathes (8 Dec, "no life in the environment"): the parent glow's brightness and size wander with
+## Fire light that breathes (8 Dec): the parent glow's brightness and size wander with
 ## the fire, stepped at 12 drawings a second like the flame.
 
 @export var base_alpha := 0.35

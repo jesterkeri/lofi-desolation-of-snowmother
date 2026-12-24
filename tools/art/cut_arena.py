@@ -1,7 +1,7 @@
 """The mammoth's canyon, cut for the game (24 Dec 2026): an island of its own, 3840 x 2560 world px at (21000, -6000).
 
-Painted over the 3D (CLAY/art_3d/astra/level1_arena/paint, lined up); what is where comes from the same 3D (CLAY/art_3d/level1_arena/from_3d.py
--> build/arena), the shade from CLAY/art_3d/level1_arena/shadow.py. The same way as the open land (cut_open.py) and the gully (cut_pass.py):
+Painted over the 3D (art_sources/art_3d/astra/level1_arena/paint, lined up); what is where comes from the same 3D (art_sources/art_3d/level1_arena/from_3d.py
+-> build/arena), the shade from art_sources/art_3d/level1_arena/shadow.py. The same way as the open land (cut_open.py) and the gully (cut_pass.py):
   - one floor polygon with holes: all the free ground up to the painted rocks. Behind the low rim he goes in up to his hips, behind the tall
     pillars at the sides only so far that he can still be seen (nobody hides in a boss fight)
   - what may stand in front of somebody (rim, pillars at the sides, bones, the hide, tufts) is a piece of its own, sorted at its foot

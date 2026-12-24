@@ -1,6 +1,6 @@
 """Level 1's open land, cut for the game: the thaw (thaw_1..6) and the rock spires valley (spires_1..6), 23 Dec 2026.
 
-Painted over the 3D (CLAY/art_3d/astra/level1_open/paint; out/land_stacked.png is all twelve paintings on top of each other in the right
+Painted over the 3D (art_sources/art_3d/astra/level1_open/paint; out/land_stacked.png is all twelve paintings on top of each other in the right
 order). The floor, what blocks it and which object is where come from the same 3D (tools/art/open_from_3d.py -> build/open), the shade from
 art_3d/level1_open/shadow.py. The land is handled as ONE picture (some spires reach over two tiles). Everything is in WORLD game px.
   - twelve ground pictures, one per tile, at the tile's own origin; they only overlap by a few px, so nothing is stored twice

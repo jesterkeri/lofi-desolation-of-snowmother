@@ -191,6 +191,9 @@ func _finger_down(index: int, pos: Vector2) -> void:
 	if kind == "pause":
 		PauseMenu.open(get_tree())
 		return
+	if kind == "" and MapPage.here(get_tree()) and PauseMenu.live and StoryHud.phone_map(_screen()).has_point(pos):
+		PauseMenu.open(get_tree(), "map")        # a tap on the small map: the big one
+		return
 	if kind == "":
 		var s := _screen()
 		var stick_side := pos.x < s.x * 0.45 if TouchLayout.stick_on_left(s) else pos.x > s.x * 0.55

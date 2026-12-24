@@ -1,8 +1,10 @@
 extends SceneTree
 ## Builds scenes/levels/VillageSquare.tscn: the opening village square, from the approved painting
-## (CLAY_Hackathon_III/art_reference/world/village_concept_chatgpt_v4.webp). Step 1 = terrain only: the painting's snow as a quiet floor, a trodden trail,
-## meltwater puddles, and a raised snowbank round the clearing (the room's wall: full cover, inked, with a soft shadow on the floor inside it). Assets
-## (boulder, huts, fire, pines, rocks) are added one by one after this.
+## (art_sources/art_reference/world/village_concept_chatgpt_v4.webp).
+## the director 5 Dec.
+## Step 1 = terrain only: the painting's snow as a quiet floor, a trodden trail, meltwater puddles, and a raised
+## snowbank round the clearing (the room's wall: full cover, inked, with a soft shadow on the floor inside it).
+## Assets (boulder, huts, fire, pines, rocks) are added one by one after this.
 ##   godot --headless --path. --script res://tools/build_village.gd
 
 const PLATE := "res://art/world/village/ground_plate_baked.png"   ## ChatGPT's empty ground (extended, calmed) with each 3D asset's ground band and shadow baked in (tools/art/bake_village_ground.py)

@@ -102,7 +102,7 @@ func _build() -> Node2D:
 	var root := Node2D.new()
 	root.name = "VillageSquare"
 	root.set_script(load("res://scripts/levels/room.gd"))
-	# The HUD, from the director's kit and designs (live since 18 Dec: "Yes, make it live"; HUD_DESIGN.md): area name, a first
+	# The HUD, from the director's kit and designs (live since 18 Dec: HUD_DESIGN.md): area name, a first
 	# objective (a stand-in until the story's quests exist), the minimap (a stand-in made of the two paintings until the
 	# ink map painting exists; it covers the village and the yard) with the chief's fire marked.
 	root.set("hud_area", "Snowmother Village")

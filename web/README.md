@@ -17,6 +17,7 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `public/auth.html` | The empty page Google's window comes back to |
 | `api/play.js`, `api/stats.js`, `lib/players.js` | Counting players and runs, guests too |
 | `public/play_count.js` | The part of that on the page: a random number per browser, nothing else |
+| `public/challenge.js` | "Beat my score": makes and reads the link a player sends to a friend |
 | `public/numbers.html` | The page with the numbers, behind a password |
 | `tests/*.test.js` | The rules, each shown refusing the bad case |
 | `tests/local_server.js` | The site on this computer, at http://localhost:3000, with counters in memory |
@@ -26,7 +27,9 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 
 In the game: `scripts/net/sui_link.gd` (asks the page, checks every answer), `scripts/net/pretend_sui.gd` (stand-in for the editor and tests, never used in a web build), `scripts/net/play_count.gd`, and `scripts/ui/score_screens.gd` (end of a run, sign-in list, leaderboard).
 
-## What has been run, and what has not (23 Dec 2026, 16:40)
+## What has been run, and what has not
+
+Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 
 **On the live site, https://lofi-snowmother.vercel.app:**
 - **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
@@ -34,17 +37,17 @@ In the game: `scripts/net/sui_link.gd` (asks the page, checks every answer), `sc
 - **Counting:** the server logs count players and runs.
 - **Refused as they should be:** another website, an impossible run, a name signed by someone else, a wrong password. `lib/`, `package.json` and `vercel.json` are not served.
 - **Loads without console messages** in hidden Chrome as desktop and as phone: menu, leaderboard, sign-in list, survival. First visit 47 s and 38 s from Lagos.
-- **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss himself (`?at=` works on localhost only) and a new sign-in to the end.
+- **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss fight and a new sign-in to the end.
 
 **On this computer:**
-- `npm test`: 54 pass (server, players, packages, session, profiles, challenge). `tests/test_sui.gd`: 124 pass. `sui move test`: 28 pass.
+- `npm test`: 54 pass (server, players, packages, session, profiles, challenge). `tests/test_sui.gd`: 142 pass. `sui move test`: 28 pass.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
 
 **Contract, published 23 Dec:** package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, board `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49` (first version 1). First score: 100 points from a Slush wallet, on localhost, paid by that wallet (`8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`).
 
-**NOT run:** another person's Google account (open to everyone in Google since 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site, an iPhone or iPad as far as we know.
+**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site, an iPhone or iPad as far as we know.
 
 ## Setting it up
 
@@ -69,10 +72,10 @@ In the game: `scripts/net/sui_link.gd` (asks the page, checks every answer), `sc
 4. `npm ci --ignore-scripts`, `npm run build`, `npm test`. Commit `package-lock.json`.
 5. `node make_site.js ../build/web ../build/site_sui` puts the whole site in one folder: the exported game in `public/`, our two page scripts written into its `index.html`, the functions, and `vercel.json` with the security policy. It leaves folders alone that it did not make, and stops if a secret or a stand-in file would get in. It deploys nothing.
 6. Check it at http://localhost:3000 with `node tests/local_server.js ../build/site_sui site`. This serves it with the same headers, but without `/api/sponsor` and `/api/execute`.
-7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. Every live deploy needs the owner's yes.
-8. Never deploy from `build/site` any more: that takes sign-in and the leaderboard off the site. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
+7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
+8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: deployment `1vxwnfeua` (24 Dec, about 09:20, `index.pck` `b01712c078e12d5d`: the boss, music and sound, mork, survival's new rules, tips, the challenge link; the owner's yes in the Sui session). Before it: `index.pck` `ab11e9338d6b63aa` (23 Dec, 17:25).
+Live now: the build of 24 Dec 2026, 11:34 (`index.pck` `8453acb79e716770`), with the hunt, the human hunters, the healing flasks, the map and Lofi's own page, damage numbers and the mammoth in survival.
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

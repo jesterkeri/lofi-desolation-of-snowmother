@@ -49,7 +49,7 @@ var _left := false
 static var _cache := {}                       ## who -> {data, pages}; several villagers can share one atlas
 ## How they sit in the painted light.
 ## 0 = as rendered, 1 = bold outline + firelight + grounded shadow (colours as rendered), 2 = that + a gentle dusk,
-## 3 = that + full dusk, 4 = matched to Lofi (rejected: "the chracters shouldnt be the same color as lofi"),
+## 3 = that + full dusk, 4 = matched to Lofi (rejected),
 ## 5 = own colours with coloured lines.
 static var look_preset := 5
 const LOOKS := [

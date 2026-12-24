@@ -21,7 +21,7 @@
 //        music which song plays in the menu, the village, on the road, with the wolves and in survival, how loud, and how it goes over
 //        sound which effects sound in the menu, the village, on the snow and with the wolves, and how loud the wind, fires and brook are
 //        story the opening on New Game: is the voice there when the words are, does the music play, does Skip work
-//        look pictures of places at hours and in weathers: --spots=1500,1700,23 or 1500,1700,12,rain (several with ;)
+//        look pictures of places at hours and in weathers: --spots=1500,1700,23 or 1500,1700,12,rain (several with)
 //        first what somebody sees who starts a new game for the first time
 //        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
 //                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
@@ -362,6 +362,10 @@ try {
 		const f = await js('window.__f.slice(1)');
 		const gaps = f.slice(1).map((x, i) => x[0] - f[i][0]).sort((a, b) => a - b);
 		console.log(`the hunt: ${(f.length / ((f[f.length - 1][0] - f[0][0]) / 1000)).toFixed(0)} frames a second, 95 of 100 under ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, the longest ${gaps.slice(-4).map((g) => g.toFixed(0)).join(', ')} ms`);
+		const t0 = f[0][0], long = f.slice(1).map((x, i) => [x[0] - f[i][0], (x[0] - t0) / 1000]).filter((x) => x[0] > 60);
+		console.log('longer than 60 ms:', long.map((x) => `${x[0].toFixed(0)} ms at ${x[1].toFixed(1)} s`).join(', ') || 'none');
+		const files = await js('performance.getEntriesByType("resource").filter((r) => /\\.pck/.test(r.name)).map((r) => [r.name.split("/").pop().split("?")[0], Math.round(r.responseEnd - performance.now()) / 1000])');
+		console.log('files, seconds before the end:', files.slice(-7).map((x) => x.join(' ')).join(', '));
 		await key('m', 'KeyM', 77);
 		await wait(900);
 		await picture('3_map');

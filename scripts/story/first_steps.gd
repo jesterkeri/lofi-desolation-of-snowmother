@@ -1,6 +1,6 @@
 class_name FirstSteps
 extends CanvasLayer
-## Shows somebody who has never played what to do (23 Dec, after a first-time player's game: "no beginner scripts"), the way LEVELS.md
+## Shows somebody who has never played what to do (23 Dec, after a first-time player's game), the way LEVELS.md
 ## wants the opening: run, up to the training yard, the straw dummy that only falls to all five blows, then the roll, the flash step,
 ## the gate that Ullr froze shut behind him, and off after him. Later, once each: what a growl means, and what a fire is for.
 ## One line at a time, low in the middle where no thumb and no HUD piece is, with the button of whatever he plays with; it goes when he

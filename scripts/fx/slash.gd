@@ -1,7 +1,6 @@
 extends Node2D
 ## The light of one blow, laid down along the way the blade really goes (slash_paths.json: from art_3d/show_moves.py, metres to his right, ahead, up).
-## Made after the director's pictures and recording of 24 Dec ("can u do it up to this level?"; "this star effect isnt needed, just the slash
-## effect"). Every bit of it is put down once; the shader (slash.gdshader) lets it burn out, so it costs next to nothing.
+## Made after the director's pictures and recording of 24 Dec. Every bit of it is put down once; the shader (slash.gdshader) lets it burn out, so it costs next to nothing.
 ## (No class_name: whoever uses it preloads it.) Lofi's drawings of the second combo carry no light of their own. He starts one with cut() and tells it with feed() which drawing he is on; when he
 ## stops telling (the move is over, or he rolled out of it) it lays down nothing more and burns out by itself. This node is what passes behind him, `front`
 ## what passes before him: both are sorted with the world. The colours belong to the weapon.

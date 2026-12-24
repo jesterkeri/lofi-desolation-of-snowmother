@@ -8,7 +8,7 @@
 
 <p align="center">
   <b>An action game about Lofi the Yeti, played in your browser.</b><br>
-  Follow your best friend's frozen trail through the snow, or hold out against waves of wolves and put your score on Sui.
+  Follow your best friend's frozen trail through the snow, or hold out in survival and put your score on Sui.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <b><a href="#proof">Proof on Sui testnet</a></b> ·
   <b><a href="#how-it-meets-the-hackathon">Hackathon</a></b> ·
   <b><a href="#run-it-locally">Run it</a></b> ·
-  <b><a href="web/README.md">Sign-in and leaderboard in depth</a></b>
+  <b><a href="DEVLOG.md">Build log</a></b>
 </p>
 
 Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and Lofi's best friend Ullr has set out to freeze the world again. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. A survival mode feeds a leaderboard written in **Move on Sui**. Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and Google players never need SUI, because the fee is paid for them.
@@ -29,15 +29,22 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 |---|---|
 | **What it is** | A 2D isometric action game in the browser. No install, no wallet and no account needed to play |
 | **Who it's for** | The Lofi community, and anyone with a browser and two free minutes |
-| **What you can play today** | The whole first chapter, from the yetis' village over snow, forest and open land to its boss, a wounded mammoth, and an endless survival mode |
+| **What you can play today** | The whole first chapter, from the yetis' village over snow, forest and open land to its boss, a wounded mammoth, and two kinds of survival: waves in a closed yard, and a hunt across the whole map |
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 652 game tests, 142 tests of the leaderboard side of the game |
-| **Size** | About 38,000 lines of GDScript, shaders, Move and JavaScript, tests included |
-| **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, defeat one wolf, fall, sign in with Google and look for your name |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 54 server tests, 761 game tests, 142 tests of survival and the leaderboard |
+| **Size** | About 42,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard**, defeat one wolf, fall, sign in with Google and look for your name |
 
-**Reviewing with an AI assistant?** Give it this file and [`web/README.md`](web/README.md), which holds the server's rules, settings and test record. Every claim below links to the code that does it. [Everything the game does](#everything-the-game-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each piece lives.
+### Reviewing? Two minutes are enough
+
+1. **[Play](https://lofi-snowmother.vercel.app):** nothing to install, no account.
+2. **What Sui does here:** it holds the survival leaderboard. A Google account becomes a Sui address, the player signs the score, the sponsor pays the fee, and nobody can write a score for someone else ([how it works](#how-it-works)).
+3. **[Proof](#proof):** the contract and the first scores on Sui testnet, with their transactions.
+4. **[Build log](DEVLOG.md):** how the game grew, day by day, since 23 November.
+
+With an AI assistant, give it this file and [`web/README.md`](web/README.md), which holds the server's rules, settings and test record. Every claim below links to the code that does it, and the [code map](#code-map) says where each piece lives.
 
 ## The problem
 
@@ -47,11 +54,11 @@ There is a second problem for a community game with a blockchain in it. A visito
 
 ## The idea
 
-**Play first.** The page opens on the game's own menu, and both modes start without an account. Sui comes in at the one moment a player wants it: when they have a score to show.
+**Play first.** The page opens on the game's own menu, and everything can be played without an account. Sui comes in at the one moment a player wants it: when they have a score to show.
 
 One run, as a player sees it:
 
-1. Choose **Survival**. One wolf comes in wave 1, two in wave 2, a yeti with two mammoth tusks in wave 3.
+1. Choose **Survival**, then **The yard**. One wolf comes in wave 1, two in wave 2, a yeti with two mammoth tusks in wave 3.
 2. You fall in wave 9 with 11,950 points. The card shows score, wave, defeated enemies and time.
 3. Choose **Sign in to put this score on the leaderboard**, then **Google**. There is no seed phrase and no extension.
 4. The first time, you choose a player name and one of 15 yeti faces.
@@ -60,13 +67,16 @@ One run, as a player sees it:
 Those are the real numbers of [a run sent from a phone](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4). The player held no SUI, and the fee was paid by the sponsor.
 
 <p align="center">
-  <img src=".github/assets/survival.webp" alt="Survival: Lofi swings his green blade as wave 1 is cleared, with a dire wolf beside him in the training yard." width="49%">
+  <img src=".github/assets/survival.webp" alt="Survival in the training yard, wave 12: Lofi stands among shield yetis, dagger yetis and dire wolves." width="49%">
   <img src=".github/assets/leaderboard.webp" alt="The live leaderboard: Jester is number 1 with wave 9 and 11,950 points." width="49%">
 </p>
 <p align="center">
-  <img src=".github/assets/boss.webp" alt="The boss: Lofi's green blade meets the wounded mammoth in the Bone Canyon, with its health bar on top." width="32%">
-  <img src=".github/assets/forest.webp" alt="The snow forest: a wolf attacks Lofi beside the bones of a huge animal." width="32%">
-  <img src=".github/assets/village.webp" alt="Snowmother village at night: Lofi runs past two yeti children below the elder's fire." width="32%">
+  <img src=".github/assets/boss.webp" alt="The boss: Lofi's green blade meets the wounded mammoth in the Bone Canyon, with its health bar on top." width="49%">
+  <img src=".github/assets/map.webp" alt="The map in the game menu: the whole land on old paper, from Snowmother Village in the west to the Last Clearing in the east." width="49%">
+</p>
+<p align="center">
+  <img src=".github/assets/forest.webp" alt="The snow forest: a wolf attacks Lofi beside the bones of a huge animal." width="49%">
+  <img src=".github/assets/village.webp" alt="Snowmother village at night: Lofi runs past two yeti children below the elder's fire." width="49%">
 </p>
 
 ### Who can do what
@@ -142,15 +152,18 @@ Every number is in [`player_tuning.gd`](scripts/player/player_tuning.gd), the mo
 | **Dodge roll** | Can't be hit in the middle of it. Enemies' bodies stop it |
 | **Flash step** | Covers the same ground, can't be hit, goes straight through enemies, 0.6 s to recharge |
 | **Sprint** | 1.3 times running speed. Wolves outrun a run, not a sprint |
-| **Vines** | He plants his sword, and thorny vines hurt whoever they reach and hold wolves, yetis and hunters for a moment. Bought in the village ([`vines.gd`](scripts/player/vines.gd)) |
+| **Vines** | He plants his sword, and thorny vines hurt whoever they reach and hold wolves, yetis and hunters for a moment. A mammoth is too strong to be held, but the thorns stay round its legs and go on hurting it. Bought in the village ([`vines.gd`](scripts/player/vines.gd)) |
 | **Healing** | 5% of his health for every enemy beaten. After 4 quiet seconds, 2% a second |
+| **Flasks** | Two, filled by a rest at a fire. One gives back 45% of his health. He stands still to drink, and a blow interrupts him. None in the yard |
 
 Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns through them instead of snapping.
+
+**His own page** in the menu shows his level, health and what each blow takes. The same numbers jump off whoever he hits, with a switch in Settings ([`hit_number.gd`](scripts/fx/hit_number.gd)).
 
 </details>
 
 <details>
-<summary><b>Survival</b>: endless waves, one score, one board</summary>
+<summary><b>Survival, the yard</b>: endless waves, one score, one board</summary>
 
 [`survival.gd`](scripts/modes/survival.gd) runs it, [`survival_waves.json`](data/survival_waves.json) holds the waves.
 
@@ -162,6 +175,20 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 - **The story makes Lofi stronger here too.** His level and what he has bought come along ([`progress.gd`](scripts/story/progress.gd)): more health, harder blows, and the vines. A new player starts at level 1.
 - The training yard is fenced off and empty for this: the hunter and the straw dummy are only there in the story.
 - The card at the end offers **Try again**, sending the score, the leaderboard, the profile and the main menu ([`score_screens.gd`](scripts/ui/score_screens.gd)).
+- **Challenge a friend:** a link that opens the game with your score to beat ([`challenge.js`](web/public/challenge.js)).
+
+</details>
+
+<details>
+<summary><b>Survival, the hunt</b>: chased across the whole map</summary>
+
+[`hunt.gd`](scripts/modes/hunt.gd) runs it. What counts is how long Lofi holds out.
+
+- He starts somewhere out in the land, and party after party picks up his trail: wolves, Ullr's yetis and human hunters.
+- **The longer it lasts, the more and the stronger they are:** three after him at first, up to eight later, and one level stronger every 45 seconds.
+- He may run wherever he likes. Only the village and the boss's canyon are shut.
+- **The fires are cold.** Lighting one gives health and full flasks. After two and a half minutes it is cold again.
+- His level and what he has bought count here too, and the story's save stays untouched. The best time is kept in the browser. It has no leaderboard yet.
 
 </details>
 
@@ -174,15 +201,18 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 |---|---|
 | **Snowmother village** | The square with the elder's fire, the training yard with a dummy and things to break, a street over a footbridge, seven villagers who stand, walk or follow each other, and a gate that Ullr froze shut |
 | **The snowfield** | An old fire ring to light |
-| **The snow forest** | Three packs that grow from one wolf to three |
+| **The snow forest** | The first fights, always with wolves, one at a time |
 | **The hunter's camp** | A yeti hunter who has heard Ullr pass, and a fire |
-| **The Thaw and the Rock Spires** | Open land in the rain and among tall rocks, with wolves and yetis spread over it, a fire, and a frozen lake that breaks under those who follow you ([`ice_patch.gd`](scripts/world/ice_patch.gd)) |
+| **The Thaw and the Rock Spires** | Open land in the rain and among tall rocks, with wolves, yetis and human hunters spread over it, a fire, and a frozen lake that breaks under those who follow you ([`ice_patch.gd`](scripts/world/ice_patch.gd)) |
+| **The followers' camp** | Five of Ullr's yetis stand before their tents. They have something to say to Lofi before they fight |
 | **The Bone Canyon** | The chapter's end. Seven hunters fight a mammoth more than three times Lofi's height, and then it turns on him ([`mammoth.gd`](scripts/enemies/mammoth.gd), [`boss_fight.gd`](scripts/story/boss_fight.gd)) |
 
 - **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
 - **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
-- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): 10 for a wolf, 25 for a club yeti. He spends it on levels at a fire, up to level 30, or on what the round yeti sells at the workshop: vines that hold small enemies for a moment, for 150 mork. Points only exist in survival.
-- **Enemies grow with him** ([`growth.gd`](scripts/story/growth.gd)). Early ones warn longer and come one at a time. Later ones are quicker, attack together, and packs get bigger.
+- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 10 for a wolf to 200 for the mammoth. He spends it on levels at a fire, up to level 30, or on what the round yeti sells at the workshop: vines that hold small enemies for a moment, for 150 mork. Points only exist in survival.
+- **The trail climbs** from level 1 at the edge of the forest to level 10 at its end, and enemies grow with Lofi too ([`growth.gd`](scripts/story/growth.gd)). Early ones warn longer and come one at a time. Later ones are quicker, attack together, and packs get bigger.
+- **Nobody stands where they stood before.** After every rest, journey or new level the enemies in the open land are dealt anew ([`shuffle.gd`](scripts/story/shuffle.gd)). Only the forest always belongs to the wolves.
+- **The map** shows the land Lofi has seen, with its fires, rune stones and names ([`map_page.gd`](scripts/ui/map_page.gd)).
 - **Saving** ([`progress.gd`](scripts/story/progress.gd)) keeps the spot, health, level, fires and beaten enemies in the browser, and **Continue** brings them back. It also saves after a beaten pack, a fire and a fall. There is no saving and no resting while something hunts you.
 
 </details>
@@ -197,9 +227,10 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 | **Club yeti** | Two mammoth tusks. Swings from close up, leaps from far away. Hit him during the swing's wind-up and it breaks off. Several of them spread out round you, and two may strike at once | [`yeti_mob.gd`](scripts/enemies/yeti_mob.gd), [`yeti_pack.gd`](scripts/enemies/yeti_pack.gd) |
 | **Shield yeti** | Nothing hurts him until his shield breaks. Then he stands stunned for a moment and fights on with the spear alone | [`yeti_shield.gd`](scripts/enemies/yeti_shield.gd) |
 | **Dagger yeti** | Fast and weak. Cuts twice, or dives into a portal and comes out of a second one behind you | [`yeti_dagger.gd`](scripts/enemies/yeti_dagger.gd) |
-| **The Wounded Mammoth** | Sweeps its tusks, stomps so that ice falls, and has three charges. Step aside late and it runs into the rocks and is dazed. Blows from the side count double. Below 40% of its health it gets angry | [`mammoth.gd`](scripts/enemies/mammoth.gd) |
+| **Human hunters** | Come as a band of their own. The one with the club runs in and strikes with both hands, the one with the spears keeps his distance and throws. Quick, but two good strikes and one is down | [`hunter_club.gd`](scripts/enemies/hunter_club.gd), [`hunter_spear.gd`](scripts/enemies/hunter_spear.gd) |
+| **The Wounded Mammoth** | Sweeps its tusks, stomps so that ice falls, and has three charges. Step aside late and it runs into the rocks and is dazed. Blows from the side count double. Below 40% of its health it gets angry. Drawn in 32 directions. It comes in survival too | [`mammoth.gd`](scripts/enemies/mammoth.gd) |
 
-Every attack has a warning you can read. Wolves and yetis appear in both modes.
+Every attack has a warning you can read. Human hunters are in the story and the hunt, not in the yard.
 
 </details>
 
@@ -215,7 +246,10 @@ The key tags on screen follow the last device you touched ([`input_device.gd`](s
 | Dodge roll | Space | B | Roll button |
 | Flash step | Q or K | A or RB | Flash button |
 | Sprint | Hold Shift | Click the left stick | Sprint button |
+| Drink from a flask | F | Right trigger | Flask button |
+| Vines, once he has them | R | LB | Vine button |
 | Talk, light a fire, rest | E | Y | Talk button |
+| Map | M | View | Tap the small map |
 | Menu | Esc | Start | Pause button |
 
 On phones every button can be moved, resized and made see-through, and the layout is kept ([`touch_editor.gd`](scripts/ui/touch_editor.gd), [`touch_layout.gd`](scripts/ui/touch_layout.gd)).
@@ -308,8 +342,8 @@ A missing or malformed setting stops all sponsoring.
 
 - [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
 - Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
-- Phones get their own, smaller drawings: 58 MB before the menu opens instead of 95 MB on a computer. After that, 58 or 153 MB come in the background.
-- The boss, his canyon and the hunters are only fetched once Lofi reaches the open land: 43 MB on a phone, 115 MB on a computer.
+- Phones get their own, smaller drawings: 60 MB before the menu opens instead of 97 MB on a computer. After that, 58 or 153 MB come in the background.
+- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (53 MB on a phone, 158 MB on a computer).
 
 </details>
 
@@ -333,12 +367,12 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 
 | Asked for | How it is met | Check it |
 |---|---|---|
-| A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [Play](https://lofi-snowmother.vercel.app), choose **Survival** |
+| A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [Play](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard** |
 | Featuring Lofi | Lofi is the hero, with his blue cape and green sword, in a prequel to his own lore | [Play](https://lofi-snowmother.vercel.app), choose **New Game** |
 | Public GitHub repository | This one | [Code map](#code-map) |
 | Website (optional) | The game itself | [lofi-snowmother.vercel.app](https://lofi-snowmother.vercel.app) |
 | Package ID (optional) | `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14` on testnet | [Suiscan](https://suiscan.xyz/testnet/object/0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14) |
-| Additional documentation (optional) | This file and the web side in depth | [`web/README.md`](web/README.md) |
+| Additional documentation (optional) | This file, the web side in depth and the build log | [`web/README.md`](web/README.md), [`DEVLOG.md`](DEVLOG.md) |
 
 ## Proof
 
@@ -351,7 +385,7 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 | 23 Dec 2026, 06:14 UTC | 7,050 points with Google sign-in from the live site, fee sponsored | [`GYMnpr7K…`](https://suiscan.xyz/testnet/tx/GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro) |
 | 23 Dec 2026, 15:34 UTC | 11,950 points with Google sign-in on a phone, fee sponsored | [`D8HZqQfJ…`](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) |
 
-The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). All four runs above were made by the team while testing.
+The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). The three scores above were made by the team while testing.
 
 ### Tests
 
@@ -359,10 +393,10 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count | 54 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss | 652 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Leaderboard side of the game, with a stand-in wallet | 142 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt | 761 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| Survival and the leaderboard side of the game, with a stand-in wallet | 142 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 
-What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not-23-dec-2026-1640).
+What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
 
 ## Code map
 
@@ -377,26 +411,27 @@ web/                      everything about Sui that is not Godot
   public/                 privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 87 GDScript files
-  player/                 Lofi: moves, combo, drawings, tuning
-  enemies/                wolves, yetis and their packs, the mammoth
-  modes/survival.gd       waves and score
-  story/                  places, fights, fires, levels, saving, the boss fight
+scripts/                  the game, 100 GDScript files
+  player/                 Lofi: moves, combo, flasks, vines, drawings, tuning
+  enemies/                wolves, yetis, human hunters, the mammoth, and how packs hunt
+  modes/survival.gd       the yard: waves and score
+  modes/hunt.gd           the hunt across the map
+  story/                  places, fights, fires, levels, who stands where, saving, the boss fight
   world/                  snow, shadows, villagers, land that loads as you walk
   levels/                 a room, its camera, exits and people to talk to
   props/                  the training dummies
-  ui/                     HUD, menus, touch controls, leaderboard screens
+  ui/                     HUD, menus, the map, touch controls, leaderboard screens
   net/                    the game's side of the bridge, and the stand-in for tests
   input/  fx/  boot/      devices, effects and shaders, start-up
 data/                     waves, places, dialogue and tuning as text
 scenes/                   the levels, built by scripts in tools/
 art/                      paintings, sprite sheets, interface, font
-tests/                    game tests and camera probes
+tests/                    game tests, and robots that play survival, the hunt and the story
 tools/                    build, export, demo and test-browser scripts, and the loading page
   art/                    how the drawings were cut and packed
 ```
 
-**Read these first:** [`leaderboard.move`](move/sources/leaderboard.move) · [`server.js`](web/lib/server.js) · [`sui_bridge.js`](web/sui_bridge.js) · [`survival.gd`](scripts/modes/survival.gd) · [`lofi.gd`](scripts/player/lofi.gd) · [`wolf_pack.gd`](scripts/enemies/wolf_pack.gd)
+**Read these first:** [`leaderboard.move`](move/sources/leaderboard.move) · [`server.js`](web/lib/server.js) · [`sui_bridge.js`](web/sui_bridge.js) · [`survival.gd`](scripts/modes/survival.gd) · [`hunt.gd`](scripts/modes/hunt.gd) · [`lofi.gd`](scripts/player/lofi.gd) · [`wolf_pack.gd`](scripts/enemies/wolf_pack.gd)
 
 ## Run it locally
 
@@ -453,9 +488,11 @@ This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and 
 
 - **The story is one chapter.** It ends after the mammoth, with "To be continued".
 - **The first visit takes a while:** 24 to 60 seconds in our tests from Lagos.
+- **Only the yard has a leaderboard.** The hunt keeps its best time in the player's own browser.
 - **The leaderboard runs on testnet,** and scores come from the player's own browser.
 - **A Google sign-in lasts a day or two,** and wallets have to be connected again after a refresh.
 - **There is no continuous integration.** The tests above are run by hand before each release.
+- **The repository was opened on 24 December,** so the earlier work is in the [build log](DEVLOG.md), not in the commits. With its art it is over a gigabyte: `git clone --depth 1` saves some of it.
 
 ## Licence and credits
 

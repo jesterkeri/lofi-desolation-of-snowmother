@@ -1,6 +1,6 @@
 extends SceneTree
 ## A robot is hunted (scripts/modes/hunt.gd): how long does it hold out, who beats it, does anybody get stuck, does anything break?
-##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--vines]
+##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--vines] [--tell]
 ## It runs from fire to fire, fights whoever is close, rolls out of the way of the blows it sees coming (skill = how often), and drinks when it is hurt.
 
 class Me extends Node2D:
@@ -53,8 +53,10 @@ func _run() -> void:
 	var was := lofi.hp
 	var still := {}
 	var stuck := []
+	var stays := [lofi.global_position, 0]                       # Lofi himself: where he was, and for how many seconds he has hardly left it
 	var worst := 0
 	var most := int(_arg("most", "600"))
+	var tell := "--tell" in OS.get_cmdline_user_args()
 	while lofi.state != Lofi.State.DEAD and hunt.t < most:
 		_play(ways)
 		var b := Time.get_ticks_usec()
@@ -66,7 +68,14 @@ func _run() -> void:
 			var who := "nobody" if near.is_empty() else ("wolf" if near[0] is DireWolf else str(near[0].get("who")))
 			taken[who] = int(taken.get(who, 0)) + was - lofi.hp
 		was = lofi.hp
+		if tell and Engine.get_physics_frames() % 600 == 0:
+			var all: Array = hunt.alive().filter(func(e: Node) -> bool: return e is Node2D)
+			print("%s at %s hp %d | %d beaten | %s" % [Hunt.clock(hunt.t), lofi.global_position.round(), lofi.hp, hunt.kills, all.map(func(e: Node2D) -> String: return "%s %s %d st %s" % ["wolf" if e is DireWolf else str(e.get("who")), e.global_position.round(), int(e.global_position.distance_to(lofi.global_position)), e.get("state")])])
 		if Engine.get_physics_frames() % 60 == 0:                # somebody who hunts him and doesn't come any closer?
+			stays = [stays[0], stays[1] + 1] if lofi.global_position.distance_to(stays[0]) < 160.0 else [lofi.global_position, 0]
+			if int(stays[1]) in [25, 60, 120]:
+				var by: Array = hunt.alive().filter(func(e: Node) -> bool: return e is Node2D)
+				print("HE STAYS at %s for %d s (%s): way to go on %s, detour %s, state %d | %s" % [lofi.global_position.round(), stays[1], Hunt.clock(hunt.t), _goal.global_position, _me.detour, lofi.state, by.map(func(e: Node2D) -> String: return "%s %s %d st %s det %s" % ["wolf" if e is DireWolf else str(e.get("who")), e.global_position.round(), int(e.global_position.distance_to(lofi.global_position)), e.get("state"), e.get("detour")])])
 			for e: Node in hunt.alive():
 				if e is Node2D and (e as Node2D).global_position.distance_to(lofi.global_position) > 900.0:
 					var k := e.get_instance_id()
@@ -138,9 +147,10 @@ func _play(ways: Array) -> void:
 	for f: SaveFire in hunt.story.fires.values():                 # a cold fire close by: light it
 		if not f.lit and not f.painted and f.global_position.distance_to(here) < 230.0:
 			f.kindle()
-	if here.distance_to(_goal.global_position) < 160.0:
+	if here.distance_to(_goal.global_position) < 160.0 or Engine.get_physics_frames() % 300 == 0 and Ways.steps(here, _goal.global_position) < 0:
+		var on := ways.filter(func(w: Vector2) -> bool: return w != _goal.global_position and Ways.steps(here, w) > 3)       # (it only knows ways of up to 64 steps)
 		_i += 1
-		_goal.global_position = ways[_i % ways.size()]
+		_goal.global_position = on.pick_random() if on else ways[_i % ways.size()]
 	_me.global_position = here
 	if Engine.get_physics_frames() % 12 == 0:
 		Ways.show([_me], _goal)

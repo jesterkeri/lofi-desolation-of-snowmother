@@ -16,6 +16,7 @@ const DEFENDS := 5.0                           ## seconds they go for him again 
 const MOST := 4                                ## enemies after him at once, from all places together (like survival's last waves); more with his level
 
 const PACKS := {"wolf": "wolves", "yeti": "yeti", "shield": "yeti_shield", "dagger": "yeti_dagger", "clubber": "hunters", "spearman": "hunters"}      ## whose drawings are in which file (LateArt)
+const HUMANS := ["clubber", "spearman"]
 const HAIL := 640.0                            ## px from one of them: those who have something to say stop him here (a little further than `wake`)
 const FETCH := 5200.0                          ## px: so far away the drawings only a few places need begin to come
 
@@ -35,7 +36,7 @@ var pack := "wolves"                           ## wolves only, or yetis too
 var awake := false
 var living: Array[Node2D] = []
 var beaten := {}                               ## index in `who` -> true
-var fallen := {}                               ## index in `who` -> the body (23 Dec: "dead enemies should stay on the floor until i save at a bon fire")
+var fallen := {}                               ## index in `who` -> the body (23 Dec:)
 var _world: Node2D
 var _lofi: Lofi
 var _here := false
@@ -358,7 +359,8 @@ func _said(story: Story) -> void:
 func rouse() -> void:
 	awake = true
 	if not living.is_empty():
-		Sound.at("wolf_howl" if who.any(func(w: Dictionary) -> bool: return w["kind"] == "wolf") else "yeti_roar", living[0], 1.0, 1.0, 0.04)
+		var calls := "wolf_howl" if who.any(func(w: Dictionary) -> bool: return w["kind"] == "wolf") else ("talk_deep" if who.all(func(w: Dictionary) -> bool: return w["kind"] in HUMANS) else "yeti_roar")
+		Sound.at(calls, living[0], 1.0, 1.25 if calls == "talk_deep" else 1.0, 0.04)
 	_calm_t = 0.0
 	_way_t = 0.0
 	_sore = 0.0

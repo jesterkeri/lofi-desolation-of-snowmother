@@ -2,7 +2,7 @@ class_name Music
 extends Node
 ## Which song belongs to what is happening, and the sounds that are always there (the wind, the fires, the brook): the main menu, the village, the road, a fight, survival, and silence while Lofi lies in
 ## the snow. The page plays it (tools/web/index.music.js), because the browser can repeat and blend songs without ever stuttering; so
-## there is music in the web build only. The songs are made with CLAY_Hackathon_III/music/tools (one lullaby, set for every scene).
+## there is music in the web build only. The songs are made with art_sources/music/tools (one lullaby, set for every scene).
 ## Boot (scripts/boot/boot.gd) puts one of these into the game and it stays.
 
 const LOOK_EVERY := 0.2                        ## seconds

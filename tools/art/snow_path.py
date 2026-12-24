@@ -1,7 +1,6 @@
 """Snow over the rocks on the way to the footbridge (21 Dec 2026).
 
-the director (21 Dec, on his recording): "Lofi actually gets to hang on the pathway because the pathway is so small due to the
-rock being there ... cover the pathway with snow. So Lofi actually has a much more bigger area to pass through."
+After a recording of the director (21 Dec): he got stuck on this narrow way.
 
 The way from the square to the bridge's west end runs along a snow ledge between two bands of painted rock, and there the
 square's painting and the street's (fading over it) disagree, so the rocks also show half see-through. This paints the

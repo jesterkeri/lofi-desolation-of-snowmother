@@ -36,7 +36,7 @@ if os.path.exists(os.path.join(D, 'index.music.json')):
 sounds = None
 if os.path.exists(os.path.join(D, 'index.sound.json')):
     where = json.load(open(os.path.join(D, 'index.sound.json'))); sounds = dict(list=[dict(name=f, file=f, **entry(f)) for f in where.pop('files')], map=where)
-# the storyteller's lines (index.voice.json from CLAY_Hackathon_III/intro/ship.py): one file, and where each line is in it
+# the storyteller's lines (index.voice.json from art_sources/intro/ship.py): one file, and where each line is in it
 if sounds and os.path.exists(os.path.join(D, 'index.voice.json')):
     v = json.load(open(os.path.join(D, 'index.voice.json'))); sounds['voice'] = dict(name=v['file'], **v, **entry(v['file']))
 json.dump(dict(must=MUST, later=LATER, asked=ASKED, files=files, songs=songs, sounds=sounds), open(os.path.join(D, 'index.files.json'), 'w'), indent=1)
