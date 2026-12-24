@@ -53,6 +53,9 @@ const CARD = {
 };
 const card = Object.entries(CARD).map(([name, value]) => `\t\t<meta ${name.startsWith('og:') ? 'property' : 'name'}="${name}" content="${value}">`).join('\n');
 html = html.replace('</head>', `${card.trimStart()}\n\t</head>`);
+// What a search engine shows for it, and which address is the real one.
+const ABOUT = 'A free action game in your browser. You are Lofi the Yeti: the ice age is ending, your best friend Ullr wants to freeze the world again, and you have to stop him.';
+html = html.replace('</head>', `\t<meta name="description" content="${ABOUT}">\n\t\t<link rel="canonical" href="${SITE}/">\n\t</head>`);
 html = html.replace('</head>', '\t<script src="challenge.js"></script>\n\t\t<script src="play_count.js"></script>\n\t\t<script src="sui_bridge.bundle.js"></script>\n\t</head>');
 await writeFile(page, html);
 
@@ -90,12 +93,13 @@ await writeFile(
 					source: '/(.*)',
 					headers: [
 						header('Content-Security-Policy', POLICY),
-						header('X-Robots-Tag', 'noindex, nofollow'), // unlisted until the game is announced
 						header('X-Content-Type-Options', 'nosniff'),
 						header('Referrer-Policy', 'no-referrer'),
 					],
 				},
 				{ source: '/(.*)\\.(pck|wasm|js|css|json|html)', headers: [header('Cache-Control', 'public, max-age=0, must-revalidate')] },
+				// Search engines may list the game (since 24 Dec 2026), but not what is only for us or only a step on the way.
+				...['/numbers.html', '/auth.html', '/api/(.*)'].map((source) => ({ source, headers: [header('X-Robots-Tag', 'noindex, nofollow')] })),
 				{ source: '/index.files.json', headers: [header('Cache-Control', 'no-store')] }, // says which game files changed
 			],
 		},
