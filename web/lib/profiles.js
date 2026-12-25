@@ -17,7 +17,7 @@ const KEEP = 400 * DAY;
 const MOST_AT_ONCE = 21; // the board and the player's own
 const SIGNED_FOR_MS = 5 * 60_000; // how old a signed name may be
 const ID = /^0x[0-9a-f]{64}$/;
-const key = (address) => `profile:${address}`;
+export const profileKey = (address) => `profile:${address}`;
 const bannedKey = (address) => `profile-off:${address}`;
 
 // Slurs and the worst insults, and names that pretend to be us. Looked for in the name without spaces, with 1 as i, 3
@@ -74,7 +74,7 @@ export function saveProfile(request, { env, fetch, now = Date.now(), verify }) {
 			], now);
 			const [off] = await store(config, fetch, [['GET', bannedKey(address)]], now);
 			if (off) throw new Refusal(403, 'name_refused');
-			await store(config, fetch, [['SET', key(address), JSON.stringify({ name, face }), 'EX', KEEP]], now);
+			await store(config, fetch, [['SET', profileKey(address), JSON.stringify({ name, face }), 'EX', KEEP]], now);
 			return { name, face };
 		},
 		'failed',
@@ -92,7 +92,7 @@ export function readProfiles(request, { env, fetch, now = Date.now() }) {
 			await count(config, fetch, [
 				{ key: `profiles-min:${Math.floor(now / 60_000)}:${hashIp(config, request)}`, seconds: 120, max: PROFILE_CAPS.readsPerMinute, code: 'slow_down' },
 			], now);
-			const [found] = await store(config, fetch, [['MGET', ...of.map(key)]], now);
+			const [found] = await store(config, fetch, [['MGET', ...of.map(profileKey)]], now);
 			const profiles = {};
 			of.forEach((address, i) => {
 				if (typeof found?.[i] === 'string') profiles[address] = JSON.parse(found[i]);
@@ -103,24 +103,29 @@ export function readProfiles(request, { env, fetch, now = Date.now() }) {
 	);
 }
 
+/** Only for us: the numbers page's password, and then the address that something is to be taken from. Tries are counted, so nobody can guess it. */
+export async function askedByUs(config, request, { env, fetch, now }) {
+	const password = (env.LOFI_STATS_PASSWORD ?? '').trim();
+	if (password.length < 12) throw new Refusal(503, 'not_set_up');
+	await count(config, fetch, [
+		{ key: `profile-off-min:${Math.floor(now / 60_000)}:${hashIp(config, request)}`, seconds: 120, max: PROFILE_CAPS.removalsPerMinute, code: 'slow_down' },
+	], now);
+	const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
+	if (!timingSafeEqual(digest(given), digest(password))) throw new Refusal(401, 'wrong_password');
+	const { address } = await readBody(request, 200);
+	if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
+	return address;
+}
+
 /** DELETE /api/profile { address }, with the numbers page's password: takes a name away and keeps it away. */
 export function removeProfile(request, { env, fetch, now = Date.now() }) {
 	return answer(
 		'profile-remove',
 		async (log) => {
 			const config = readStore(env);
-			const password = (env.LOFI_STATS_PASSWORD ?? '').trim();
-			if (password.length < 12) throw new Refusal(503, 'not_set_up');
-			await count(config, fetch, [
-				{ key: `profile-off-min:${Math.floor(now / 60_000)}:${hashIp(config, request)}`, seconds: 120, max: PROFILE_CAPS.removalsPerMinute, code: 'slow_down' },
-			], now);
-			const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
-			if (!timingSafeEqual(digest(given), digest(password))) throw new Refusal(401, 'wrong_password');
-			const { address } = await readBody(request, 200);
-			if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
-			log.address = address;
+			const address = (log.address = await askedByUs(config, request, { env, fetch, now }));
 			await store(config, fetch, [
-				['DEL', key(address)],
+				['DEL', profileKey(address)],
 				['SET', bannedKey(address), '1', 'EX', KEEP],
 			], now);
 			return {};

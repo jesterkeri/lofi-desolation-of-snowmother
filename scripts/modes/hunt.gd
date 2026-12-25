@@ -64,6 +64,8 @@ var _asked := false                               ## their drawings are on the w
 
 func _ready() -> void:
 	t = (from_wave - 1) * WAVE
+	if from_wave == 1:
+		SuiLink.hunt_begins()                     # our server notes when, for the ranking (HuntPage sends it at the end)
 	herd = HERD.new()
 	Progress.locked = true
 	Progress.reset()

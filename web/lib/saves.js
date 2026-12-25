@@ -33,7 +33,8 @@ const seal = (config, id) => createHmac('sha256', config.storeToken).update(`who
 /** Tells the page whether two answers are about the same owner: a profile's address (that browser has signed for it), and for a guest some letters that say nothing. */
 const mark = (config, id) => (id[0] === 'p' ? `0x${id.slice(1)}` : createHmac('sha256', config.storeToken).update(`mark: ${id}`).digest('hex').slice(0, 12));
 
-function whose(config, request) {
+/** The id in this browser's cookie, "" = none, or one that we didn't make. The hunt's ranking asks it too (hunts.js). */
+export function whose(config, request) {
 	const sent = (request.headers.get('cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${NAME}=`));
 	const [id, sealed = ''] = (sent ?? '').slice(NAME.length + 1).split('.');
 	if (!WHO.test(id)) return '';

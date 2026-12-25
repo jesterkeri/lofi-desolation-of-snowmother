@@ -11,11 +11,15 @@ var profiles := {}                          ## address -> {"name", "face"}
 var typed: Variant = null                   ## what a phone's name box would give back
 var silent := false                         ## never answers (the network is gone)
 var delay := 0.4
+var hunts: Array[Dictionary] = []           ## the hunt's ranking, the longest first
+var ticket := false                         ## the server knows when this hunt began
+var signed := {}                            ## address -> true: has signed for the saved game, so the server knows whose hunts they are
 
 
 func _init() -> void:
 	for i in 12:
 		entries.append({"player": "0x%064x" % (0xbeef0000 + i * 7919), "score": 14200 - i * 1150, "waves": maxi(9 - i, 0)})
+		hunts.append({"address": entries[i]["player"], "ms": 431_700 - i * 33_100, "kills": 58 - i * 4, "level": 14 - i})
 
 
 func sign_in(id: String, back: Callable) -> void:
@@ -29,6 +33,7 @@ var kept := 0                               ## how often a game was to go with t
 func keep_game(back: Callable) -> void:
 	_answer(back, func() -> Dictionary:
 		kept += 1
+		signed[address] = true
 		return {})
 
 
@@ -72,6 +77,49 @@ func read(back: Callable) -> void:
 			var prof: Dictionary = profiles.get(p, {"name": "", "face": -1})
 			out.append({"name": prof["name"], "face": prof["face"], "short": p.left(6) + "..." + p.right(4), "you": p == address, "score": e["score"], "waves": e["waves"]})
 		return {"entries": out})
+
+
+func hunt_begins() -> void:
+	ticket = fail == "" and not silent
+	fail = ""
+
+
+func send_hunt(run: Dictionary, pressed: bool, back: Callable) -> void:
+	if fail == "" and not silent:
+		if not ticket:
+			fail = "no_ticket"
+		elif address == "":
+			fail = "sign_in"
+		elif not signed.has(address) and not pressed and address.ends_with("51054"):     # (Google signs without a question)
+			fail = "prove"
+	_answer(back, func() -> Dictionary:
+		signed[address] = true
+		var old := hunts.filter(func(h: Dictionary) -> bool: return h["address"] == address)
+		var best := old.is_empty() or int(run["time_ms"]) >= int(old[0]["ms"])
+		if best:
+			hunts = hunts.filter(func(h: Dictionary) -> bool: return h["address"] != address)
+			hunts.append({"address": address, "ms": run["time_ms"], "kills": run["kills"], "level": run["level"]})
+			hunts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["ms"]) > int(b["ms"]))
+		var all := _hunts()
+		return all.merged({"rank": all["you"]["rank"], "best": best}))
+
+
+func read_hunts(back: Callable) -> void:
+	_answer(back, _hunts)
+
+
+func _hunts() -> Dictionary:
+	var out := []
+	var own: Variant = null
+	for h in hunts:
+		var p := str(h["address"])
+		var prof: Dictionary = profiles.get(p, {"name": "", "face": -1})
+		var before := hunts.filter(func(o: Dictionary) -> bool: return int(o["ms"]) > int(h["ms"]))
+		out.append({"rank": before.size() + 1, "address": p, "short": p.left(6) + "..." + p.right(4), "name": prof["name"], "face": prof["face"], "you": p == address,
+			"ms": h["ms"], "wave": 1 + floori(int(h["ms"]) / 25_000.0), "kills": h["kills"], "level": h["level"]})      # (Hunt.WAVE)
+		if p == address:
+			own = out.back()
+	return {"entries": out.slice(0, 20), "you": own}
 
 
 func _answer(back: Callable, work: Callable) -> void:

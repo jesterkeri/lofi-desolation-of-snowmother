@@ -191,7 +191,7 @@ body {
 }
 
 /* phones: the button for the whole screen, on the kit's plate like the game's own buttons */
-#fill, #fill-how button {
+#fill, #fill-how button, #fill-swipe button {
 	border: 0;
 	padding: 0;
 	width: calc(var(--u) * 34);
@@ -202,7 +202,7 @@ body {
 	touch-action: manipulation;
 }
 
-#fill:active, #fill-how button:active {
+#fill:active, #fill-how button:active, #fill-swipe button:active {
 	color: #e6c68c;
 }
 
@@ -213,6 +213,43 @@ body {
 	left: calc(var(--u) * 4 + env(safe-area-inset-left));
 }
 
+/* iPhones: a browser there only puts its bars away when the page is scrolled. So the page is taller than the screen, everything on it keeps its place, and a finger scrolls it only
+   while "Swipe up" is asked for (html.swipe) */
+html.tall body {
+	overflow: visible;
+}
+
+html.tall body::after {
+	content: '';
+	display: block;
+	height: 200vh;
+}
+
+html.tall #canvas {
+	position: fixed !important; /* (the engine writes "absolute" on it, and then it went up with the page) */
+	top: 0;
+	left: 0;
+}
+
+html.swipe, html.swipe body, #fill-swipe {
+	touch-action: pan-y;
+}
+
+/* as high as the page gets with the browser's bars away, and with them there */
+#fill-most, #fill-least {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 0;
+	height: 100lvh;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+#fill-least {
+	height: 100svh;
+}
+
 /* a finger needs more room than the plate has */
 #fill::before {
 	content: '';
@@ -220,7 +257,7 @@ body {
 	inset: calc(var(--u) * -3);
 }
 
-#fill-how {
+#fill-how, #fill-swipe {
 	position: fixed;
 	inset: 0;
 	z-index: 3;
@@ -230,15 +267,44 @@ body {
 	font: 600 calc(var(--u) * 5) / 1.45 'Crimson Pro', Georgia, serif;
 }
 
-#fill[hidden], #fill-how[hidden] {
+#fill[hidden], #fill-how[hidden], #fill-swipe[hidden] {
 	display: none;
 }
 
-#fill-how > div {
+#fill-swipe {
+	text-align: center;
+	background: #0a1020e0;
+}
+
+#fill-swipe p {
+	margin: 0 0 calc(var(--u) * 6);
+}
+
+#fill-swipe button {
+	margin: 0 calc(var(--u) * 2);
+}
+
+/* the arrow goes the way the finger should */
+#fill-arrow {
+	width: calc(var(--u) * 12);
+	height: calc(var(--u) * 18);
+	margin: 0 auto calc(var(--u) * 2);
+	background: #e6c68c;
+	clip-path: polygon(50% 0, 100% 34%, 64% 34%, 64% 100%, 36% 100%, 36% 34%, 0 34%);
+	animation: up 1.3s ease-in-out infinite;
+}
+
+@keyframes up {
+	0% { transform: translateY(35%); opacity: 0; }
+	18%, 70% { opacity: 1; }
+	85%, 100% { transform: translateY(-20%); opacity: 0; }
+}
+
+#fill-how > div, #fill-swipe > div {
 	max-width: min(86vw, calc(var(--u) * 110));
 }
 
-#fill-how h2 {
+#fill-how h2, #fill-swipe h2 {
 	margin: 0 0 calc(var(--u) * 3);
 	font: 600 calc(var(--u) * 7.5) / 1.2 'Crimson Pro', Georgia, serif;
 	color: #e6c68c;
@@ -251,7 +317,7 @@ body {
 
 /* a phone held upright: the shorter side is the width */
 @media (orientation: portrait) {
-	#fill, #fill-how {
+	#fill, #fill-how, #fill-swipe {
 		--u: 1.2vw;
 	}
 }

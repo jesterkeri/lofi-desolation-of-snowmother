@@ -33,8 +33,8 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 95 server tests, 1,043 game tests, 155 tests of survival and the leaderboard, 88 of the tornado |
-| **Size** | About 54,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 132 server tests, 1,043 game tests, 196 tests of survival and the leaderboard, 88 of the tornado |
+| **Size** | About 57,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon**, defeat one wolf, fall, sign in with Google and look for your name |
 
 ### Reviewing? Two minutes are enough
@@ -87,6 +87,7 @@ Those are the real numbers of [a run sent from a phone](https://suiscan.xyz/test
 | Can someone take another player's name? | They can pick the same word, but not change yours. A name is signed by the address it belongs to, and the board shows the short address beside it | [`profiles.js`](web/lib/profiles.js) |
 | Can the game's makers change a score? | No. The admin can only remove an entry, and every removal is a public event | [`remove_entry`](move/sources/leaderboard.move) |
 | Can a player send a made-up score? | Yes, if it is a possible one. The score comes from the player's browser. The contract refuses runs that can't happen, and the board says that scores are not checked | [limits in the contract](move/sources/leaderboard.move), [the board's text](scripts/ui/score_screens.gd) |
+| Can a player make up a hunt? | Only one that is no longer than they have really waited. Our server notes when a hunt begins and refuses more time than has passed since then | [`hunts.js`](web/lib/hunts.js) |
 | Does the game see keys or a Google name? | No. It asks Google only for the account's ID, and wallets sign on their own | [`sui_bridge.js`](web/sui_bridge.js), [privacy page](https://lofi-snowmother.vercel.app/privacy.html) |
 
 ## How it works
@@ -137,7 +138,7 @@ sequenceDiagram
 | **Wallet Standard** | Wallets such as Slush show up in the same sign-in list | [`web/sui_bridge.js`](web/sui_bridge.js) |
 | **Sui gRPC** | Reads the board and checks signatures from the player | [`web/sui_bridge.js`](web/sui_bridge.js), [`web/lib/verify.js`](web/lib/verify.js) |
 | **Godot 4.7.2** | The game, exported to the web with the Compatibility renderer | [`project.godot`](project.godot) |
-| **Vercel Functions, Upstash Redis** | The five small server functions and their counters | [`web/api/`](web/api) |
+| **Vercel Functions, Upstash Redis** | The small server functions, the saved games, the hunt's ranking and the counters | [`web/api/`](web/api) |
 
 ## Everything the game does
 
@@ -193,7 +194,7 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 - **From wave 15 on the mammoths come:** one at first, one more every two waves, up to four. They look for a way round the rocks that is wide enough for them, turn round where there is none, and strike one after another while the others come up from other sides ([`mammoth_herd.gd`](scripts/enemies/mammoth_herd.gd), [`ways.gd`](scripts/world/ways.gd)). A frozen lake doesn't carry them. Where no mammoth can follow, everybody else comes in greater numbers.
 - He may run wherever he likes. Only the village and the boss's canyon are shut.
 - **There are three cold fires.** Lighting one gives health and full flasks, once. Then it burns down for good, and when all three have burnt there is no more help.
-- His level and what he has bought count here too, and the story's save stays untouched. The best time is kept in the browser. It has no leaderboard yet.
+- His level and what he has bought count here too, and the story's save stays untouched. The best time is kept in the browser, and for whoever is signed in it goes on [a ranking of its own](#the-hunts-ranking) as soon as the hunt is over ([`hunt_page.gd`](scripts/ui/hunt_page.gd)).
 
 </details>
 
@@ -268,6 +269,8 @@ The key tags on screen follow the last device you touched ([`input_device.gd`](s
 
 On phones every button can be moved, resized and made see-through, and the layout is kept ([`touch_editor.gd`](scripts/ui/touch_editor.gd), [`touch_layout.gd`](scripts/ui/touch_layout.gd)).
 
+Phones also have a **Full screen** button in every menu. iPhones give no page the whole screen, only videos get that, so there the game asks for one swipe up, and the browser puts its bars away ([`index.loader.js`](tools/web/index.loader.js)).
+
 </details>
 
 <details>
@@ -278,7 +281,7 @@ The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and chec
 - **Sign in** from the main menu, the leaderboard or the card after a run, with Google or a Sui wallet that supports testnet. A Google sign-in is remembered after a refresh until it runs out ([`session.js`](web/session.js)).
 - **Profile:** a name of 3 to 16 letters or digits and one of 15 faces from the game's own cast. Players on a controller can take a made-up name such as "Snow Tusk".
 - **Your game goes with you:** sign in on another device and **Continue** is there. Played on both? The main menu asks which game you want, and the other one is put aside ([`saves_page.gd`](scripts/ui/saves_page.gd)).
-- **Leaderboard:** place, face, name, the wave the player fell in, and score. Guests can read it too. Players without a profile show their short address.
+- **Leaderboard:** two tabs. **The canyon** has place, face, name, the wave the player fell in, and score, and it is on Sui. **The hunt** has how long the player held out, the wave, and Lofi's level, and it is on our own server. Guests can read both. Players without a profile show their short address.
 - **Browsers don't open Google's window for a controller button.** The game says so and opens it at the next click or Enter.
 
 </details>
@@ -357,6 +360,19 @@ A missing or malformed setting stops all sponsoring.
 
 </details>
 
+<details id="the-hunts-ranking">
+<summary><b>The hunt's ranking</b>: every hunt is timed twice</summary>
+
+[`hunts.js`](web/lib/hunts.js), tested in [`hunt.test.js`](web/tests/hunt.test.js) and [`page_hunt.test.js`](web/tests/page_hunt.test.js).
+
+- **When a hunt begins** the page asks our server for a ticket. It says when that was, and it is sealed, so only we can make one. When the hunt is over the ticket comes back with the game's numbers.
+- **Refused:** a hunt longer than the time that has passed since its ticket, one with more beaten enemies than the hunt can send, and any second hunt on the same ticket. The numbers come from the player's browser, so somebody can still make one up. But whoever makes up half an hour has to wait half an hour first.
+- **Whose hunt it is** stands in the sealed cookie of [the saved game](#the-saved-game). So it takes one signature in a browser's life, and none for each hunt. There is no transaction and no fee.
+- **One place for each player,** with their best hunt. The first twenty are shown, and everybody further down reads which number they are.
+- **Without a connection** nothing holds up the game. A hunt that began offline can't be ranked, and says so.
+
+</details>
+
 <details>
 <summary><b>Counting players</b>: guests count, nobody is tracked</summary>
 
@@ -420,9 +436,9 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 | Suite | Passing on 25 Dec 2026 | Command |
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
-| Server, signatures, names, player count, saved games on several devices | 95 | `npm test` in [`web/`](web) |
+| Server, signatures, names, player count, saved games on several devices, the hunt's ranking | 132 | `npm test` in [`web/`](web) |
 | The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions | 1,043 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Survival and the leaderboard side of the game, with a stand-in wallet | 155 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| Survival and the leaderboard side of the game, with a stand-in wallet | 196 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
@@ -435,7 +451,7 @@ move/                     the contract
   tests/leaderboard_tests.move
 web/                      everything about Sui that is not Godot
   sui_bridge.js           puts window.LofiSui on the page: sign in, send, read, profile
-  api/                    the Vercel functions: sponsor, execute, profile, save, play, stats
+  api/                    the Vercel functions: sponsor, execute, profile, save (and the hunt's ranking), play, stats
   lib/                    their rules, without framework code, so plain Node can test them
   public/                 privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
@@ -516,10 +532,9 @@ This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and 
 ## Honest limits
 
 - **The story is one chapter.** It ends after the mammoth. More of it is being built.
-- **Survival opens after the story,** and the leaderboard belongs to survival. Reviewers and friends can [open it at once](https://lofi-snowmother.vercel.app/?survival=open).
+- **Survival opens after the story,** and both leaderboards belong to survival. Reviewers and friends can [open it at once](https://lofi-snowmother.vercel.app/?survival=open).
 - **The first visit takes a while:** 24 to 60 seconds in our tests from Lagos.
-- **Only the canyon has a leaderboard.** The hunt keeps its best time in the player's own browser.
-- **The leaderboard runs on testnet,** and scores come from the player's own browser.
+- **The canyon's leaderboard runs on testnet,** and its scores come from the player's own browser. The hunt's is on our own server: it checks the time, not how well somebody fought.
 - **A Google sign-in lasts a day or two,** and wallets have to be connected again after a refresh. That only matters for sending a score: the saved game goes with the profile until you sign out.
 - **There is no continuous integration.** The tests above are run by hand before each release.
 - **The repository was opened on 24 December,** so the earlier work is in the [build log](DEVLOG.md), not in the commits. With its art it is over a gigabyte: `git clone --depth 1` saves some of it.

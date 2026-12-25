@@ -11,6 +11,7 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `lib/verify.js` | Asks a Sui node whether that signature is real |
 | `api/save.js`, `lib/saves.js` | The players' saved games: a guest's under a random number in a cookie, a profile's under its address |
 | `lib/save_text.js` | The text a player signs once in a browser, so that the saved game goes with the profile |
+| `api/save/hunt.js`, `lib/hunts.js` | The hunt's ranking: the ticket when one begins, the end, the list. On our own server, not on the chain |
 | `../tools/web/index.save.js` | The page's part of that: which copy of a saved game counts. It belongs to the game's export and works without a server too |
 | `session.js` | Is a remembered Google sign-in still good? |
 | `tools/make_faces.py` | Cuts `art/ui/faces/faces.png` from the game's character sheets |
@@ -42,16 +43,18 @@ Last changed on 25 December 2026. Times are Lagos time (UTC+1).
 - **Loads without console messages** in hidden Chrome as desktop and as phone: menu, leaderboard, sign-in list, survival. First visit 47 s and 38 s from Lagos.
 - **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss fight and a new sign-in to the end.
 - **25 Dec, 13:01, the saved games:** a guest's game was saved through `/api/save` and came back to the same browser by its cookie; the same request from another website was refused, and so was nonsense. Not tried there yet: a profile on two devices.
+- **25 Dec, 14:19, the hunt's ranking:** an empty list from the real store, a sealed ticket for our own page, none for another website. Not yet: a hunt sent by a signed-in player.
 
 **On this computer:**
-- `npm test`: 95 pass (server, players, player count, packages, session, profiles, challenge, saved games). `tests/test_sui.gd`: 155 pass. `sui move test`: 28 pass.
+- `npm test`: 132 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking). `tests/test_sui.gd`: 196 pass. `sui move test`: 28 pass.
+- The hunt's ranking, 25 Dec: from the ticket to a place in it, in hidden Chrome with the whole site, its security policy and a real signature (`tests/test_wallet.js`), and with the connection cut in between. The same from a small exported game that only uses `SuiLink`. Vercel's own build, without deploying anything, makes `/api/save` and `/api/save/hunt` side by side.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
 
 **Contract, published 23 Dec:** package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, board `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49` (first version 1). First score: 100 points from a Slush wallet, on localhost, paid by that wallet (`8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`).
 
-**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
+**NOT run:** a hunt sent to the live site by a signed-in player, another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
 
 ## Saved games
 
@@ -62,6 +65,28 @@ Since 25 December 2026. Three copies: the game's own file in the browser's datab
 - **When it is sent:** at most every five minutes while someone plays, and once more as they leave the page.
 - **Taking a game back for a player** who writes to us: `game-before:p<address without 0x>` in the store holds the one they gave up.
 - **Tests:** `tests/saves.test.js` (the rules here), `tests/page_save.test.js` (the page against these rules, with several devices, lost connections and random play), and in real browsers `node tools/save_probe.mjs update|restart|forget|devices|offline` from the game's folder.
+
+## The hunt's ranking
+
+Since 25 December 2026. How long a player has held out in the hunt. It is on our own server and not on the chain, so there is no transaction and no gas. Each player has one place with their best hunt. The best 500 are kept and the first 20 are shown. Everybody can read it.
+
+| Request to `/api/save/hunt` | Answer |
+|---|---|
+| `POST { begin: true }` | `{ ticket }` |
+| `PUT { ticket, ms, kills, level }` | `{ rank, best, entries, you }`: the player's place with their best hunt (0 = not among the best 500), and whether this one is their best |
+| `GET` | `{ entries, you }`: rows of `{ rank, address, name, face, ms, wave, kills, level }`. `you` is the row of whoever asks, however far down it is, or null |
+| `DELETE { address }`, with the password of `numbers.html` | `{}` |
+
+- **The ticket:** it says when the hunt began, by our clock, and it is sealed with the store's own token, so there is no new setting in Vercel. No hunt can be longer than the time that has passed since then (2 seconds are let go, because two clocks are never quite the same). A ticket is good for one hunt and for seven hours. The numbers are still what the player's browser says, but whoever makes up half an hour has to wait half an hour first.
+- **Whose hunt it is:** the cookie of the saved games says so. That is why the address lies under `/api/save`. Only a player who has signed once has a place. Somebody who has signed in but not for the saved game in this browser does that on the way: with Google they notice nothing, and a wallet only opens when they have just pressed something. Until then the game gets the error `prove`. A sign-in that has run out is no problem, the cookie goes on for 400 days.
+- **What is refused:** `sign_in` (a guest), `bad_ticket`, `old_ticket`, `used_ticket`, `bad_run` (no whole numbers), `impossible_run` (longer than it can be, over 6 hours, under a second, more beaten enemies than the hunt can send, a level that doesn't exist), `slow_down`, `daily_limit`. The wave isn't sent: the server works it out from the time.
+- **The numbers of the game** that these rules need stand at the top of `lib/hunts.js`. `tests/hunt.test.js` reads them in `scripts/modes/hunt.gd` and fails when somebody changes only one side.
+- **A bad connection:** without one at the beginning the page asks for the ticket twice more in the next seconds. If it never comes, that hunt has no place (`no_ticket`). If it came late, the page waits as long before it sends the hunt. The same hunt may be sent again: it counts once, and the answer is the same.
+- **Limits:** from one network 60 hunts a minute, 2,000 a day and 60 looks at the ranking a minute. One player: 60 hunts a day.
+- **What it costs:** a ticket no store command, a hunt 18 (19 from further down than 20), a look at the ranking 6 for a guest and 7 or 8 for a player with a place.
+- **Taking one off:** on `numbers.html`, with the player's full address. `/api/save/hunt` in a browser shows the addresses. They can send another hunt afterwards.
+- **In the store:** `hunt:board` (address and ms), `hunt:of:<address>` (what belongs to that hunt, and when it was; 400 days after the last hunt it is gone, and the place with it) and `hunt-ticket:<number>` for seven hours. Names and pictures come from the profiles, so a name that is taken away is gone here too.
+- **Tests:** `tests/hunt.test.js` (the rules), `tests/page_hunt.test.js` (the page against these rules: Google, wallets, a bad connection), and in a real browser `node tools/save_probe.mjs hunt` from the game's folder, with the site that `make_site.js` has made.
 
 ## Setting it up
 
@@ -89,7 +114,7 @@ Since 25 December 2026. Three copies: the game's own file in the browser's datab
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 25 Dec 2026, 13:02 (`index.pck` `06ae91a1fdf289a9`), saved games that go with a profile, survival in the Bone Canyon after the story, mammoths in the hunt, the tornado, a soft aim, levels that count
+Live now: the build of 25 Dec 2026, 14:19 (`index.pck` `d2598ce90e55cb15`), the hunt's own ranking, on our server and timed by it, and one swipe for more room on iPhones
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 
@@ -110,8 +135,11 @@ The page's names are `signIn` and `signOut`, not `connect` and `disconnect`: eve
 | `myProfile(callback)` | `{name, face}`, name `""` when there is none yet |
 | `saveProfile(name, face, callback)` | `{name, face}` as saved |
 | `keepGame(callback)` | `{}`: the saved game goes with this profile from now on. A wallet asks the player, Google doesn't |
+| `huntBegins()` | nothing: the page gets a ticket by itself, and nobody waits for it |
+| `sendHunt(ms, kills, level, pressed, callback)` | `{rank, best, entries, you}`. `pressed` = the player has just asked for this, so a wallet may open |
+| `readHunts(callback)` | `{entries, you}`, works for guests. As the server's, and each row has `short` and `you` as well |
 
-Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`. Anything else: "That didn't work, try again."
+Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`, and for the hunt `sign_in`, `prove`, `no_ticket`, `old_ticket`. Anything else: "That didn't work, try again."
 
 The time counts from the first 1.2 s wait, which the contract's fastest times count too, but not while the drawings are still loading.
 

@@ -634,7 +634,7 @@ window.LofiLoader = (() => {
 			}
 		}
 		function go(event) {
-			if (event?.target?.closest?.('#fill, #fill-how')) return; // (that is for the other button)
+			if (event?.target?.closest?.('#fill, #fill-how, #fill-swipe')) return; // (that is for the other button)
 			clearInterval(pads);
 			for (const k of KINDS) removeEventListener(k, go, true);
 			event?.stopPropagation(); // this press is for this screen, not for the game
@@ -649,8 +649,9 @@ window.LofiLoader = (() => {
 		for (const k of KINDS) addEventListener(k, go, true);
 	}
 
-	/** Phones: no browser bars, lying on the side. iPhones only allow it from the home screen; there nothing happens. */
+	/** Phones: no browser bars, lying on the side. iPhones allow it to no page: there one swipe helps (bars). */
 	async function wholeScreen() {
+		if (bars) return;
 		try {
 			if (page.requestFullscreen) await page.requestFullscreen({ navigationUI: 'hide' });
 			else await page.webkitRequestFullscreen(); // (older iPads)
@@ -664,21 +665,81 @@ window.LofiLoader = (() => {
 	const page = document.documentElement;
 	const CAN_FILL = !!(document.fullscreenEnabled && page.requestFullscreen); // (not on iPhones)
 
+	// An iPhone gives no page the whole screen, only videos get that (Safari 27.3, December 2026). But its browsers put their bars away, all but a thin strip, once the page is
+	// scrolled. So the page is taller than the screen there (html.tall in index.loading.css), and one swipe up does it. It is asked for once, in the first menu, and again whenever
+	// he presses "Full screen".
+	let bars = null;
+	if (/iPhone|iPod/i.test(ua) && navigator.standalone !== true) {
+		page.classList.add('tall');
+		const [most, least] = ['fill-most', 'fill-least'].map((id) => {
+			const ruler = document.body.appendChild(Object.assign(document.createElement('div'), { id }));
+			return () => ruler.offsetHeight;
+		});
+		const sheet = $('fill-swipe');
+		const [later_, none] = sheet.querySelectorAll('button');
+		let asked = false; // it was he who asked for it
+		let before = 0; // how high the page was then
+		let grew = [0, 0]; // [width, height] after a swipe that helped: that counts more than what the browser promises
+		let settled = 0;
+		const close = () => {
+			clearTimeout(settled);
+			sheet.hidden = true;
+			page.classList.remove('swipe');
+			$('canvas').focus();
+		};
+		bars = {
+			lying: () => innerWidth > innerHeight,
+			/** Can they go away at all? (In the browser inside another app they often can't.) */
+			can: () => most() - least() > 8,
+			away: () => most() - least() > 8 && innerHeight >= (grew[0] === innerWidth ? grew[1] : most()) - 3,
+			ask: (byHim) => {
+				asked = byHim;
+				before = innerHeight;
+				scrollTo(0, 0);
+				sheet.hidden = false;
+				page.classList.add('swipe');
+			},
+		};
+		addEventListener('scroll', () => {
+			if (sheet.hidden || scrollY < 40) return;
+			clearTimeout(settled);
+			settled = setTimeout(() => {
+				close(); // the finger is off again, and the browser has made its room
+				if (innerHeight > before + 8) grew = [innerWidth, innerHeight];
+				if (asked && !bars.away()) $('fill-how').hidden = false; // it didn't: the other way, then
+			}, 500);
+		}, { passive: true });
+		later_.addEventListener('click', close);
+		none.addEventListener('click', () => {
+			close();
+			$('fill-how').hidden = false;
+		});
+	}
+
 	// The "Full screen" button of phones. The first tap already fills the screen where the browser lets it; whoever left that again, or whose browser didn't,
-	// finds the button in the corner of every menu. An iPhone's browsers can't do it at all: there it says how the game gets onto the home screen, from where
-	// it can.
+	// finds the button in the corner of every menu. On iPhones it asks for the swipe, and where that can't help it says how the game gets onto the home
+	// screen, where there are no bars.
 	if (PHONE) {
 		const fill = $('fill');
 		const how = $('fill-how');
-		const whole_ = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-		const look = () => (fill.hidden = whole_() || !(isReady && (!gone || window.LofiMusic?.menu?.())));
+		const whole_ = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || !!bars?.away();
+		let owed = !!bars; // the swipe is asked for once by itself, as soon as he is in the menu with the phone on its side
+		const look = () => {
+			const menu = isReady && (!gone || window.LofiMusic?.menu?.());
+			fill.hidden = whole_() || !menu;
+			if (owed && gone && menu && bars.lying()) {
+				owed = false;
+				if (bars.can() && !bars.away()) bars.ask(false);
+			}
+		};
 		setInterval(look, 300);
 		for (const kind of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(kind, look);
 		const STEPS = APPLE
-			? ['Open the Share menu of your browser (a square with an arrow).', 'Choose "Add to Home Screen".', 'Start Lofi from your home screen.']
+			? ['Open Safari\'s menu beside the address and tap "Share". (Do you see a square with an arrow? That is Share.)', 'Scroll down to "Add to Home Screen" and tap "Add".', 'Start Lofi from your home screen: no bars at all.']
 			: ['This browser keeps its bars. Open its menu (three dots).', 'Choose "Open in Chrome" or "Open in browser".', 'Tap "Full screen" there.'];
 		how.querySelector('ol').replaceChildren(...STEPS.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
 		fill.addEventListener('click', async () => {
+			if (bars?.can() && !bars.away()) return bars.ask(true);
 			if (page.requestFullscreen || page.webkitRequestFullscreen) await wholeScreen();
 			look();
 			if (!whole_()) how.hidden = false;

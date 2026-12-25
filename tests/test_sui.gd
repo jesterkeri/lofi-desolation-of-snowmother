@@ -20,8 +20,10 @@ func _run() -> void:
 	for who in [0xa11ce, 0x51054]:                 # (the first-time setup has its own test)
 		sui.profiles["0x%064x" % who] = {"name": "Tester", "face": 2}
 	SurvivalTips.file = "user://test_tips.json"
-	if FileAccess.file_exists(SurvivalTips.file):
-		DirAccess.remove_absolute(SurvivalTips.file)
+	FirstSteps.file = "user://test_first_steps_sui.json"    # (or a story finished on this computer opens survival here)
+	for f: String in [SurvivalTips.file, FirstSteps.file]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
 	surv = load("res://scenes/survival/Survival.tscn").instantiate()
 	root.add_child(surv)
 	screens = surv.hud._over
@@ -40,12 +42,16 @@ func _run() -> void:
 	await _test_game_goes_with_profile()
 	await _test_profile()
 	await _test_challenge()
+	await _test_hunt_ranking()
+	await _test_hunt_screens()
 	_test_first_wave()
 	await _test_mammoths()
 	await _test_yetis()
 	_test_tips()
 	_test_outside_text()
 	await _test_back_to_menu()                  # last: it leaves the run for good
+	if FileAccess.file_exists(FirstSteps.file):
+		DirAccess.remove_absolute(FirstSteps.file)
 	print("\n%d passed, %d failed" % [_passes, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -837,6 +843,231 @@ func _test_challenge() -> void:
 	Challenge.pretend = {}
 	Progress.open_to_all = false
 	screens.close()
+
+
+## The hunt has a ranking of its own, on our server. Its rules are tested in web/tests/hunt.test.js, and the page in page_hunt.test.js. This is the game's
+## side: what it asks, what it believes, and what the player reads.
+func _test_hunt_ranking() -> void:
+	print("The hunt's ranking")
+	await SuiLink.sign_out()
+	var google := "0x%064x" % 0xa11ce
+	var slush := "0x%064x" % 0x51054
+	var run := {"time_ms": 300_000, "kills": 31, "level": 7, "wave": 13}
+	sui.profiles = {google: {"name": "Tester", "face": 2}}
+	sui.signed = {}
+	sui.fail = "offline"
+	SuiLink.hunt_begins()
+	var none := await SuiLink.send_hunt(run)
+	_check(not sui.ticket and none == {"ok": false, "error": "no_ticket"} and SuiLink.words("no_ticket").contains("no connection when this hunt began"), "without a connection at the beginning it has no place, and says why")
+	SuiLink.hunt_begins()
+	_check(sui.ticket, "a hunt begins: the server hears of it, and nothing waits")
+	_check(SuiLink.ranked_as() == "" and await SuiLink.send_hunt(run) == {"ok": false, "error": "sign_in"}, "a guest has to sign in first")
+	await SuiLink.sign_in("google")
+	var first := await SuiLink.send_hunt(run)
+	var d: Dictionary = first["data"]
+	_check(first["ok"] and d["rank"] == 5 and d["best"] and d["you"]["address"] == google and d["entries"].size() == 13, "then the hunt they have just had gets its place: number %d" % d["rank"])
+	run["time_ms"] = 200_000
+	var worse: Dictionary = (await SuiLink.send_hunt(run))["data"]
+	_check(worse["rank"] == 5 and not worse["best"] and worse["you"]["ms"] == 300_000, "a shorter one is not their best, and they stay where they are")
+	sui.hunts[5]["ms"] = 300_000
+	var all: Dictionary = (await SuiLink.fetch_hunt())["data"]
+	var mine: Array = all["entries"].filter(func(e: Dictionary) -> bool: return e["you"])
+	_check(mine.size() == 1 and mine[0] == all["you"] and mine[0] == {"rank": 5, "name": "Tester", "short": "0x0000...11ce", "address": google, "face": 2, "you": true, "ms": 300_000, "wave": 13, "kills": 31, "level": 7},
+		"the ranking says who, how long, up to which wave, how many and with which level (%s)" % [mine[0]])
+	_check(all["entries"].map(func(e: Dictionary) -> int: return e["rank"]).slice(3, 8) == [4, 5, 5, 7, 8], "as long as somebody else is the same place")
+	_check(all["entries"].all(func(e: Dictionary) -> bool: return e["face"] >= 0 and e["face"] < SuiLink.FACES), "and everyone has a picture")
+	for i in 30:
+		sui.hunts.push_front({"address": "0x%064x" % (0xcafe00 + i), "ms": 500_000 + i * 1000, "kills": 60, "level": 15})
+	all = (await SuiLink.fetch_hunt())["data"]
+	_check(all["entries"].size() == SuiLink.ON_BOARD and all["you"]["rank"] == 35 and all["entries"].all(func(e: Dictionary) -> bool: return not e["you"]), "twenty are shown, and further down they still find themselves (number %d)" % all["you"]["rank"])
+	await SuiLink.sign_out()
+	_check((await SuiLink.fetch_hunt())["data"]["you"] == {}, "a guest reads it too, and has no row")
+	# a wallet
+	await SuiLink.sign_in("slush")
+	SuiLink.hunt_begins()
+	_check(await SuiLink.send_hunt(run) == {"ok": false, "error": "prove"} and SuiLink.words("prove").contains("has to sign once"), "a wallet has to sign once: it is not opened before they press, and they hear why")
+	_check((await SuiLink.send_hunt(run, true))["data"]["rank"] == 39 and (await SuiLink.send_hunt(run))["ok"], "then it goes through, and from then on without a question")
+	# a browser that still knows them, though the sign-in has run out
+	await SuiLink.sign_out()
+	var copies := PretendCopies.new()
+	SaveLink.pretend = copies
+	copies.owner = "3f9a77c0b1d2"
+	var guest := SuiLink.ranked_as()
+	copies.owner = slush
+	_check(guest == "" and SuiLink.ranked_as() == slush, "who has signed for their saved game here is known without signing in")
+	SaveLink.pretend = null
+	# what comes from outside
+	var odd := SuiLink._hunts({"entries": [{"rank": -4.0, "address": "0x1\n" + "a".repeat(200), "short": "0xab...cdef", "name": "a\nb\u202Ec" + "x".repeat(99), "face": 99.0, "ms": -5.0, "wave": 0.0, "kills": "many", "level": 77.0, "you": "yes"},
+		"nonsense", {"rank": 900.0}, {}] + range(40).map(func(_i: int) -> Dictionary: return {"rank": 1.0}), "you": "me"})
+	var e: Dictionary = odd["entries"][0]
+	_check(odd["entries"].size() == 19 and odd["you"] == {} and e["rank"] == 1 and e["address"].length() == 65 and e["name"].length() == 14 and e["face"] == SuiLink._face(-1, "cdef") and not e["you"], "whatever comes from outside is cut to what can be shown (%d rows, %s)" % [odd["entries"].size(), e["name"]])
+	_check([e["ms"], e["wave"], e["kills"], e["level"], odd["entries"][1]["rank"], odd["entries"][2]["rank"], odd["entries"][18]["rank"]] == [0, 1, 0, Growth.TOP, 2, 2, 2], "and numbers stay in their bounds")
+	_check(SuiLink._hunts({}) == {"entries": [], "you": {}}, "nothing at all is an empty ranking")
+	var told := {}
+	for code in ["sign_in", "prove", "no_ticket", "old_ticket", "used_ticket", "daily_limit", "slow_down", "offline", "not_signed_in", "month_full", "no_answer"]:
+		sui.fail = code
+		var a := await SuiLink.fetch_hunt()
+		told[SuiLink.words(a["error"])] = code
+	_check(told.size() == 11 and not told.has(SuiLink.words("something_new")), "each thing that can go wrong has words of its own")
+	_check(["bad_ticket", "used_ticket", "bad_run", "impossible_run"].all(func(c: String) -> bool: return SuiLink.words(c) == "The leaderboard did not accept this run."), "a hunt that can't be is simply not accepted")
+	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return not h["address"] in [google, slush])
+
+
+## What the player sees of it: the hunt's own page at the end, and its tab on the leaderboard.
+func _test_hunt_screens() -> void:
+	print("The hunt's page and its tab")
+	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return not str(h["address"]).contains("cafe"))      # (the test before this one)
+	await SuiLink.sign_out()
+	Hunt.from_wave = 1
+	var google := "0x%064x" % 0xa11ce
+	sui.profiles = {google: {"name": "Tester", "face": 2}}
+	sui.signed = {}
+	var over := Node.new()                                  # (stands for the hunt that is over)
+	root.add_child(over)
+	var run := {"time_ms": 300_000, "kills": 31, "level": 7, "wave": 13, "best_ms": 300_000, "record": true}
+	var names := func(p: HuntPage) -> Array: return p.items().map(func(r: Dictionary) -> String: return r["name"])
+	var other := func() -> ScoreScreens:
+		var all := root.get_children().filter(func(n: Node) -> bool: return n is ScoreScreens and n != screens and not n.is_queued_for_deletion())
+		return all.back() if all else null
+	var choose := func(p: HuntPage, what: String) -> void:
+		p.focus = p.items().find_custom(func(r: Dictionary) -> bool: return r["do"] == what)
+		p.activate()
+	# a guest
+	SuiLink.hunt_begins()
+	var page := HuntPage.show_run(over, run)
+	await _frames(20)
+	_check(names.call(page) == ["Once more", "Put it on the leaderboard", "See the leaderboard", "Main menu"] and page.place == -1 and page.about()[0] == "", "a guest can play on, or put it on the leaderboard: nothing is sent for them")
+	_check(page.items()[1]["text"].begins_with("Sign in once"), "and reads that they sign in for it")
+	page.focus = 1
+	choose.call(page, "sign_in")
+	await _frames(3)
+	var s: ScoreScreens = other.call()
+	_check(s != null and s.view == "sign_in" and not page.visible, "the sign-in list lies over the page")
+	s.back()
+	await _frames(3)
+	_check(page.visible and paused and page.place == -1 and not page.sending and other.call() == null, "backed out of it: the page is there again, and nothing has happened")
+	choose.call(page, "sign_in")
+	await _frames(3)
+	s = other.call()
+	s.focus = 0
+	s.activate()                                            # Google
+	await _until(func() -> bool: return page.place > 0)
+	_check(page.place == 5 and page.best and page.visible and paused and other.call() == null, "signed in: it closes by itself, and the hunt they have just had is on its way (number %d)" % page.place)
+	_check(page.about() == ["Number 5 on the leaderboard", PauseMenu.GOLD] and names.call(page) == ["Once more", "See the leaderboard", "Main menu"], "the page says which place they took, and doesn't ask again")
+	# the board, on the hunt's tab
+	choose.call(page, "board")
+	await _frames(30)
+	s = other.call()
+	_check(s.view == "board" and s.which == "hunt" and s.hunts_state == "ready" and s.hunts.size() == 13 and s.board_state == "" and s.rows().is_empty(), "from there the leaderboard opens on the hunt")
+	var key := func(event: InputEvent) -> void:
+		root.push_input(event, true)
+	var rb := InputEventJoypadButton.new()
+	rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	rb.pressed = true
+	key.call(rb)
+	await _frames(30)
+	_check(s.which == "canyon" and s.board_state == "ready" and not s.entries.is_empty(), "RB: the canyon's scores")
+	s.hunts[0]["name"] = "still here"
+	_action("ui_left")
+	await _frames(2)
+	_check(s.which == "hunt" and s.hunts_state == "ready" and s.hunts[0]["name"] == "still here", "and back with the arrow, without fetching it anew")
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	key.call(q)
+	await _frames(2)
+	_check(s.which == "canyon", "Q does it, too")
+	var tab: Dictionary = s._hits.filter(func(h: Dictionary) -> bool: return h["do"] == "tab:hunt")[0] if s._hits.any(func(h: Dictionary) -> bool: return h["do"] == "tab:hunt") else {}
+	if tab:
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = (tab["r"] as Rect2).get_center()
+			key.call(click)
+		await _frames(2)
+	_check(not tab.is_empty() and s.which == "hunt", "and a click on its name")
+	s.back()
+	await _frames(3)
+	_check(page.visible and paused and page.place == 5, "back from the board: the page is still there")
+	page.close()
+	await _frames(2)
+	# the next one, shorter
+	SuiLink.hunt_begins()
+	page = HuntPage.show_run(over, run.merged({"time_ms": 200_000, "wave": 9, "record": false}, true))
+	page.focus = 2
+	_check(page.sending and page.about()[0].begins_with("Sending it") and names.call(page) == ["Once more", "See the leaderboard", "Main menu"], "who is signed in has nothing to do: it is on its way at once")
+	await _until(func() -> bool: return page.place > 0)
+	_check(page.about()[0] == "Your best hunt is number 5 on the leaderboard" and page.items()[page.focus]["do"] == "leave", "a shorter one changes nothing there, and the chosen row stays the chosen one")
+	page.close()
+	await _frames(2)
+	# a bad connection
+	SuiLink.hunt_begins()
+	sui.fail = "offline"
+	page = HuntPage.show_run(over, run)
+	await _until(func() -> bool: return page.error != "")
+	_check(page.about()[0] == SuiLink.words("offline") and names.call(page)[1] == "Put it on the leaderboard" and page.items()[1]["tag"]["text"] == "Try again", "no connection: it says so and can be sent once more")
+	choose.call(page, "send")
+	await _until(func() -> bool: return page.place > 0)
+	_check(page.place == 5, "and then it goes")
+	page.close()
+	sui.fail = "offline"
+	SuiLink.hunt_begins()
+	page = HuntPage.show_run(over, run)
+	await _until(func() -> bool: return page.error != "")
+	_check(page.error == "no_ticket" and names.call(page) == ["Once more", "See the leaderboard", "Main menu"] and page.about()[0].contains("The next one can"), "a hunt that began without a connection can't: it says why, and offers nothing that wouldn't help")
+	page.close()
+	await _frames(2)
+	# a wallet
+	await SuiLink.sign_out()
+	await SuiLink.sign_in("slush")
+	SuiLink.hunt_begins()
+	page = HuntPage.show_run(over, run)
+	await _until(func() -> bool: return page.error != "")
+	_check(page.error == "prove" and page.items()[1]["do"] == "send" and page.items()[1]["tag"]["text"] == "Go on", "a wallet is not opened behind their back: they press for it")
+	choose.call(page, "send")
+	await _until(func() -> bool: return page.place > 0)
+	_check(page.place > 0 and page.about()[1] == PauseMenu.GOLD, "then it is on the leaderboard")
+	page.close()
+	await _frames(2)
+	# somebody who has never been here: a name first, then the hunt
+	await SuiLink.sign_out()
+	sui.profiles = {}
+	SuiLink.hunt_begins()
+	page = HuntPage.show_run(over, run)
+	choose.call(page, "sign_in")
+	await _frames(3)
+	s = other.call()
+	s.focus = 0
+	s.activate()
+	await _until(func() -> bool: return s.view == "profile")
+	_check(s._setup and not page.visible and page.place == -1, "the first time they choose a name and a picture")
+	s.focus = s.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "save")
+	s.activate()
+	await _until(func() -> bool: return page.place > 0)
+	_check(page.visible and page.place > 0 and other.call() == null, "and then the hunt goes on its way")
+	page.close()
+	await _frames(2)
+	# far down
+	for i in 30:
+		sui.hunts.push_front({"address": "0x%064x" % (0xcafe00 + i), "ms": 500_000 + i * 1000, "kills": 60, "level": 15})
+	s = ScoreScreens.open_board(self, "hunt")
+	await _frames(30)
+	_check(s.hunts.size() == 20 and s.own_hunt["rank"] == 35 and not s.hunts.any(func(e: Dictionary) -> bool: return e["you"]), "further down than the twenty the board still knows where they are (number %d)" % s.own_hunt["rank"])
+	s.close()
+	# one begun further on, to try something out
+	Hunt.from_wave = 15
+	page = HuntPage.show_run(over, run)
+	_check(names.call(page) == ["Once more", "Main menu"] and not page.sending, "a hunt that was begun in a later wave has nothing to do with it")
+	page.close()
+	Hunt.from_wave = 1
+	over.free()
+	await SuiLink.sign_out()
+	paused = false
+	PauseMenu.trading = null
+	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return not (h["address"] in [google, "0x%064x" % 0x51054] or str(h["address"]).contains("cafe")))
+	for who in [0xa11ce, 0x51054]:
+		sui.profiles["0x%064x" % who] = {"name": "Tester", "face": 2}
 
 
 func _test_tips() -> void:

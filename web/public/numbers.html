@@ -25,9 +25,10 @@
 			<tbody id="days"></tbody>
 		</table>
 		<form id="removal">
-			<label for="who">Take a player's name off the leaderboard: their full Sui address</label>
+			<label for="who">Take a player's name or hunt off the leaderboards: their full Sui address</label>
 			<input id="who" autocomplete="off" spellcheck="false" pattern="0x[0-9a-f]{64}" title="0x and 64 letters and digits" required>
-			<button>Take it off</button>
+			<button value="/api/profile">Take the name off</button>
+			<button value="/api/save/hunt">Take the hunt off</button>
 		</form>
 		<p id="removed" role="status"></p>
 		<p class="small">A player is one browser. The same person on a phone and a laptop counts twice. Right to about 1%.</p>

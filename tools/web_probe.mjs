@@ -7,6 +7,8 @@
 //        village what the village asks of him at the beginning of a game, every line of it with a picture: by touch with --phone, by controller
 //                alone with --pad. --talks=chief,child: only these (their names in data/dialogue/village.json)
 //        hunt Survival, The hunt: he runs and strikes for --for=40 seconds, then the map
+//        ranking a guest falls in the hunt, signs in for it (with the stand-in wallet) and finds the hunt on the leaderboard; then the canyon's tab. By controller with --pad.
+//                Needs: node web/tests/local_server.js build/web_try pretend 3112, and --url=http://localhost:3112/
 //        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend; ?wave=6: it begins with the sixth)
 //        again Survival, Start again, a strike; back to the main menu, New Game, a strike: is he drawn the second time too?
 //        full main menu, Settings, Full screen on and off
@@ -31,6 +33,8 @@
 //        memory what the page holds in memory, piece by piece, from the loading screen to the forest and the wolves (an iPhone closes a page at
 //                about 1.5 GB, older ones earlier): node tools/web_probe.mjs memory --iphone (--hunt: in the hunt instead of the story)
 //        fill phones: the "Full screen" button on the first screen, in the menus and not while he plays; with --iphone the browser can't do it, and it says how
+//        swipe an iPhone whose browser puts its bars away when the page is scrolled (played by this probe: Chrome has no such bars): the offer in the first menu, a finger's swipe,
+//                the bars back again and "Full screen" once more, "Not now", and a finger on the game never scrolls the page (always as --iphone)
 //        twice a second visit: does anything come over the network again? Then as if the phone had just closed the page: does it come back lighter?
 //        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
 //                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
@@ -47,13 +51,13 @@ const args = process.argv.slice(2);
 const what = args.find((a) => !a.startsWith('--')) || 'menu';
 const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${or}`).split('=').slice(1).join('=');
 const IPAD = args.includes('--ipad');
-const IPHONE = args.includes('--iphone');
+const IPHONE = args.includes('--iphone') || what === 'swipe';
 const PHONE = IPAD || IPHONE || args.includes('--phone');
 const BYPAD = args.includes('--pad');
 const SLOW = Number(opt('slow', 1));
 const URL_ = opt('url', 'http://localhost:4341/');
 // Survival opens only after the story. These begin there, so their browser is let in the way a judge is (--shut: not).
-const LET_IN = ['wave', 'again', 'hunt', 'music', 'fight', 'soak'].includes(what) && !args.includes('--shut');
+const LET_IN = ['wave', 'again', 'hunt', 'ranking', 'music', 'fight', 'soak'].includes(what) && !args.includes('--shut');
 const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
 const TAG = `web_${what}${PHONE ? '_phone' : ''}`;
 const W = IPAD ? 1180 : PHONE ? 844 : 1600;
@@ -175,7 +179,7 @@ if (what === 'cost') {
 				P[f] = function (...a) { const t = performance.now(); const r = real.apply(this, a); const d = performance.now() - t;
 					const k = f + ' ' + (f === 'getParameter' ? names[a[0]] || a[0] : ''); const o = __ask[k] ||= { n: 0, ms: 0, stack: '' }; o.n++; o.ms += d; if (!o.stack || (o.n === 50)) o.stack = new Error().stack.split('\\n').slice(2, 9).map((s) => s.trim().replace(/https?:[^ )]*\\//g, '')).join(' < '); return r; }; } })();` });
 }
-if (what === 'fill' && IPHONE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const k of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) delete Element.prototype[k]; for (const k of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, k, { get: () => false, configurable: true });` });
+if (['fill', 'swipe'].includes(what) && IPHONE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const k of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) delete Element.prototype[k]; for (const k of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, k, { get: () => false, configurable: true });` });
 if (what === 'memory') {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 		(() => {
@@ -440,6 +444,75 @@ try {
 		await say('pause menu');
 		await picture('5_pause');
 	}
+	if (what === 'swipe') {
+		const FULL = H, BARS = H - 50;
+		const size = (h) => send('Emulation.setDeviceMetricsOverride', { width: W, height: h, deviceScaleFactor: 3, mobile: true, screenWidth: W, screenHeight: FULL, screenOrientation: { type: 'landscapePrimary', angle: 90 } });
+		const rulers = () => js(`{ const s = document.createElement('style'); s.textContent = '#fill-most { height: ${FULL}px !important } #fill-least { height: ${BARS}px !important }'; document.head.append(s); } 1`, false);
+		const see = () => js(`(() => { const q = (i) => document.getElementById(i), c = q('canvas').getBoundingClientRect(); return { button: !q('fill').hidden, swipe: !q('fill-swipe').hidden, how: !q('fill-how').hidden, scrolled: Math.round(scrollY), high: innerHeight, game: [c.x, c.y, c.width, c.height].map(Math.round), touch: getComputedStyle(document.body).touchAction }; })()`);
+		const say = async (label) => { const s = await see(); console.log(label.padEnd(46), JSON.stringify(s)); return s; };
+		const finger = async (x, y, up) => {                     // a finger runs over the glass; the "browser" puts its bars away once the page has moved, and brings them back at its top
+			await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+			for (let i = 1; i <= 12; i += 1) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - (up * i) / 12 }] }); await wait(16); }
+			await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			await wait(120);
+			if ((await js('scrollY')) > 40) await size(FULL);
+			await wait(900);
+		};
+		const must = (yes, words) => console.log(yes ? '  ok   ' : '  FAIL ', words);
+		await size(BARS);
+		await send('Page.navigate', { url: URL_ });
+		while (!/ready|failed/.test(await js("document.getElementById('load')?.className || ''", false).catch(() => ''))) await wait(200);
+		await rulers();
+		await say('first screen, with the bars');
+		await press(W / 2, BARS * 0.35);
+		await wait(1500);
+		let s = await say('after the first tap');
+		must(s.swipe && s.touch === 'pan-y', 'the swipe is asked for by itself');
+		await picture('1_asked');
+		await finger(W * 0.5, BARS * 0.75, 190);
+		s = await say('one swipe up');
+		must(!s.swipe && !s.how && !s.button && s.high === FULL && s.game.join() === `0,0,${W},${FULL}` && s.touch === 'none', 'the bars are gone, and the game has the whole screen');
+		await picture('2_whole');
+		const at = s.scrolled;
+		await finger(W * 0.12, FULL * 0.8, 150);                  // (where no line of the menu is)
+		s = await say('a finger on the game');
+		must(s.scrolled === at && s.game[1] === 0, 'it does not scroll the page');
+		await newGame(await js("typeof window.LofiSui") === 'undefined' ? 4 : 5); // (with "Sign in" the menu has a line more)
+		await wait(2500);
+		s = await say('he plays');
+		must(!s.button && !s.swipe, 'nothing of it while he plays');
+		await picture('3_plays');
+		await size(BARS);
+		await wait(900);
+		s = await say('the bars are back');
+		must(!s.button && s.game[3] === BARS, 'the game fits what is left, and nothing is asked in the middle of it');
+		await press(0.885 * W, 0.072 * BARS);
+		await wait(900);
+		s = await say('pause menu');
+		must(s.button, '"Full screen" is there again');
+		await picture('4_pause');
+		const b = await js("(() => { const r = document.getElementById('fill').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()");
+		await press(...b);
+		await wait(500);
+		s = await say('pressed');
+		must(s.swipe && s.scrolled === 0, 'it asks for the swipe');
+		await finger(W * 0.5, BARS * 0.75, 190);
+		s = await say('swiped again');
+		must(!s.swipe && s.high === FULL, 'and the bars are gone again');
+		await size(BARS);
+		await wait(700);
+		await press(...b);
+		await wait(400);
+		await js("document.querySelectorAll('#fill-swipe button')[0].click()");
+		s = await say('Not now');
+		must(!s.swipe && !s.how && s.button, 'it goes away, and can be had again');
+		await press(...b);
+		await wait(400);
+		await js("document.querySelectorAll('#fill-swipe button')[1].click()");
+		s = await say('No bars at all');
+		must(!s.swipe && s.how, 'it says how the game gets onto the home screen');
+		await picture('5_home_screen');
+	}
 	if (what === 'memory') {
 		// the browser's own processes: this page's, and the one that draws
 		const { execFileSync } = await import('node:child_process');
@@ -595,6 +668,39 @@ try {
 		await key('m', 'KeyM', 77);
 		await wait(900);
 		await picture('3_map');
+	}
+	if (what === 'ranking') {
+		await start(URL_, BYPAD);
+		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		const heard = async () => JSON.parse(await js('LofiSound.state()', false)).heard || {};
+		const go = async (dir) => { if (BYPAD) await hit(dir > 0 ? 13 : 12); else await key(dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 40 : 38); await wait(250); };
+		const yes = async () => { if (BYPAD) await hit(0); else await key('Enter', 'Enter', 13); await wait(400); };
+		await go(1);                                          // Survival
+		await yes();
+		await go(1);                                          // The hunt
+		await yes();
+		const t0 = Date.now();
+		while (!(await heard()).you_died && Date.now() - t0 < 95000) await wait(400);      // (he just stands there)
+		console.log((await heard()).you_died ? `he fell after ${((Date.now() - t0) / 1000).toFixed(0)} s` : 'HE STILL STANDS');
+		await wait(2600);
+		await picture('1_he_fell');
+		await go(1);                                          // Put it on the leaderboard
+		await picture('2_asked');
+		await yes();
+		await wait(900);
+		await picture('3_sign_in');
+		await yes();                                          // Google
+		if (BYPAD) { await wait(500); await press(W / 2, H * 0.8); }      // (no browser opens its window for a controller: one click)
+		await wait(4500);
+		await picture('4_signed_in');
+		if (args.includes('--new')) { await go(1); await go(1); await go(1); await yes(); await wait(3000); await picture('5_named'); }      // the first time: Save and go on
+		await yes();                                          // See the leaderboard: it is the chosen row by now
+		await wait(2500);
+		await picture('6_the_hunts');
+		if (BYPAD) await hit(4); else await key('q', 'KeyQ', 81);
+		await wait(2500);
+		await picture('7_the_canyon');
+		console.log('page:', await js("fetch('/api/save/hunt').then((r) => r.json()).then((a) => JSON.stringify({ rows: a.entries.length, first: a.entries[0] && [a.entries[0].rank, a.entries[0].ms, a.entries[0].wave, a.entries[0].level], you: a.you && a.you.rank }))"));
 	}
 	if (what === 'wave') {
 		await start(URL_);

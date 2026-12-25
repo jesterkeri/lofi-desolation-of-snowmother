@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { beginHunt, endHunt, readHunts, removeHunt } from '../lib/hunts.js';
 import { play, stats } from '../lib/players.js';
 import { readProfiles, removeProfile, saveProfile } from '../lib/profiles.js';
 import { login, logout, readSave, writeSave } from '../lib/saves.js';
@@ -46,6 +47,10 @@ const API = {
 	'PUT /api/save': writeSave,
 	'POST /api/save': login,
 	'DELETE /api/save': logout,
+	'GET /api/save/hunt': readHunts,
+	'POST /api/save/hunt': beginHunt,
+	'PUT /api/save/hunt': endHunt,
+	'DELETE /api/save/hunt': removeHunt,
 };
 // The stand-in wallet can't sign, so its word is enough here.
 const verify = mode === 'pretend' ? async (config, text, signature) => signature === 'cHJldGVuZA==' : realVerify;

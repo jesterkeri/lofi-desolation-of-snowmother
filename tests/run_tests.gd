@@ -4404,7 +4404,7 @@ func _test_hunt() -> void:
 	await create_timer(3.4, true, false, true).timeout
 	await _idle(3)
 	var page := PauseMenu.trading as HuntPage
-	_check(hunt.over and page != null and paused and page.items().size() == 2 and Hunt.clock(page.run["time_ms"] / 1000.0) == "2:05", "he falls: the page says how long he held out")
+	_check(hunt.over and page != null and paused and page.items()[0]["do"] == "again" and page.items()[-1]["do"] == "leave" and Hunt.clock(page.run["time_ms"] / 1000.0) == "2:05", "he falls: the page says how long he held out")
 	_check(FileAccess.get_file_as_string(Progress.file) == kept, "and his save is untouched")
 	if page:
 		PauseMenu.trading = null

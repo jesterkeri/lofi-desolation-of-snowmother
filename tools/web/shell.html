@@ -37,6 +37,16 @@
 
 		<!-- phones: the game on the whole screen, without the browser's bars (index.loader.js shows it while a menu is open) -->
 		<button id="fill" type="button" hidden>Full screen</button>
+		<!-- iPhones: one swipe, and Safari puts its bars away (index.loader.js) -->
+		<div id="fill-swipe" role="dialog" aria-label="Swipe up for the whole screen" hidden>
+			<div>
+				<div id="fill-arrow" aria-hidden="true"></div>
+				<h2>Swipe up</h2>
+				<p>The browser then makes room for the game.</p>
+				<button type="button">Not now</button>
+				<button type="button">No bars at all</button>
+			</div>
+		</div>
 		<div id="fill-how" role="dialog" aria-label="Play on the whole screen" hidden>
 			<div>
 				<h2>Play on the whole screen</h2>

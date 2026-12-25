@@ -133,15 +133,21 @@ export async function store(config, fetch, commands, now) {
 
 export const today = (now) => new Date(now).toISOString().slice(0, 10);
 
-/** Adds one to each counter and refuses if any goes over. Counting comes first, so a burst can't slip through. */
-export async function count(config, fetch, counters, now) {
+/**
+ * Adds one to each counter and refuses if any goes over. Counting comes first, so a burst can't slip through.
+ * `more`: commands that go along in the same request, which is cheaper than another one. Their answers come back.
+ */
+export async function count(config, fetch, counters, now, more = []) {
 	const results = await store(
 		config,
 		fetch,
-		counters.flatMap(({ key, seconds }) => [
-			['INCR', key],
-			['EXPIRE', key, seconds],
-		]),
+		[
+			...counters.flatMap(({ key, seconds }) => [
+				['INCR', key],
+				['EXPIRE', key, seconds],
+			]),
+			...more,
+		],
 		now,
 	);
 	counters.forEach(({ max, code }, i) => {
@@ -149,6 +155,7 @@ export async function count(config, fetch, counters, now) {
 		if (!Number.isInteger(n)) throw new Error('counter store failed');
 		if (n > max) throw new Refusal(429, code);
 	});
+	return results.slice(counters.length * 2);
 }
 
 async function countIp(config, fetch, now, ip) {

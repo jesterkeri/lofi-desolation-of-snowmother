@@ -39,17 +39,19 @@ $('door').addEventListener('submit', (event) => {
 	password = $('password').value;
 	show();
 });
-// The score stays. The player keeps playing under their address and can't set a name again.
+// Without a name the score and the hunt stay: the player keeps playing under their address and can't set a name again. Without the hunt the name stays, and they can send another hunt.
+const DONE = { '/api/profile': 'Done. The leaderboards show their address now.', '/api/save/hunt': 'Done. The hunt is off its leaderboard.' };
 $('removal').addEventListener('submit', async (event) => {
 	event.preventDefault();
+	const what = event.submitter.value;
 	$('removed').textContent = 'Working';
 	try {
-		const response = await fetch('/api/profile', {
+		const response = await fetch(what, {
 			method: 'DELETE',
 			headers: { Authorization: `Bearer ${password}`, 'Content-Type': 'application/json' },
 			body: JSON.stringify({ address: $('who').value.trim() }),
 		});
-		$('removed').textContent = response.ok ? 'Done. The leaderboard shows their address now.' : 'That did not work. Try again in a minute.';
+		$('removed').textContent = response.ok ? DONE[what] : 'That did not work. Try again in a minute.';
 		if (response.ok) $('who').value = '';
 	} catch {
 		$('removed').textContent = 'No connection. Try again.';

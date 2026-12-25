@@ -3,7 +3,8 @@ extends CanvasLayer
 ## The end of a survival run, the sign-in list and the leaderboard. They look like the game menu
 ## (PauseMenu): the screen behind dimmed evenly, a title with a thin rule and a list on the left with the chosen
 ## row on the kit's slanted plate, the details on the right, button hints at the bottom. All HUD kit and Crimson Pro.
-##   ScoreScreens.open_board(get_tree()) the leaderboard from anywhere (a menu, the title screen); guests can read it
+##   ScoreScreens.open_board(get_tree()) the leaderboard from anywhere (a menu, the title screen); guests can read it. It has two tabs: the canyon's scores, which are on
+##                                           Sui, and the hunt's times, which are on our server. open_board(tree, "hunt") opens on that one
 ##   ScoreScreens.open_sign_in(get_tree()) the sign-in list, or who is signed in; account_word() names it in a menu
 ##   show_run(result) the end of a run (GameHud does this)
 ## The game is paused while they show. Nothing here ever waits for the network: every row works while an answer is due.
@@ -29,6 +30,11 @@ var note := ""                                     ## the last thing that went w
 var focus := 0
 var entries: Array[Dictionary] = []
 var board_state := ""                              ## "loading", "ready" or an error in words
+var which := "canyon"                              ## the tab of the board: "canyon" or "hunt"
+var hunts: Array[Dictionary] = []                  ## the hunt's ranking
+var own_hunt := {}                                 ## the player's own row there, however far down it is
+var hunts_state := ""
+var _and_back := false                             ## another page only wants a sign-in from us: then this one closes again
 var _trail: Array[String] = []                     ## the views Back returns to, the last one first
 var _send_after := false                           ## he signed in to send this run
 var _run_no := 0                                   ## answers for an older run are ignored
@@ -47,17 +53,19 @@ var _back: ColorRect
 var _canvas: Control
 
 
-static func open_board(tree: SceneTree) -> ScoreScreens:
+static func open_board(tree: SceneTree, tab := "canyon") -> ScoreScreens:
 	var s := ScoreScreens.new()
+	s.which = tab
 	tree.root.add_child(s)
 	s.closed.connect(s.queue_free)
 	s.show_board()
 	return s
 
 
-## Sign-in from anywhere, with no run to send. Signed in already: his profile, with Sign out.
-static func open_sign_in(tree: SceneTree) -> ScoreScreens:
+## Sign-in from anywhere, with no run to send. Signed in already: his profile, with Sign out. and_back = it closes as soon as he is signed in (HuntPage).
+static func open_sign_in(tree: SceneTree, and_back := false) -> ScoreScreens:
 	var s := ScoreScreens.new()
+	s._and_back = and_back
 	tree.root.add_child(s)
 	s.closed.connect(s.queue_free)
 	if SuiLink.address() != "":
@@ -133,7 +141,7 @@ func show_run(result: Dictionary) -> void:
 
 func show_board() -> void:
 	_enter("board")
-	_fetch_board()
+	_fetch()
 
 
 func show_profile() -> void:
@@ -277,7 +285,7 @@ func rows() -> Array[Dictionary]:
 				out.append({"name": "Take it", "do": "take"})
 			out.append({"name": "Main menu", "do": "leave"})
 		"board":
-			if SuiLink.available() and SuiLink.address() == "":
+			if SuiLink.available() and (SuiLink.ranked_as() if which == "hunt" else SuiLink.address()) == "":
 				out.append({"name": "Sign in to take part", "do": "sign_in"})
 		"sign_in":
 			if SuiLink.address() != "" and busy == "":
@@ -411,6 +419,9 @@ func _about_game() -> String:
 func _after_sign_in() -> void:
 	var send := _send_after
 	_send_after = false
+	if _and_back:
+		close()
+		return
 	if _trail.is_empty():
 		_go("profile")                                 # opened from a menu: stay, and show who is signed in
 		_fill_profile()
@@ -419,7 +430,7 @@ func _after_sign_in() -> void:
 		return
 	_go(_trail.pop_back())
 	if view == "board":
-		_fetch_board()                                 # so it can mark his own row
+		_fetch()                                       # so it can mark his own row
 	if send:
 		_send()                                        # it is what he signed in for
 
@@ -544,6 +555,38 @@ func _send() -> void:
 		note = SuiLink.words(answer["error"])
 
 
+## What the open tab shows.
+func _fetch() -> void:
+	if which == "hunt":
+		_fetch_hunts()
+	else:
+		_fetch_board()
+
+
+func _fetch_hunts() -> void:
+	hunts_state = "loading"
+	var answer := await SuiLink.fetch_hunt()
+	if not is_inside_tree():
+		return
+	if answer["ok"]:
+		hunts = answer["data"]["entries"]
+		own_hunt = answer["data"]["you"]
+		hunts_state = "ready"
+	else:
+		hunts_state = SuiLink.words(answer["error"])
+
+
+## The other tab. What is there already stays; what is missing, or went wrong, is fetched.
+func _turn_to(tab: String) -> void:
+	if tab == which:
+		return
+	which = tab
+	focus = 0
+	Sound.menu("ui_move")
+	if not (hunts_state if tab == "hunt" else board_state) in ["ready", "loading"]:
+		_fetch()
+
+
 func _fetch_board() -> void:
 	board_state = "loading"
 	var answer := await SuiLink.board()
@@ -573,6 +616,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif on_face and (event.is_action_pressed("ui_right") or event.is_action_pressed("move_right")):
 		Sound.menu("ui_move")
 		_next_face(1)
+	elif view == "board" and (PauseMenu._tab_step(event) != 0 or ["ui_left", "ui_right", "move_left", "move_right"].any(func(a: String) -> bool: return event.is_action_pressed(a))):
+		_turn_to("canyon" if which == "hunt" else "hunt")
 	elif event.is_action_pressed("pause") or PauseMenu.is_back(event):
 		back()
 	elif n > 0 and (event.is_action_pressed("ui_up") or event.is_action_pressed("move_up")):
@@ -601,6 +646,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				activate()
 			elif hit == "back":
 				back()
+			elif hit.begins_with("tab:"):
+				_turn_to(hit.get_slice(":", 1))
 			elif hit.begins_with("face:") and busy == "":
 				Sound.menu("ui_move")
 				draft_face = int(hit.get_slice(":", 1))
@@ -791,28 +838,36 @@ func _draw_board(s: Vector2) -> void:
 	var step := 40.0
 	var top := maxf(roundf((s.y - 130.0 - step * 10.0) * 0.5) - 24.0, 20.0)
 	_text(Vector2(75, top + 35), "Community leaderboard", 32)
-	var under := "Survival. One best run for each player. Scores come from the players' own browsers, so they are not checked."
+	_draw_tabs(Vector2(s.x - 75.0, top + 26))
+	var hunt := which == "hunt"
+	var under := "Survival in the canyon. One best run for each player. Scores come from the players' own browsers, so they are not checked."
+	if hunt:
+		under = "The hunt. One best hunt for each player. Our server keeps the time too, so none of them is longer than it really was."
 	_text(Vector2(75, top + 66), under, 17, Color(PauseMenu.CREAM, 0.75))
 	_canvas.draw_line(Vector2(75, top + 80), Vector2(s.x - 75, top + 80), Color(PauseMenu.CREAM, 0.22), 1.0)
 	_draw_board_button(s)
-	if board_state != "ready":
-		_words(Vector2(75, top + 124), "Fetching the board" + ".".repeat(1 + int(_t * 2.0) % 3) if board_state == "loading" else board_state, 560)
+	var state := hunts_state if hunt else board_state
+	var list := hunts if hunt else entries
+	if state != "ready":
+		_words(Vector2(75, top + 124), "Fetching the board" + ".".repeat(1 + int(_t * 2.0) % 3) if state == "loading" else state, 560)
 		return
-	if entries.is_empty():
-		_words(Vector2(75, top + 124), "Nobody is on it yet. The first run takes the top.", 560)
+	if list.is_empty():
+		_words(Vector2(75, top + 124), "Nobody is on it yet. The first %s takes the top." % ("hunt" if hunt else "run"), 560)
 		return
 	var gap := 50.0
 	var w := (s.x - 150.0 - gap) * 0.5
 	var dim := Color(PauseMenu.CREAM, 0.65)
-	for col in (1 if entries.size() <= 10 else 2):
+	for col in (1 if list.size() <= 10 else 2):
 		var x := 75.0 + col * (w + gap)
 		_right(x + w - 116, top + 104, "Wave", 16, dim)      # where he fell, as on the "You died" card
-		_right(x + w - 16, top + 104, "Score", 16, dim)
+		_right(x + w - 16, top + 104, "Time" if hunt else "Score", 16, dim)
+		if hunt:
+			_right(x + w - 168, top + 104, "Level", 16, dim)  # Lofi's
 		for i in 10:
 			var k := col * 10 + i
-			if k >= entries.size():
+			if k >= list.size():
 				break
-			var e := entries[k]
+			var e := list[k]
 			var y := top + 134.0 + i * step
 			var ink := PauseMenu.CREAM
 			if e["you"]:
@@ -825,15 +880,51 @@ func _draw_board(s: Vector2) -> void:
 			var player: String = e["name"] if e["name"] != "" else e["short"]
 			_text(Vector2(x + 96, y), player, 20, ink)
 			var more: String = "You" if e["you"] else (e["short"] if e["name"] != "" else "")   # names can be taken twice, addresses can't
-			_text(Vector2(x + 96 + _width(player, 20) + 12, y), more, 20 if e["you"] else 15, ink if e["you"] else dim)
+			var from := x + 96 + _width(player, 20) + 12
+			if not hunt or from + _width(more, 20 if e["you"] else 15) < x + w - 198:       # (a long name leaves no room beside the level)
+				_text(Vector2(from, y), more, 20 if e["you"] else 15, ink if e["you"] else dim)
 			_right(x + w - 116, y, commas(e["wave"]), 20, ink)
-			_right(x + w - 16, y, commas(e["score"]), 20, ink)
+			_right(x + w - 16, y, Hunt.clock(e["ms"] / 1000.0) if hunt else commas(e["score"]), 20, ink)
+			if hunt:
+				_right(x + w - 168, y, str(e["level"]), 20, ink)
+
+
+## The two tabs, at the right end of the title's line: the open one on the plate, as in the game menu, and the keys that change it on both sides.
+func _draw_tabs(right: Vector2) -> void:
+	var pad := InputDevice.scheme() == "pad"
+	var h := 44.0 if _touch() else 34.0
+	var x := right.x
+	if not _touch():
+		x = _tag(x, right.y, "RB" if pad else "E") - 12.0
+	for t: Array in [["hunt", "The hunt"], ["canyon", "The canyon"]]:
+		var w := _width(t[1], 21) + 48.0
+		var r := Rect2(x - w, right.y - h * 0.5, w, h)
+		var on: bool = t[0] == which
+		if on:
+			_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
+			_plate(r, Color.WHITE)
+		_text(Vector2(r.position.x + 24, right.y + 7), t[1], 21, PauseMenu.GOLD if on else Color(PauseMenu.CREAM, 0.8))
+		_hits.append({"r": r.grow(4), "do": "tab:" + str(t[0])})
+		x -= w + 6.0
+	if not _touch():
+		_tag(x - 6.0, right.y, "LB" if pad else "Q")
+
+
+## A key's tag that ends at x. Returns where it begins.
+func _tag(x: float, y: float, key: String) -> float:
+	var w := maxf(_width(key, 16) + 18.0, PauseMenu.TAG_H)
+	_plate(Rect2(x - w, y - PauseMenu.TAG_H * 0.5, w, PauseMenu.TAG_H), Color.WHITE)
+	_canvas.draw_string(_font, Vector2(x - w, y + 5.5), key, HORIZONTAL_ALIGNMENT_CENTER, w, 16, PauseMenu.CREAM)
+	return x - w
 
 
 ## Bottom left of the board: sign in, or who is signed in. (No Sign out here: a habitual Enter would do it.)
 func _draw_board_button(s: Vector2) -> void:
-	if SuiLink.address() != "":
-		_text(Vector2(75, s.y - 42.0), _who(), 18, Color(PauseMenu.CREAM, 0.75))
+	var about := _who() if SuiLink.address() != "" else ""
+	if which == "hunt" and hunts_state == "ready" and not own_hunt.is_empty() and not hunts.any(func(e: Dictionary) -> bool: return e["you"]):      # not among those above
+		about = "%sYou are number %d with %s." % [about + ". " if about != "" else "", own_hunt["rank"], Hunt.clock(own_hunt["ms"] / 1000.0)]
+	if about != "":
+		_text(Vector2(75, s.y - 42.0), about, 18, Color(PauseMenu.CREAM, 0.75))
 	var list := rows()
 	if list.is_empty():
 		return
@@ -869,11 +960,7 @@ func _draw_hints(s: Vector2) -> void:
 
 ## Words and a key tag, ending at `x`. Returns where they start.
 func _hint(x: float, y: float, words: String, key: String) -> float:
-	var w := maxf(_width(key, 16) + 18.0, PauseMenu.TAG_H)
-	var r := Rect2(x - w, y - PauseMenu.TAG_H * 0.5, w, PauseMenu.TAG_H)
-	_plate(r, Color.WHITE)
-	_canvas.draw_string(_font, Vector2(r.position.x, y + 5.5), key, HORIZONTAL_ALIGNMENT_CENTER, w, 16, PauseMenu.CREAM)
-	var at := x - w - 8 - _width(words, 19)
+	var at := _tag(x, y, key) - 8 - _width(words, 19)
 	_text(Vector2(at, y + 6.5), words, 19)
 	return at
 

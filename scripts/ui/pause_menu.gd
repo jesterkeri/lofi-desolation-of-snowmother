@@ -531,7 +531,7 @@ func _hit_at(at: Vector2) -> String:
 
 
 ## Q / E or the controller's LB / RB switch tabs.
-func _tab_step(event: InputEvent) -> int:
+static func _tab_step(event: InputEvent) -> int:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).physical_keycode:
 			KEY_Q:
