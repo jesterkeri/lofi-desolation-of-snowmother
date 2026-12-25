@@ -108,5 +108,6 @@ The sound effects are layered from free recordings, all CC0 1.0 or public domain
 - "Camel groans" by craigsmith, CC0, https://freesound.org/s/437937/
 - "Grizzly vocalizations" by NPS / Dan Bergum, public domain, https://www.nps.gov/yell/learn/photosmultimedia/grizzlysounds.htm
 - "Storm wind lashing snow" by TRP, CC0, https://freesound.org/s/574552/
+- "forest light wind through bare trees winter" by kyles, CC0, https://freesound.org/s/637566/
 - "Campfire" by kyles, CC0, https://freesound.org/s/453784/
 - "Small brook" by gis_sweden, CC0, https://freesound.org/s/425141/

@@ -14,6 +14,7 @@ import { Transaction } from '@mysten/sui/transactions';
 import { formatAddress, normalizeSuiAddress } from '@mysten/sui/utils';
 import { getWallets, signTransaction } from '@mysten/wallet-standard';
 import { profileText } from './lib/profile_text.js';
+import { saveText } from './lib/save_text.js';
 import { rememberedAccounts, stillSignedIn } from './session.js';
 
 // Public values, safe in the repo and in the page. Empty = not set up yet.
@@ -132,7 +133,12 @@ async function remember() {
 	for (const wallet of usableWallets().filter(isEnokiWallet)) {
 		const accounts = await rememberedAccounts(wallet);
 		if (connection) return; // signed in by hand meanwhile
-		if (accounts.length > 0) return setConnection(wallet, accounts);
+		if (accounts.length > 0) {
+			setConnection(wallet, accounts);
+			// (somebody who signed in before the game kept saves, or whose browser has lost the cookie)
+			for (let i = 0; i < 120 && !window.LofiSave; i += 1) await new Promise((ok) => setTimeout(ok, 500));
+			return keepGame();
+		}
 	}
 }
 
@@ -239,6 +245,28 @@ async function saveProfile(name, face) {
 	return post('/api/profile', { address: player, name, face, at, signature });
 }
 
+// --- The saved game goes with the profile (lib/saves.js; what happens with it on the page../tools/web/index.save.js) ------------
+
+/** The player signs once in this browser that it is theirs. A wallet asks them, Google doesn't. After that a cookie knows it, also when the sign-in itself has run out. */
+async function keepGame() {
+	if (!connection) throw new BridgeError('not_signed_in');
+	const save = window.LofiSave;
+	const { wallet, account } = connection;
+	const player = address();
+	if (!save?.server() || save.whose() === player) return {};
+	await mustStillBeSignedIn(wallet);
+	const sign = wallet.features['sui:signPersonalMessage'];
+	if (!sign) throw new BridgeError('wallet_cannot_sign');
+	const at = save.time();
+	const { signature } = await sign.signPersonalMessage({ account, chain, message: new TextEncoder().encode(saveText({ address: player, at })) });
+	try {
+		await save.signIn({ address: player, at, signature });
+	} catch (error) {
+		throw new BridgeError(error?.code ?? 'offline');
+	}
+	return {};
+}
+
 // --- Reading ------------------------------------------------------------------------------------------------------
 
 async function readLeaderboard() {
@@ -312,9 +340,17 @@ const api = {
 
 	signOut(callback) {
 		reply(callback, async () => {
-			await disconnect()?.wallet.features['standard:disconnect']?.disconnect();
+			const old = disconnect();
+			// (the saved game stays in this browser, and the profile's own copy on the server)
+			await window.LofiSave?.signOut().catch((error) => console.warn('LofiSui:', error));
+			await old?.wallet.features['standard:disconnect']?.disconnect();
 			return {};
 		});
+	},
+
+	/** The saved game goes with the profile from now on, and one played elsewhere comes here. A wallet asks the player, Google doesn't. Data: {}. */
+	keepGame(callback) {
+		reply(callback, keepGame);
 	},
 
 	/** The signed-in address, or "" for a guest. */

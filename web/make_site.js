@@ -56,6 +56,8 @@ html = html.replace('</head>', `${card.trimStart()}\n\t</head>`);
 // What a search engine shows for it, and which address is the real one.
 const ABOUT = 'A free action game in your browser. You are Lofi the Yeti: the ice age is ending, your best friend Ullr wants to freeze the world again, and you have to stop him.';
 html = html.replace('</head>', `\t<meta name="description" content="${ABOUT}">\n\t\t<link rel="canonical" href="${SITE}/">\n\t</head>`);
+// The page's saved games have a server here (tools/web/index.save.js); the plain export has none.
+html = html.replace('</head>', '\t<meta name="lofi-server" content="yes">\n\t</head>');
 html = html.replace('</head>', '\t<script src="challenge.js"></script>\n\t\t<script src="play_count.js"></script>\n\t\t<script src="sui_bridge.bundle.js"></script>\n\t</head>');
 await writeFile(page, html);
 

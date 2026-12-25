@@ -7,7 +7,7 @@ extends RefCounted
 static var told := 0                            ## (for the tests)
 
 
-## In the yard, or in the hunt.
+## In the canyon, or in the hunt.
 static func run_started() -> void:
 	told += 1
 	var page := SuiLink.on_page("LofiPlay")

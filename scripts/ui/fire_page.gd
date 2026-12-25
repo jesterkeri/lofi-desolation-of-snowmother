@@ -40,11 +40,22 @@ func items() -> Array:
 	Growth.level += 1
 	var then := Growth.lofi_health(full)
 	Growth.level -= 1
-	up["text"] = "From level %d to level %d: health %d instead of %d, and harder blows. " % [Growth.level, Growth.level + 1, then, now]
+	up["text"] = "From level %d to level %d: health %d instead of %d, and harder blows. " % [Growth.level, Growth.level + 1, then, now] + _abilities()
 	up["text"] += "You have %d mork." % Growth.learned if Growth.ready() else "You have %d of the %d mork. Everyone you beat gives you some." % [Growth.learned, Growth.needed()]
 	up["text"] += " When you level up, everyone you have beaten is back."
 	up["off"] = not Growth.ready()
 	return [rest, up, go]
+
+
+## What the next level does for those he has bought.
+func _abilities() -> String:
+	var out := ""
+	var next := Growth.level + 1
+	if Vines.known():
+		out += "Vines hold %s seconds, ready after %s. " % [secs(Vines.holds(next)), secs(story.lofi.vines_wait(next))]
+	if Tornado.known():
+		out += "The tornado lasts %s seconds, ready after %s. " % [secs(Tornado.lasts(next)), secs(story.lofi.tornado_wait(next))]
+	return out
 
 
 func activate() -> void:

@@ -107,6 +107,15 @@ static func sign_in(id: String) -> Dictionary:
 			_pretend.sign_in(id, r.from_page))
 
 
+## His saved game goes with the profile from now on (SaveLink). Google signs for that without a word, a wallet asks him.
+static func keep_game() -> Dictionary:
+	return await _ask(120.0, func(r: Reply) -> void:
+		if _page():
+			_js.keepGame(r.callback)
+		else:
+			_pretend.keep_game(r.from_page))
+
+
 static func sign_out() -> Dictionary:
 	me = {}
 	return await _ask(15.0, func(r: Reply) -> void:

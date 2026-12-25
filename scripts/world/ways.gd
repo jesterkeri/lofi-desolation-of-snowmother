@@ -2,7 +2,7 @@ class_name Ways
 extends RefCounted
 ## The way to Lofi for whoever hunts him in the open land: round a rock spire, not against it. The floor is known as a net of spots 80 px
 ## apart (data/levels/ways.json, made by tools/art/make_ways.py from the level's finished walls), so nothing has to be felt out while
-## playing. Survival's yard has its own (Survival._show_the_way).
+## playing. Survival's canyon has its own (Survival._show_the_way).
 ##   Ways.show(enemies, lofi) sets each one's `detour`: where to run first, or Vector2.INF when it can run straight at him
 
 const FILE := "res://data/levels/ways.json"
@@ -13,6 +13,8 @@ static var _from := Vector2.ZERO
 static var _w := 0
 static var _h := 0
 static var _free := PackedByteArray()
+static var _big_bits := PackedByteArray()
+static var _wide_bits := PackedByteArray()
 static var _links := {}                             ## spot -> the ones it leads to through a pass that is too narrow for the net (the forest's mouth)
 static var _goal := -1
 static var _far := PackedInt32Array()               ## for every spot: steps to the goal, 99999 = not looked at yet
@@ -26,6 +28,8 @@ static func _read() -> bool:
 		_step = float(d["step"])
 		_from = Vector2(d["x"], d["y"])
 		_free = Marshalls.base64_to_raw(d["free"])
+		_big_bits = Marshalls.base64_to_raw(d.get("big", ""))
+		_wide_bits = Marshalls.base64_to_raw(d.get("wide", ""))
 		_h = int(d["h"])
 		_w = int(d["w"])
 		for l: Array in d.get("links", []):
@@ -216,3 +220,163 @@ static func show(enemies: Array, lofi: Node2D) -> void:
 				break
 			at = next
 		e.set("detour", _at(at))
+
+
+# --- for a mammoth ---------------------------------------------------------------------------------------------------------
+# It needs far more room. "Big" are the spots where it can walk on between two rocks, "wide" those where it can also turn round (tools/art/make_ways.py). All of them that
+# hang together are a field: the open land is one, the snowfield and the hunter's camp have a small one each. The forest is too narrow for it.
+
+static var _field := PackedByteArray()              ## for every spot of the net the number of its field, 0 = too narrow
+static var _fields := {}                            ## number -> its spots
+static var _grid: AStarGrid2D                       ## the way over them, rather where it is wide
+static var _shut := {}                              ## spots that are open water by now (IcePatch) -> the field they belonged to
+
+
+## Works the fields out, once (some milliseconds: Hunt does it long before the first of them comes).
+static func fields() -> Array:
+	if _fields.is_empty() and _read() and not _big_bits.is_empty():
+		_field.resize(_w * _h)
+		_field.fill(0)
+		_grid = AStarGrid2D.new()
+		_grid.region = Rect2i(0, 0, _w, _h)
+		_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_grid.update()
+		_grid.fill_solid_region(_grid.region, true)
+		for start in _w * _h:
+			if _field[start] != 0 or not _bit(_big_bits, start):
+				continue
+			var n := _fields.size() + 1
+			var spots := PackedInt32Array([start])
+			_field[start] = n
+			var k := 0
+			while k < spots.size():
+				var i := spots[k]
+				k += 1
+				var c := Vector2i(i % _w, floori(float(i) / _w))
+				_grid.set_point_solid(c, false)
+				if not _bit(_wide_bits, i):
+					_grid.set_point_weight_scale(c, 3.0)
+				for d in [1, -1, _w, -_w]:
+					var o: int = i + d
+					if o >= 0 and o < _field.size() and _field[o] == 0 and _bit(_big_bits, o) and (absi(d) > 1 or floori(float(o) / _w) == c.y):
+						_field[o] = n
+						spots.append(o)
+			_fields[n] = spots
+		for k: int in _shut.keys():                     # (the ice may have gone before the first mammoth came)
+			_close(k)
+	return _fields.keys()
+
+
+static func _bit(bits: PackedByteArray, i: int) -> bool:
+	return (bits[i >> 3] >> (7 - (i & 7))) & 1 == 1
+
+
+static func _index(p: Vector2) -> int:
+	var c := Vector2i(((p - _from) / _step).round())
+	return c.y * _w + c.x if c.x >= 0 and c.y >= 0 and c.x < _w and c.y < _h else -1
+
+
+## The number of the field this place belongs to, 0 = no room for a mammoth here.
+static func field_at(p: Vector2) -> int:
+	var i := _index(p) if not fields().is_empty() else -1
+	return _field[i] if i >= 0 else 0
+
+
+## Can it turn round here?
+static func wide_at(p: Vector2) -> bool:
+	return field_at(p) > 0 and _bit(_wide_bits, _index(p))
+
+
+## The nearest place with room for it, in this field (0 = in any). Vector2.INF = there is none.
+static func room_near(p: Vector2, field := 0) -> Vector2:
+	if fields().is_empty():
+		return Vector2.INF
+	var c := Vector2i(((p - _from) / _step).round())
+	var best := Vector2.INF
+	var near := INF
+	for ring in 14:                                     # outwards, ring by ring; up and down the screen counts double
+		for y in range(maxi(c.y - ring, 0), mini(c.y + ring, _h - 1) + 1):
+			var edge := absi(y - c.y) == ring
+			for x in (range(maxi(c.x - ring, 0), mini(c.x + ring, _w - 1) + 1) if edge else [c.x - ring, c.x + ring]):
+				if x < 0 or x >= _w or _field[y * _w + x] == 0 or field > 0 and _field[y * _w + x] != field:
+					continue
+				var to := _at(y * _w + x) - p
+				var d := Vector2(to.x, to.y * 2.0).length()
+				if d < near:
+					near = d
+					best = _at(y * _w + x)
+		if near < ring * _step:
+			return best
+	if best.is_finite():
+		return best
+	for f: int in _fields:                              # far from any of them
+		if field > 0 and f != field:
+			continue
+		for i: int in _fields[f]:
+			if _field[i] != f:
+				continue
+			var to := _at(i) - p
+			var d := Vector2(to.x, to.y * 2.0).length()
+			if d < near:
+				near = d
+				best = _at(i)
+	return best
+
+
+## Every place in a field where it can turn round.
+static func wide_spots(field: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	fields()
+	for i: int in _fields.get(field, PackedInt32Array()):
+		if _bit(_wide_bits, i) and _field[i] == field:
+			out.append(_at(i))
+	return out
+
+
+## Room for it all along the straight line between two places?
+static func big_line(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 50.0)
+	for k in n + 1:
+		if field_at(a.lerp(b, float(k) / maxi(n, 1))) == 0:
+			return false
+	return true
+
+
+## The ice has gone there: a mammoth walks round it, too, with some room between. (`spots` as in _free.)
+static func shut_big(spots: PackedInt32Array) -> void:
+	for i in spots:
+		for d in [0, 1, -1, _w, -_w]:
+			var k: int = i + d
+			if k < 0 or k >= _w * _h or _shut.has(k):
+				continue
+			_shut[k] = _field[k] if not _field.is_empty() else 0
+			_close(k)
+
+
+static func _close(k: int) -> void:
+	if not _field.is_empty() and _field[k] > 0:
+		_shut[k] = _field[k]
+		_field[k] = 0
+		@warning_ignore("integer_division")
+		_grid.set_point_solid(Vector2i(k % _w, k / _w), true)
+
+
+static func open_big() -> void:
+	for k: int in _shut:
+		if int(_shut[k]) > 0 and not _field.is_empty():
+			_field[k] = _shut[k]
+			@warning_ignore("integer_division")
+			_grid.set_point_solid(Vector2i(k % _w, k / _w), false)
+	_shut.clear()
+
+
+## Its way from one place to another round the rocks, spot by spot; empty = there is none.
+static func big_way(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if field_at(a) == 0 or field_at(a) != field_at(b):
+		return out
+	var i := _index(a)
+	var j := _index(b)
+	for c in _grid.get_id_path(Vector2i(i % _w, floori(float(i) / _w)), Vector2i(j % _w, floori(float(j) / _w))):
+		out.append(_from + Vector2(c) * _step)
+	return out

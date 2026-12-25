@@ -15,6 +15,7 @@ var _at := Vector2.ZERO                 ## where he throws it
 func _init() -> void:
 	super()
 	who = "hunter_spear"
+	kind = "spearman"
 	weapon = "spear"
 	max_hp = 4
 	damage = 10

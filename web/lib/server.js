@@ -182,8 +182,8 @@ export function hashIp(config, request) {
 
 // --- Requests ----------------------------------------------------------------------------------------------------
 
-export async function readBody(request, max) {
-	// Only our own page. This stops other websites, not scripts: the caps are what limit those.
+/** Only our own page. This stops other websites, not scripts: the caps are what limit those. */
+export function ourPage(request) {
 	const origin = request.headers.get('origin');
 	const host = request.headers.get('host');
 	let from = '';
@@ -193,6 +193,10 @@ export async function readBody(request, max) {
 		// left empty: refused below
 	}
 	if (!host || from !== host) throw new Refusal(403, 'wrong_origin');
+}
+
+export async function readBody(request, max) {
+	ourPage(request);
 	const text = await request.text();
 	if (text.length > max) throw new Refusal(413, 'too_big');
 	try {
@@ -204,18 +208,20 @@ export async function readBody(request, max) {
 	throw new Refusal(400, 'bad_json');
 }
 
-const json = (status, body) =>
+const json = (status, body, more) =>
 	new Response(JSON.stringify(body), {
 		status,
-		headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+		headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...more },
 	});
 
+/** `work` gets what goes into the log, and more headers for a good answer (a cookie), which never do. */
 export async function answer(name, work, failed = 'sponsor_failed') {
 	const log = { at: name };
+	const headers = {};
 	try {
-		const body = await work(log);
+		const body = await work(log, headers);
 		console.log(JSON.stringify({ ...log, result: 'ok' }));
-		return json(200, body);
+		return json(200, body, headers);
 	} catch (error) {
 		const refused = error instanceof Refusal;
 		// Enoki's error says why in `code` (EnokiClientError). The message never goes to the browser.

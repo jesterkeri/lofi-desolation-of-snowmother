@@ -24,6 +24,14 @@ func sign_in(id: String, back: Callable) -> void:
 		return {"address": address})
 
 
+var kept := 0                               ## how often a game was to go with the profile
+
+func keep_game(back: Callable) -> void:
+	_answer(back, func() -> Dictionary:
+		kept += 1
+		return {})
+
+
 func sign_out(back: Callable) -> void:
 	address = ""
 	_answer(back, func() -> Dictionary: return {})

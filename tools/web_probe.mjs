@@ -19,6 +19,7 @@
 //                (--url=...?weak=1: one blow is enough, and it goes on to the last page and the menu)
 //        roll a dodge roll on the snowfield, and a flash step from the same spot
 //        fight starts on the road before the wolves and measures frames while they come
+//        tornado he lets the tornado loose on the wolves in the forest: how long does a frame take while it spins? Four pictures of it
 //        boot where the time goes until the menu is there ("args":["--verbose"] in the page tells more). --shaders: what each one costs
 //        land runs from the hunter's camp out into the open land and lists every frame that took long: does new land hold the game up?
 //        music which song plays in the menu, the village, on the road, with the wolves and in survival, how loud, and how it goes over
@@ -28,7 +29,7 @@
 //        watch a place for some seconds, a picture every half second: --at=5080,1560 --shots=16 (--every=400 ms)
 //        first what somebody sees who starts a new game for the first time
 //        memory what the page holds in memory, piece by piece, from the loading screen to the forest and the wolves (an iPhone closes a page at
-//                about 1.5 GB, older ones earlier): node tools/web_probe.mjs memory --iphone
+//                about 1.5 GB, older ones earlier): node tools/web_probe.mjs memory --iphone (--hunt: in the hunt instead of the story)
 //        fill phones: the "Full screen" button on the first screen, in the menus and not while he plays; with --iphone the browser can't do it, and it says how
 //        twice a second visit: does anything come over the network again? Then as if the phone had just closed the page: does it come back lighter?
 //        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
@@ -51,6 +52,8 @@ const PHONE = IPAD || IPHONE || args.includes('--phone');
 const BYPAD = args.includes('--pad');
 const SLOW = Number(opt('slow', 1));
 const URL_ = opt('url', 'http://localhost:4341/');
+// Survival opens only after the story. These begin there, so their browser is let in the way a judge is (--shut: not).
+const LET_IN = ['wave', 'again', 'hunt', 'music', 'fight', 'soak'].includes(what) && !args.includes('--shut');
 const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
 const TAG = `web_${what}${PHONE ? '_phone' : ''}`;
 const W = IPAD ? 1180 : PHONE ? 844 : 1600;
@@ -157,11 +160,11 @@ if (PHONE) {
 	else await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', platform: 'Android' });
 }
 // --no=late_title: that file never arrives (what does it cost?)
-// On the live site a test is not a player: the counter (web/public/play_count.js) is never told.
+// On the live site a test is not a player: the counter (web/public/play_count.js) is never told, and no saved game of ours fills the store.
 const away = !/localhost|127\.0\.0\.1/.test(URL_);
 if (opt('no', '') || away) {
 	await send('Network.enable');
-	await send('Network.setBlockedURLs', { urls: [...(opt('no', '') ? [`*${opt('no', '')}*`] : []), ...(away ? ['*/api/play*'] : [])] });
+	await send('Network.setBlockedURLs', { urls: [...(opt('no', '') ? [`*${opt('no', '')}*`] : []), ...(away ? ['*/api/play*', '*/api/save*'] : [])] });
 }
 if (what === 'cost') {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -204,6 +207,7 @@ if (BYPAD || ['pad', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
 		window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
 		navigator.getGamepads = () => [window.__pad, null, null, null];` });
 }
+if (LET_IN) await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('lofi-survival', 'open'); } catch {}" });
 // how long the game works on each frame, and how far apart the frames are
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.requestAnimationFrame.bind(window); window.__f = []; window.requestAnimationFrame = (cb) => real((t) => { const a = performance.now(); cb(t); __f.push([t, performance.now() - a]); if (__f.length > 6000) __f.shift(); }); })()` });
 
@@ -445,7 +449,7 @@ try {
 			const { processInfo } = await send('SystemInfo.getProcessInfo');
 			session = keep;
 			const ids = processInfo.filter((p) => ['renderer', 'GPU'].includes(p.type));
-			const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${ids.map((p) => p.id).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.PrivateMemorySize64)" }`]).toString().trim().split(/\r?\n/).map((l) => l.split(' ').map(Number));
+			const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${ids.map((p) => p.id).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.PrivateMemorySize64)" }; exit 0`]).toString().trim().split(/\r?\n/).map((l) => l.split(' ').map(Number));
 			const of = (kind) => Math.max(0, ...out.filter(([id]) => ids.find((p) => p.id === id)?.type === kind).map(([, n]) => n));
 			return [of('renderer'), of('GPU')];
 		};
@@ -473,13 +477,24 @@ try {
 		await press(W / 2, H / 2);
 		await wait(3000);
 		await tell('main menu', true);
-		await newGame();
-		await wait(4000);
-		await tell('in the village', true);
-		for (let i = 0; i < 40 && !(await js("['late_open.pck', 'late_turns.pck'].every((n) => LofiLoader.progress(n) === 1)", false)); i++) await wait(1000);
-		await wait(1500);
-		await tell('everything has come in', true);
-		await picture('1');
+		if (args.includes('--hunt')) {                           // with the mammoths: --url=http://localhost:4341/?wave=19&level=30
+			await press(...word(1, 4));
+			await wait(350);
+			await press(...word(1, 3));
+			for (let i = 1; i <= 8; i += 1) {
+				await wait(7000);
+				await tell(`hunted for ${i * 7} s`, i === 8);
+			}
+			await picture('hunt');
+		} else {
+			await newGame();
+			await wait(4000);
+			await tell('in the village', true);
+			for (let i = 0; i < 40 && !(await js("['late_open.pck', 'late_turns.pck'].every((n) => LofiLoader.progress(n) === 1)", false)); i++) await wait(1000);
+			await wait(1500);
+			await tell('everything has come in', true);
+			await picture('1');
+		}
 	}
 	if (what === 'menu') {
 		await start(URL_);
@@ -550,7 +565,7 @@ try {
 			await picture(`${about}_after`);
 		}
 	}
-	const survival = async (which = 0) => {                  // Survival, and there the yard (0) or the hunt (1)
+	const survival = async (which = 0) => {                  // Survival, and there the canyon (0) or the hunt (1)
 		await press(...word(1, 4));
 		await wait(350);
 		await press(...word(which, 3));
@@ -816,6 +831,7 @@ try {
 			await push(Math.cos(i * 0.9), Math.sin(i * 0.9));
 			await hit(2, 60);
 			if (i % 14 === 13) await picture(`7_fight_${(i + 1) / 14}`);
+			if (URL_.includes('weak=1') && i % 3 === 2 && (await song()).want !== 'boss') break;      // (it is down: from here on nothing may be pressed)
 		}
 		await push(0, 0);
 		await tell('the fight');
@@ -1115,6 +1131,20 @@ try {
 			console.log(`  ${g[2].toFixed(1)} s: ${g[0].toFixed(0)} ms (the game's own work before it ${g[1].toFixed(0)})${basis ? `, unpacking sheets ${basis} ms` : ''}: ${files.slice(0, 9).join(' ')}${files.length > 9 ? ` and ${files.length - 9} more` : ''} ${in_it.filter((s) => s.startsWith('LAND')).join(' ')}`);
 		}
 		await picture('there');
+	}
+	if (what === 'tornado') {
+		await start(`${URL_}?at=6900,1150&hour=${opt('hour', '12')}&level=${opt('level', '8')}&own=vine,tornado`);
+		await wait(2500);
+		await frames('before it', 3);
+		if (PHONE) await press(W - 81, 154); // (its button, where it stands on a phone of this size)
+		else await key('t', 'KeyT', 84);
+		const spins = frames('while it spins', 7);
+		for (let i = 1; i <= 4; i += 1) {
+			await wait(1300);
+			await picture(String(i));
+		}
+		await spins;
+		await frames('afterwards', 3);
 	}
 	if (what === 'fight') {
 		await start(`${URL_}?at=6900,1150`);

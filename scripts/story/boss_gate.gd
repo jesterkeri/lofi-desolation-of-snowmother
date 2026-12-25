@@ -52,20 +52,9 @@ func _ready() -> void:
 	land.z_index = -7
 	story.room.add_child.call_deferred(land)
 	walls = _points(d["walk"])
-	var body := StaticBody2D.new()
-	body.name = "ArenaWalls"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var rim := CollisionPolygon2D.new()
-	rim.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
-	rim.polygon = walls
-	body.add_child(rim)
 	for h: Array in d.get("holes", []):
-		var stone := CollisionPolygon2D.new()
-		stone.polygon = _points(h)
-		stones.append(stone.polygon)
-		body.add_child(stone)
-	story.world.add_child.call_deferred(body)
+		stones.append(_points(h))
+	story.world.add_child.call_deferred(solid(walls, stones))
 	spot = _spot(Vector2.ZERO, "Go in", Vector2(0, -150))
 	spot.used.connect(enter)
 	out = _spot(inside - position, "Go back", Vector2(0, -210))
@@ -106,6 +95,23 @@ func _spot(at: Vector2, word: String, over: Vector2) -> TalkSpot:
 	s.word = word
 	add_child(s)
 	return s
+
+
+## What is solid in the canyon: the foot of its rocks, all the way round, and what lies about in there. (Survival is played in the same one.)
+static func solid(foot: PackedVector2Array, lying: Array[PackedVector2Array]) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.name = "ArenaWalls"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var rim := CollisionPolygon2D.new()
+	rim.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
+	rim.polygon = foot
+	body.add_child(rim)
+	for s in lying:
+		var stone := CollisionPolygon2D.new()
+		stone.polygon = s
+		body.add_child(stone)
+	return body
 
 
 static func _points(a: Array) -> PackedVector2Array:

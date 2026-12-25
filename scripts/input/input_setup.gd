@@ -3,8 +3,8 @@ class_name InputSetup
 ## project.godot). Kept in code so they are easy to read and change.
 ##
 ## Controller: left stick or d-pad moves (any push runs at full pace, like Hades; no walk),
-##   L3 (click the stick) sprints until you stop, X attacks, B rolls, A or RB flash steps, LB calls the vines, RT drinks from the flask. In menus A chooses and B goes back.
-## Keyboard extra: hold Shift to sprint. Space rolls, Q (or K) flash steps, F drinks from the flask.
+##   L3 (click the stick) sprints until you stop, X attacks, B rolls, A or RB flash steps, LB calls the vines, LT the tornado, RT drinks from the flask. In menus A chooses and B goes back.
+## Keyboard extra: hold Shift to sprint. Space rolls, Q (or K) flash steps, R calls the vines, T the tornado, F drinks from the flask.
 ## Talk: E (controller Y) next to someone; the same press, J/X/A, Space, Enter or a click moves the talk box on.
 ## Mouse: hold the left button to run to the cursor (a click runs to that spot),
 ##   the right button swings toward it. Space rolls, Q (or K) flash steps, Shift sprints, WASD moves in screen directions.
@@ -34,6 +34,8 @@ static func ensure() -> void:
 	_button("roll", JOY_BUTTON_B)
 	_key("vine", KEY_R)                           # the vine attack, once he has bought it (Vines)
 	_button("vine", JOY_BUTTON_LEFT_SHOULDER)
+	_key("tornado", KEY_T)                        # the tornado, once he has bought it (Tornado)
+	_axis("tornado", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_key("flask", KEY_F)                          # a drink from his flask (Lofi.flasks)
 	_axis("flask", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_mouse("move_mouse", MOUSE_BUTTON_LEFT)       # hold: run to the cursor; a click: run to that spot

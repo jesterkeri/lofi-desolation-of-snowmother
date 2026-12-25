@@ -17,8 +17,10 @@ signal hit_landed(target: Node)
 signal health_changed(hp: int, max_hp: int)
 signal died
 signal drank
+signal poisoned                                  ## the assassin has got his poison into him
+signal out_of_breath                             ## he has sprinted until nothing was left
 
-enum State { IDLE, RUN, ATTACK, FLASH_STEP, DEAD, ROLL, VINE, DRINK }
+enum State { IDLE, RUN, ATTACK, FLASH_STEP, DEAD, ROLL, VINE, TORNADO }
 
 const BLOCKED_BY := 1 | 4  ## world + enemy bodies; the flash step goes through enemies (world only)
 const ISO_Y := 0.5  ## Ground-to-screen squash: a circle on the floor looks this flat on screen.
@@ -65,6 +67,9 @@ const COMBO_2 := [
 const SLASH := preload("res://scripts/fx/slash.gd")
 const BLAST := preload("res://scripts/fx/blast.gd")
 const HEAL := preload("res://scripts/fx/heal_aura.gd")
+const VENOM := preload("res://scripts/fx/venom.gd")
+const MEANT := preload("res://scripts/player/soft_target.gd")
+const VENOM_FOR := 10.0  ## seconds the poison goes on after a cut
 const SLAM_DROP_1 := [15, 23]  ## move 5 of the first combo: the hang (the coil) ends at frame 15, the blade lands on frame 23
 const SLAM_IMPACT_M := 1.15   ## move 5: how far ahead of his feet the blade strikes the ground (metres)
 const TURNS_IN := ["idle", "run", "sprint"]   ## the moves drawn in all 32 directions
@@ -106,6 +111,8 @@ var _atk_step_dist := 0.0       ## ground covered since the last footprint durin
 var _atk_left_foot := true      ## which foot steps next during an attack
 var _atk_last_pos := Vector2.ZERO
 var _lunge := Vector2.ZERO
+var _longer := 1.0              ## how far this move carries him against the drawn way (more, when whoever he means stands a little too far off)
+var meant: MEANT                ## whom his blows are for (soft_target.gd)
 var _moves: Array = COMBO_1                ## COMBO_1 or COMBO_2, whichever is drawn (_ready)
 var _drop: Array = SLAM_DROP_1             ## move 5: [the hang ends, the blade lands], in drawings
 var _slam_carry := 1.0                     ## move 5: the share of its way forward that he takes (less when somebody stands close ahead)
@@ -126,6 +133,7 @@ var sword_drawn := false        ## greatsword in both hands (true) or on his bac
 ## - Controller: twin-stick, the right stick aims (holding it while moving he faces it and side steps or backs off).
 ## Whatever aims (the cursor, the right stick, the phone's aim stick) points his swings and dashes; standing still only
 ## the right stick turns him (tuning.face_cursor_at_rest brings the cursor back for that).
+## With a stick or the keys his blows find whoever the player means by themselves (soft_target.gd). Only his blows: he runs, rolls and dashes where he is told.
 var mouse_aim := false          ## the mouse is the aim device (it moved; a controller or a touch takes over again)
 var touch_mode := false         ## a touch screen is in use: the mouse events browsers make from taps must not steer him
 var mouse_enabled := true       ## false in recorded demos, so the desktop cursor over the window cannot steer him
@@ -146,10 +154,19 @@ var aura: Node2D                 ## the green light round him while he gets heal
 static var flasks_full := 0      ## how many flasks he carries after a rest (the level's data; none in survival) ...
 var flasks := 0                  ## ... and how many are left
 var _thirst := 0.0               ## he has pressed for one in the middle of something: as soon as that is over
+var drinking := false            ## the flask is at his lips. He may run meanwhile
 var _drink_time := 0.0
-var _drunk := false
+var _swing_after := false        ## he has pressed for a strike while he drank: right after it
 var _pour := 0.0                 ## health that is still on its way out of the flask
 var resting := false             ## he rests at a fire or wakes up: nothing moves him (Story)
+var stamina := 100.0             ## what sprints, rolls and flash steps take (tuning.stamina when full)
+var _stamina_wait := 0.0         ## seconds until it begins to come back
+var winded := false              ## he has sprinted himself out: he runs until he has let go and has some of it back, or has all of it
+var refused := 0.0               ## he has just tried something he hadn't the stamina for (the bar flashes)
+var _venom := 0.0                ## seconds the assassin's poison is still in him ...
+var _venom_bite := 0             ## ... what it takes of his health every second ...
+var _venom_next := 0.0           ## ... and how long until it does
+var _venom_show: Node2D
 var _fine_views := false        ## the rig has the eight in-between views
 var _aim_stick := Vector2.ZERO  ## right stick: aims facing and attacks
 var face := ""                  ## expression on the rig's head (see _update_face)
@@ -181,6 +198,7 @@ func _ready() -> void:
 	add_to_group("player")                 # props check whether they hide him (SeeThrough)
 	if tuning == null:
 		tuning = PlayerTuning.new()
+	meant = MEANT.new(self)
 	if second_combo():
 		_moves = COMBO_2
 		SLASH.load_up()
@@ -330,6 +348,11 @@ func _cursor_aims() -> bool:
 	return mouse_aim and _mouse_ok()
 
 
+## The cursor is the boss: no stick aims just now. (Whom he means is then only shown.)
+func cursor_rules() -> bool:
+	return _aim_stick == Vector2.ZERO and _cursor_aims()
+
+
 ## Where the aim device points (screen direction), or ZERO when nothing aims and he faces where he runs. The cursor
 ## right on top of him keeps the facing he has.
 func _aim_device_dir() -> Vector2:
@@ -392,9 +415,13 @@ func _physics_process(delta: float) -> void:
 	_flash_cooldown = maxf(_flash_cooldown - delta, 0.0)
 	_roll_cooldown = maxf(_roll_cooldown - delta, 0.0)
 	_vine_wait = maxf(_vine_wait - delta, 0.0)
+	_tornado_wait = maxf(_tornado_wait - delta, 0.0)
 	_update_hurt_look(delta)
 	_recover(delta)
+	_drink(delta)
 	_pour_in(delta)
+	_suffer(delta)
+	_breathe(delta)
 	if state == State.DEAD:
 		velocity = velocity.move_toward(Vector2.ZERO, tuning.decel * 0.5 * delta)
 		Ground.step(self)
@@ -408,7 +435,7 @@ func _physics_process(delta: float) -> void:
 	var input := _stick_filter(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if input != Vector2.ZERO:
 		input = input.normalized()
-	if _menu_press and not ["attack", "attack_mouse", "move_mouse", "roll", "flash_step", "vine", "flask", "sprint_toggle"].any(
+	if _menu_press and not ["attack", "attack_mouse", "move_mouse", "roll", "flash_step", "vine", "tornado", "flask", "sprint_toggle"].any(
 			func(a: String) -> bool: return InputMap.has_action(a) and Input.is_action_pressed(a)):
 		_menu_press = false
 	_aim_stick = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down") if InputMap.has_action("aim_left") else Vector2.ZERO
@@ -416,21 +443,23 @@ func _physics_process(delta: float) -> void:
 	if _aim_stick != Vector2.ZERO:
 		mouse_aim = false                   # the right stick (or the phone's aim stick) took over
 	input = _click_move(input)              # left button held / clicked: run to the cursor (keys and sticks win)
+	meant.step(input, delta)
 	if _pressed("sprint_toggle"):
 		_sprint_latch = not _sprint_latch
 	if input == Vector2.ZERO:
 		_sprint_latch = false  # stopping ends a controller sprint
 
-	if (DialogueBox.active or resting) and state not in [State.ATTACK, State.FLASH_STEP, State.ROLL, State.VINE, State.DRINK]:
+	if (DialogueBox.active or resting) and state not in [State.ATTACK, State.FLASH_STEP, State.ROLL, State.VINE, State.TORNADO]:
 		# talking: stand still (ease to a stop), no attacks or dashes; the idle keeps breathing
+		_swing_after = false
 		velocity = velocity.move_toward(Vector2.ZERO, tuning.decel * delta)
 		Ground.step(self)
 		_update_state_and_animation()
 		_update_face(delta)
 		return
-	var can_act := state not in [State.ATTACK, State.FLASH_STEP, State.ROLL, State.VINE, State.DRINK]
+	var can_act := state not in [State.ATTACK, State.FLASH_STEP, State.ROLL, State.VINE, State.TORNADO]
 	_thirst = maxf(_thirst - delta, 0.0)
-	if _pressed("flask") and flasks_full > 0:
+	if _pressed("flask") and flasks_full > 0 and not drinking and _pour <= 0.0:      # (twice in a row is once)
 		_thirst = 0.6
 	if state != State.ATTACK:
 		_combo_grace -= delta
@@ -440,28 +469,32 @@ func _physics_process(delta: float) -> void:
 	var attack_pressed := (_pressed("attack") or mouse_attack) and _attacks_in
 	# the roll's button; until its drawings are in, the same press is a flash step, as it was before there was a roll
 	var dodge := _pressed("roll")
-	if state == State.VINE:
-		pass                                 # the sword is on its way into the ground: _process_vines says when he is free again
+	if state == State.VINE or state == State.TORNADO:
+		pass                                 # the sword is on its way into the ground, or he is whirling: _process_vines, _process_tornado say when he is free again
+	elif _pressed("tornado") and state != State.ROLL and state != State.FLASH_STEP and knows_tornado() and _tornado_wait <= 0.0:
+		if mouse_attack or _cursor_aims():
+			mouse_aim = true
+		_goal = Vector2.INF
+		_start_tornado(_at_foe(_attack_dir(input), true))
 	elif _pressed("vine") and state != State.ROLL and state != State.FLASH_STEP and knows_vines() and _vine_wait <= 0.0:
 		if mouse_attack or _cursor_aims():
 			mouse_aim = true
 		_goal = Vector2.INF
-		_start_vines(_attack_dir(input))
+		_start_vines(_at_foe(_attack_dir(input), true))
 	elif dodge and can_roll():
 		if state == State.ROLL and _roll_time < _anim_length("roll") * tuning.roll_cancel:
 			_roll_then = "roll"
-		elif state != State.FLASH_STEP and _roll_cooldown <= 0.0:
+		elif state != State.FLASH_STEP and _roll_cooldown <= 0.0 and _has_stamina(tuning.roll_stamina):
 			_goal = Vector2.INF
 			_start_roll(input)
-	elif (_pressed("flash_step") or (dodge and not can_roll())) and _can_flash_step():
+	elif (_pressed("flash_step") or (dodge and not can_roll())) and _can_flash_step() and _has_stamina(tuning.flash_stamina):
 		var dir := input
 		if dir == Vector2.ZERO and _cursor_aims():
 			dir = _to_cursor().normalized()  # standing still: dash toward the cursor
 		_goal = Vector2.INF                  # a dash ends a click-move; holding the button picks it up again
 		_start_flash_step(dir)
-	elif _thirst > 0.0 and can_act and hp < max_hp and _pour <= 0.0:
+	elif _thirst > 0.0 and can_act and not drinking and hp < max_hp and _pour <= 0.0:
 		_thirst = 0.0
-		_goal = Vector2.INF
 		if flasks > 0:
 			_start_drink()
 		else:
@@ -470,11 +503,16 @@ func _physics_process(delta: float) -> void:
 		_roll_then = "attack"
 	elif attack_pressed and state == State.ATTACK:
 		_combo_queued = true  # buffered: the next move starts when this one allows it
-	elif attack_pressed and can_act:
+	elif (attack_pressed or _swing_after) and can_act:
 		if mouse_attack:
 			mouse_aim = true
-		_goal = Vector2.INF                  # swinging stops a click-move (PoE2: you plant and swing)
-		_start_attack(_attack_dir(input))
+		_swing_after = drinking              # first he drinks, then he swings
+		if not drinking:
+			_goal = Vector2.INF              # swinging stops a click-move (PoE2: you plant and swing)
+			_start_attack(_attack_dir(input))
+	if state not in [State.IDLE, State.RUN]:
+		drinking = false                     # a roll, a flash step, the vines or the tornado: nothing has gone out of the flask yet
+		_swing_after = false
 
 	match state:
 		State.FLASH_STEP:
@@ -483,8 +521,8 @@ func _physics_process(delta: float) -> void:
 			_process_roll(delta, input)
 		State.VINE:
 			_process_vines(delta, input)
-		State.DRINK:
-			_process_drink(delta, input, attack_pressed)
+		State.TORNADO:
+			_process_tornado(delta, input)
 		State.ATTACK:
 			_process_attack(delta, input)
 		_:
@@ -577,10 +615,17 @@ func _play(anim_name: String, blend := -1.0) -> void:
 # --- Moving ---------------------------------------------------------------------------------
 
 func _process_move(delta: float, input: Vector2) -> void:
-	var want_sprint := Input.is_action_pressed("sprint") or _sprint_latch
+	var want_sprint := (Input.is_action_pressed("sprint") or _sprint_latch) and not winded
 	var heading := _heading()
 	var forward := heading == Vector2.ZERO or input == Vector2.ZERO or input.normalized().dot(heading) > 0.7
 	sprinting = want_sprint and input != Vector2.ZERO and _has_anim("sprint") and forward
+	if sprinting:
+		_spend(tuning.sprint_stamina * delta)
+		if stamina <= 0.0:                          # out of breath: he runs on
+			winded = true
+			sprinting = false
+			_sprint_latch = false
+			out_of_breath.emit()
 	if _update_after(delta, input):
 		velocity = velocity.move_toward(Vector2.ZERO, tuning.decel * delta)  # planted while he recovers, guards or sheathes
 		if _after == "guard" or _after == "sheathe":
@@ -877,16 +922,28 @@ func _start_attack(dir: Vector2) -> void:
 	_begin_move(_combo_next if _combo_grace > 0.0 else 0, dir)
 
 
+## The way to whoever he means (soft_target.gd) for a blow that begins now; when that is nobody, or the cursor aims, the way he has been given.
+## further: the vines and the tornado. With the stick let go and nobody marked they look all round him, as far as they get.
+func _at_foe(dir: Vector2, further := false) -> Vector2:
+	if cursor_rules():
+		return dir
+	var e := meant.look(dir)
+	if e == null and further and dir == Vector2.ZERO:
+		e = meant.look(dir, true)
+	return _nearest_of(e) - global_position if e else dir
+
+
 ## The way to the enemy a strike is meant for: the nearest one roughly where he is going. (23 Dec: pushed a little aside, an enemy
 ## slipped out of the combo and the last strikes went past him.) Aimed with the mouse or the right stick it only corrects a little.
-func _seek(way: Vector2) -> Vector2:
+## foes = false: only a fox or the straw dummy. The enemies have had their turn already (_at_foe), and it was none of them.
+func _seek(way: Vector2, foes := true) -> Vector2:
 	var fwd := Vector2(way.x, way.y / ISO_Y)
 	var give := deg_to_rad(tuning.seek_angle if _aim_device_dir() == Vector2.ZERO else tuning.seek_angle_aimed)
 	var best := INF
 	var found := Vector2.ZERO
 	for group in ["enemies", "stops_lunge"]:
 		for e in get_tree().get_nodes_in_group(group):
-			if not (e is Node2D) or e == self:
+			if not (e is Node2D) or e == self or not foes and "target" in e:
 				continue
 			var d := _nearest_of(e) - global_position
 			var fd := Vector2(d.x, d.y / ISO_Y)
@@ -917,11 +974,13 @@ func _begin_move(index: int, dir: Vector2) -> void:
 	_end_move_visuals()
 	_after = ""
 	_cancel_move_tr()  # attacking mid-turn faces the way he was turning
-	if dir != Vector2.ZERO:
-		_set_aim(dir)  # every move can turn: attack where the player is pushing
-	var foe := _seek(aim)
-	if foe != Vector2.ZERO:
-		_set_aim(foe)      # and the cut finds whoever stands there
+	var to := _at_foe(dir)
+	_set_aim(to)  # every move can turn: at whoever the player means, or where he is pushing
+	_longer = 1.0
+	if cursor_rules() or meant.foe() == null:
+		_set_aim(_seek(aim, cursor_rules() or tuning.target_range <= 0.0))      # and the cut finds whoever stands there
+	else:
+		_longer = lerpf(1.0, tuning.target_lunge, clampf(inverse_lerp(tuning.seek_range, tuning.target_near, Vector2(to.x, to.y / ISO_Y).length()), 0.0, 1.0))
 	state = State.ATTACK
 	_was_running = false
 	combo_index = index
@@ -943,7 +1002,7 @@ func _begin_move(index: int, dir: Vector2) -> void:
 	# the lunge: his forward travel, spread over the strikes
 	var px := float(move.get("lunge", 0.0)) * _px_per_m() * tuning.combo_lunge_scale      # (the second combo follows its drawn path instead)
 	var t := float(move["hits"][-1][1]) / 30.0 / tuning.combo_speed
-	_lunge = _screen_velocity(aim, px / t) if not move.get("slam", false) else Vector2.ZERO
+	_lunge = _screen_velocity(aim, px / t) * _longer if not move.get("slam", false) else Vector2.ZERO
 	velocity = _lunge
 	_play(move["anim"] if _has_anim(move["anim"]) else "attack")
 	if _moves == COMBO_2 and _dir16_views:
@@ -1022,7 +1081,7 @@ func _process_attack(delta: float, input: Vector2) -> void:
 		var px := tuning.slam_drift / tuning.slam_hang if f < float(_drop[0]) else tuning.slam_dive_forward / tuning.slam_dive
 		velocity = _screen_velocity(aim, px * _slam_carry * _px_per_m() * tuning.combo_lunge_scale)
 	elif move.has("path"):
-		velocity = Vector2.ZERO if _enemy_ahead() else _screen_velocity(aim, (_way(move["path"], f) - _way(move["path"], f_was)) * _px_per_m() / delta)
+		velocity = Vector2.ZERO if _enemy_ahead() else _screen_velocity(aim, (_way(move["path"], f) - _way(move["path"], f_was)) * _longer * _px_per_m() / delta)
 	elif f < float(hits[-1][1]) and _lunge != Vector2.ZERO:
 		velocity = Vector2.ZERO if _enemy_ahead() else _lunge
 	else:
@@ -1138,7 +1197,9 @@ func _slam_start() -> void:
 func _slam_appear() -> void:
 	var ground := Vector2(aim.x, aim.y / ISO_Y).normalized()
 	var hop := Vector2(ground.x, ground.y * ISO_Y) * tuning.slam_hop * _slam_carry * _px_per_m() * tuning.combo_lunge_scale
+	var was := global_position
 	move_and_collide(hop)  # the teleport still stops at walls
+	Ground.hold(self, was)
 	rig.visible = true
 	rig.position.y = -tuning.slam_height
 	camera.position.y = _cam_base_y + rig.position.y * tuning.slam_camera_follow
@@ -1283,8 +1344,8 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	if hp == 0:
 		_die(push)
 		return
-	if state == State.DRINK and not _drunk:
-		state = State.IDLE                   # it isn't out of the flask yet, so nothing is lost
+	drinking = false                         # it isn't out of the flask yet, so nothing is lost
+	_swing_after = false
 	if state != State.ATTACK:
 		velocity += _screen_velocity(push, tuning.hurt_knockback)
 	_hitstop()
@@ -1310,39 +1371,37 @@ func _recover(delta: float) -> void:
 
 
 # --- The flask ------------------------------------------------------------------------------ Two of them, filled again by a rest at a fire or when he
-# wakes there. He stands still to drink, so it wants a good moment.
+# wakes there. He drinks as he runs: only a blow, a roll or a dash in the first moment comes between.
 
 func fill_flasks() -> void:
 	flasks = flasks_full
 
 
 func _start_drink() -> void:
-	_after = ""
-	_cancel_move_tr()
+	_after = ""                              # (the guard after a combo would hold him in place)
 	_combo_next = 0
 	_set_sword_drawn(false)
-	state = State.DRINK
-	_was_running = false
+	drinking = true
 	_drink_time = 0.0
-	_drunk = false
-	_play("drink" if _has_anim("drink") else "idle", 0.08)      # (his own move for it is Astra's to make)
+	_swing_after = false
 
 
-## A roll or a flash step ends it at any time.
-func _process_drink(delta: float, input: Vector2, strikes: bool) -> void:
-	velocity = velocity.move_toward(Vector2.ZERO, tuning.decel * 1.4 * delta)
+func _drink(delta: float) -> void:
+	if not drinking:
+		return
+	if state == State.DEAD:
+		drinking = false
+		return
 	_drink_time += delta
-	if not _drunk and _drink_time >= tuning.flask_sip:
-		_drunk = true
-		flasks -= 1
-		_pour = max_hp * tuning.flask_heal
-		Sound.play("heal")
-		aura.drink()
-		drank.emit()
-	if _drink_time >= tuning.flask_time or _drink_time >= tuning.flask_free and (input != Vector2.ZERO or strikes):
-		state = State.IDLE
-		if strikes:
-			_start_attack(_attack_dir(input))
+	if _drink_time < tuning.flask_sip:
+		return
+	drinking = false
+	flasks -= 1
+	_pour = max_hp * tuning.flask_heal
+	cure()
+	Sound.play("heal")
+	aura.drink()
+	drank.emit()
 
 
 ## It goes into his health within half a second, whatever he does meanwhile.
@@ -1356,6 +1415,53 @@ func _pour_in(delta: float) -> void:
 	_pour = maxf(_pour - max_hp * tuning.flask_heal / tuning.flask_pour * delta, 0.0)
 	if was > ceili(_pour):
 		heal(was - ceili(_pour))
+
+
+# --- The assassin's poison --------------------------------------------------------------------
+# It works on after a cut, whatever he does;
+# another cut starts its time again (it doesn't add up, the stronger poison counts). It neither stops him nor gives him a moment's safety, and as long as it is in him
+# no wound closes by itself. A flask washes it out, and so does a rest.
+
+func poison(a_second: int) -> void:
+	if state == State.DEAD or resting or a_second <= 0:
+		return
+	if _venom <= 0.0:
+		_venom_next = 1.0
+		_venom_bite = 0
+	_venom = VENOM_FOR
+	_venom_bite = maxi(_venom_bite, a_second)
+	if _venom_show == null:
+		_venom_show = VENOM.new()
+		add_child(_venom_show)
+	poisoned.emit()
+
+
+func is_poisoned() -> bool:
+	return _venom > 0.0
+
+
+func cure() -> void:
+	_venom = 0.0
+
+
+func _suffer(delta: float) -> void:
+	if _venom <= 0.0 or DialogueBox.active:
+		return
+	if state == State.DEAD or resting:
+		cure()
+		return
+	calm = 0.0
+	_venom -= delta
+	_venom_next -= delta
+	if _venom_next > 0.0001:
+		return
+	_venom_next += 1.0
+	hp = maxi(hp - _venom_bite, 0)
+	health_changed.emit(hp, max_hp)
+	_venom_show.call("bite")
+	HitNumber.pop(get_parent(), global_position, _venom_bite, false, HitNumber.VENOM)
+	if hp == 0:
+		_die(Vector2.ZERO)
 
 
 ## Enemies call this as they fall.
@@ -1409,6 +1515,9 @@ func revive(at: Vector2) -> void:
 	global_position = at
 	velocity = Vector2.ZERO
 	hp = max_hp
+	cure()
+	stamina = tuning.stamina
+	winded = false
 	state = State.IDLE
 	invincible = false
 	collision_mask = BLOCKED_BY
@@ -1428,9 +1537,35 @@ func _update_hurt_look(delta: float) -> void:
 	_hurt_flash = maxf(_hurt_flash - delta / 0.25, 0.0)
 	if state == State.DEAD:
 		return
-	var c := Color.WHITE.lerp(Color(2.0, 0.55, 0.5), _hurt_flash)
+	var c := (Color(0.88, 0.78, 1.08) if _venom > 0.0 else Color.WHITE).lerp(Color(2.0, 0.55, 0.5), _hurt_flash)
 	c.a = 0.45 if _invuln > 0.0 and fmod(_invuln, 0.14) < 0.07 else 1.0
 	rig.modulate = c
+
+
+# --- Stamina --------------------------------------------------------------------------------
+
+func _spend(what: float) -> void:
+	stamina = maxf(stamina - what, 0.0)
+	_stamina_wait = tuning.stamina_wait
+
+
+## Has he enough for this? (He has tried: if not, the bar says why nothing happens.)
+func _has_stamina(what: float) -> bool:
+	if stamina >= what:
+		return true
+	refused = 0.35
+	return false
+
+
+## A moment after the last sprint, roll or flash step it comes back.
+func _breathe(delta: float) -> void:
+	refused = maxf(refused - delta, 0.0)
+	if state != State.ROLL and state != State.FLASH_STEP:
+		_stamina_wait = maxf(_stamina_wait - delta, 0.0)
+		if _stamina_wait <= 0.0:
+			stamina = minf(stamina + tuning.stamina_back * delta, tuning.stamina)
+	if winded and (stamina >= tuning.stamina or stamina >= tuning.stamina_again and not Input.is_action_pressed("sprint")):
+		winded = false
 
 
 # --- Dodge roll -----------------------------------------------------------------------------
@@ -1442,6 +1577,7 @@ func can_roll() -> bool:
 
 ## Over the shoulder and back on his feet, the way he is pushing (or facing). Ends a swing, like the flash step does.
 func _start_roll(input: Vector2) -> void:
+	_spend(tuning.roll_stamina)
 	_end_move_visuals()
 	_after = ""
 	_cancel_move_tr()
@@ -1490,7 +1626,7 @@ func _process_roll(delta: float, input: Vector2) -> void:
 		_end_roll()
 		if next == "attack" and _attacks_in:
 			_start_attack(_attack_dir(input))
-		elif next == "roll":
+		elif next == "roll" and _has_stamina(tuning.roll_stamina):
 			_start_roll(input)
 
 
@@ -1517,7 +1653,12 @@ func knows_vines() -> bool:
 
 ## 0 = just used, 1 = ready (the ring on its button).
 func vines_ready() -> float:
-	return 1.0 - clampf(_vine_wait / maxf(tuning.vine_cooldown, 0.01), 0.0, 1.0)
+	return 1.0 - clampf(_vine_wait / maxf(vines_wait(), 0.01), 0.0, 1.0)
+
+
+## Seconds from one to the next at his level.
+func vines_wait(at := Growth.level) -> float:
+	return minf(tuning.vine_cooldown, Growth.grows(tuning.vine_cooldown, Vines.WAIT_LEAST, at))
 
 
 ## He leaps, turns the sword point down and plants it. Ends a swing, like the roll does.
@@ -1534,7 +1675,7 @@ func _start_vines(dir: Vector2) -> void:
 	_was_running = false
 	_vine_time = 0.0
 	_vine_out = false
-	_vine_wait = tuning.vine_cooldown
+	_vine_wait = vines_wait()
 	_play("atk_vine")
 	_set_aim(dir if dir != Vector2.ZERO else aim, true)
 	(_view.get_node("Anim") as AnimationPlayer).speed_scale = 1.0
@@ -1580,6 +1721,101 @@ func _process_vines(delta: float, input: Vector2) -> void:
 		_after_time = 0.0
 
 
+# --- The tornado ----------------------------------------------------------------------------
+
+## The drawings of it: the combo's spin (atk_4), but twice round before he lands. (Drawings 6 to 12 are the turn itself, and 12 runs into 6 again.)
+const TORNADO_DRAWN := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+const TORNADO_AGAIN := 13        ## here the second turn begins
+const TORNADO_LANDS := 20        ## and here he is down, his blade points ahead, and it rises there
+const TORNADO_FREE := 24         ## from here on he can run again
+
+var _tornado_wait := 0.0         ## seconds until the next one
+var _tornado_time := 0.0
+var _tornado_out := false
+
+
+## Bought. In survival and in the hunt too.
+func knows_tornado() -> bool:
+	return Tornado.known() and _has_anim("atk_4")
+
+
+## 0 = just used, 1 = ready (the ring on its button).
+func tornado_ready() -> float:
+	return 1.0 - clampf(_tornado_wait / maxf(tornado_wait(), 0.01), 0.0, 1.0)
+
+
+## Seconds from one to the next at his level.
+func tornado_wait(at := Growth.level) -> float:
+	return minf(tuning.tornado_cooldown, Growth.grows(tuning.tornado_cooldown, Tornado.WAIT_LEAST, at))
+
+
+## He coils, whirls round twice in the air with both arms stretched, and flings it out where his blade points as he lands. Ends a swing, like the vines do.
+func _start_tornado(dir: Vector2) -> void:
+	_end_move_visuals()
+	_after = ""
+	_cancel_move_tr()
+	combo_index = -1
+	_combo_next = 0
+	_combo_queued = false
+	hit_shape.set_deferred("disabled", true)
+	_set_sword_drawn(true)
+	state = State.TORNADO
+	_was_running = false
+	_tornado_time = 0.0
+	_tornado_out = false
+	_tornado_wait = tornado_wait()
+	_play("atk_4")
+	_set_aim(dir if dir != Vector2.ZERO else aim, true)
+	(_view.get_node("Anim") as AnimationPlayer).speed_scale = 0.0      # (the move's own clock picks the drawing)
+	_attack_prints_stance(0.9)
+	_tornado_light()
+	Tornado.ready_up(self)
+
+
+## The light behind his blade, for one turn.
+func _tornado_light() -> void:
+	if _dir16_views:
+		var a := deg_to_rad(_dir32 * 11.25)            # the way he is drawn, which can be a few degrees beside his aim
+		_slash = SLASH.cut(get_parent(), "atk_4", global_position, Vector2(cos(a), sin(a) / ISO_Y), rig.scale.x < 0.0, _px_per_m())
+
+
+func _process_tornado(delta: float, input: Vector2) -> void:
+	velocity = velocity.move_toward(Vector2.ZERO, tuning.decel * delta)
+	var was := int(_tornado_time * 30.0)
+	_tornado_time += delta
+	var f := _tornado_time * 30.0
+	var i := int(f)
+	var safe := _tornado_time >= tuning.tornado_safe.x and _tornado_time <= tuning.tornado_safe.y
+	if safe != invincible:
+		invincible = safe
+		hurtbox.set_deferred("monitorable", not safe)
+	var anim: AnimationPlayer = _view.get_node("Anim")
+	if anim.current_animation != "":
+		anim.speed_scale = 0.0
+		anim.seek((TORNADO_DRAWN[mini(i, TORNADO_DRAWN.size() - 1)] + 0.01) / 30.0, true)
+	if was < 6 and i >= 6:
+		Sound.at("spin", self)
+		Fx.dust(get_parent(), global_position, Vector2.ZERO, 5, 1.2)
+	if was < TORNADO_AGAIN and i >= TORNADO_AGAIN:
+		_tornado_light()
+		Sound.at("spin", self, 1.0, 1.16)
+	if is_instance_valid(_slash):
+		_slash.feed(f - (TORNADO_AGAIN - 6 if i >= TORNADO_AGAIN else 0), global_position, global_position)
+	if not _tornado_out and i >= TORNADO_LANDS:
+		_tornado_out = true
+		_attack_prints_stance(1.0)
+		Fx.dust(get_parent(), global_position, Vector2.ZERO, 6, 1.2)
+		Sound.at("tornado", self, 1.0, 1.0, 0.02)
+		Tornado.release(self)
+		_shake(2.0)
+	if i >= TORNADO_DRAWN.size() or (i >= TORNADO_FREE and input != Vector2.ZERO):
+		invincible = false
+		hurtbox.set_deferred("monitorable", true)
+		state = State.IDLE
+		_after = "guard" if _has_anim("atk_guard") and input == Vector2.ZERO else ""       # the sword stays on his shoulder for a while, as after a combo
+		_after_time = 0.0
+
+
 # --- Flash step -----------------------------------------------------------------------------
 
 func _can_flash_step() -> bool:
@@ -1587,6 +1823,7 @@ func _can_flash_step() -> bool:
 
 
 func _start_flash_step(input: Vector2) -> void:
+	_spend(tuning.flash_stamina)
 	if state == State.ROLL:
 		_end_roll()
 	_end_move_visuals()  # a dash cancels the combo
@@ -1678,7 +1915,7 @@ func _shake(strength := 1.0) -> void:
 # --- Animation ------------------------------------------------------------------------------
 
 func _update_state_and_animation() -> void:
-	if state in [State.ATTACK, State.FLASH_STEP, State.ROLL, State.VINE, State.DRINK]:
+	if state in [State.ATTACK, State.FLASH_STEP, State.ROLL, State.VINE, State.TORNADO]:
 		return
 	state = State.RUN if velocity.length() > 20.0 else State.IDLE
 	if _was_running and state == State.IDLE:

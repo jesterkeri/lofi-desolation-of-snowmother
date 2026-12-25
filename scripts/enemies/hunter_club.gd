@@ -9,6 +9,7 @@ const BEGINS := 285.0                   ## floor px: his step carries him 0.4 m 
 func _init() -> void:
 	super()
 	who = "hunter_club"
+	kind = "clubber"
 	weapon = "club"
 	max_hp = 5
 	damage = 12

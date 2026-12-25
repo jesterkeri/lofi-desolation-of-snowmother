@@ -134,6 +134,11 @@ func hold(seconds: float) -> void:
 	_go(S.HELD)
 
 
+## Lofi's tornado carries it round (Tornado). Its first blow is enough.
+func whirl(seconds: float) -> void:
+	hold(seconds)
+
+
 ## Over it goes, and there it lies until he rests (wildlife.gd): a picture on the ground that everyone walks over, and it costs nothing any more.
 func _fall(delta: float) -> void:
 	_slide = _slide.move_toward(Vector2.ZERO, 1300.0 * delta)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## A robot is hunted (scripts/modes/hunt.gd): how long does it hold out, who beats it, does anybody get stuck, does anything break?
-##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--vines] [--tell]
+##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--wave=15] [--vines] [--tornado] [--tell]
 ## It runs from fire to fire, fights whoever is close, rolls out of the way of the blows it sees coming (skill = how often), and drinks when it is hurt.
 
 class Me extends Node2D:
@@ -10,8 +10,7 @@ const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 var hunt: Hunt
 var lofi: Lofi
 var skill := 0.7
-var _tapped := {}
-var _sees := {}
+var _hands: RefCounted                                             ## tests/robot.gd
 var _goal := Node2D.new()
 var _me := Me.new()
 var _i := 0
@@ -37,13 +36,17 @@ func _run() -> void:
 	Growth.level = int(_arg("level", "5"))
 	if "--vines" in OS.get_cmdline_user_args():
 		Progress.owned["vine"] = true
+	if "--tornado" in OS.get_cmdline_user_args():
+		Progress.owned["tornado"] = true
 	Progress.save()
+	Hunt.from_wave = int(_arg("wave", "1"))
 	hunt = Hunt.new()
 	root.add_child(hunt)
 	for i in 12:
 		await physics_frame
 	lofi = hunt.lofi
 	lofi.mouse_enabled = false
+	_hands = load("res://tests/robot.gd").new(lofi, skill)
 	root.add_child(_goal)
 	root.add_child(_me)
 	var ways: Array = Hunt.STARTS.duplicate()
@@ -65,17 +68,17 @@ func _run() -> void:
 		if lofi.hp < was:
 			var near: Array = hunt.alive().filter(func(e: Node) -> bool: return e is Node2D)
 			near.sort_custom(func(a: Node2D, c: Node2D) -> bool: return a.global_position.distance_to(lofi.global_position) < c.global_position.distance_to(lofi.global_position))
-			var who := "nobody" if near.is_empty() else ("wolf" if near[0] is DireWolf else str(near[0].get("who")))
+			var who := "nobody" if near.is_empty() else (named(near[0]))
 			taken[who] = int(taken.get(who, 0)) + was - lofi.hp
 		was = lofi.hp
 		if tell and Engine.get_physics_frames() % 600 == 0:
 			var all: Array = hunt.alive().filter(func(e: Node) -> bool: return e is Node2D)
-			print("%s at %s hp %d | %d beaten | %s" % [Hunt.clock(hunt.t), lofi.global_position.round(), lofi.hp, hunt.kills, all.map(func(e: Node2D) -> String: return "%s %s %d st %s" % ["wolf" if e is DireWolf else str(e.get("who")), e.global_position.round(), int(e.global_position.distance_to(lofi.global_position)), e.get("state")])])
+			print("%s at %s hp %d | %d beaten | %s" % [Hunt.clock(hunt.t), lofi.global_position.round(), lofi.hp, hunt.kills, all.map(func(e: Node2D) -> String: return "%s %s %d st %s" % [named(e), e.global_position.round(), int(e.global_position.distance_to(lofi.global_position)), e.get("state")])])
 		if Engine.get_physics_frames() % 60 == 0:                # somebody who hunts him and doesn't come any closer?
 			stays = [stays[0], stays[1] + 1] if lofi.global_position.distance_to(stays[0]) < 160.0 else [lofi.global_position, 0]
 			if int(stays[1]) in [25, 60, 120]:
 				var by: Array = hunt.alive().filter(func(e: Node) -> bool: return e is Node2D)
-				print("HE STAYS at %s for %d s (%s): way to go on %s, detour %s, state %d | %s" % [lofi.global_position.round(), stays[1], Hunt.clock(hunt.t), _goal.global_position, _me.detour, lofi.state, by.map(func(e: Node2D) -> String: return "%s %s %d st %s det %s" % ["wolf" if e is DireWolf else str(e.get("who")), e.global_position.round(), int(e.global_position.distance_to(lofi.global_position)), e.get("state"), e.get("detour")])])
+				print("HE STAYS at %s for %d s (%s): way to go on %s, detour %s, state %d | %s" % [lofi.global_position.round(), stays[1], Hunt.clock(hunt.t), _goal.global_position, _me.detour, lofi.state, by.map(func(e: Node2D) -> String: return "%s %s %d st %s det %s" % [named(e), e.global_position.round(), int(e.global_position.distance_to(lofi.global_position)), e.get("state"), e.get("detour")])])
 			for e: Node in hunt.alive():
 				if e is Node2D and (e as Node2D).global_position.distance_to(lofi.global_position) > 900.0:
 					var k := e.get_instance_id()
@@ -84,9 +87,9 @@ func _run() -> void:
 					s[0] = (e as Node2D).global_position
 					still[k] = s
 					if s[1] == 8:
-						stuck.append([(e as Node2D).global_position.round(), "wolf" if e is DireWolf else e.get("who")])
-	print("%s after %s | level %d, they are at %d | %d beaten | flasks left %d | health taken by %s | stood still for 8 s: %s | longest step %d ms" % ["FELL" if lofi.state == Lofi.State.DEAD else "HELD OUT", Hunt.clock(hunt.t), Growth.level, hunt.foe(), hunt.kills, lofi.flasks, taken, stuck, worst / 1000])
-	for a in MOVES + ["attack", "roll", "flask", "vine"]:
+						stuck.append([(e as Node2D).global_position.round(), named(e)])
+	print("%s after %s | level %d, wave %d | %d beaten | flasks left %d | health taken by %s | stood still for 8 s: %s | longest step %d ms" % ["FELL" if lofi.state == Lofi.State.DEAD else "HELD OUT", Hunt.clock(hunt.t), Growth.level, hunt.foe(), hunt.kills, lofi.flasks, taken, stuck, worst / 1000])
+	for a in MOVES + ["attack", "roll", "flask", "vine", "tornado"]:
 		if Input.is_action_pressed(a):
 			Input.action_release(a)
 	Progress.locked = false
@@ -94,34 +97,27 @@ func _run() -> void:
 	quit()
 
 
+static func named(e: Node) -> String:
+	return "wolf" if e is DireWolf else "mammoth" if e is Mammoth else str(e.get("who"))
+
+
 func _steer(v: Vector2) -> void:
-	var parts := [maxf(-v.x, 0.0), maxf(v.x, 0.0), maxf(-v.y, 0.0), maxf(v.y, 0.0)]
-	for j in 4:
-		if parts[j] > 0.12:
-			Input.action_press(MOVES[j], parts[j])
-		elif Input.is_action_pressed(MOVES[j]):
-			Input.action_release(MOVES[j])
+	_hands.steer(v)
 
 
 func _tap(a: String) -> void:
-	if Engine.get_physics_frames() - int(_tapped.get(a, -99)) < 9:
-		return
-	_tapped[a] = Engine.get_physics_frames()
-	Input.action_press(a)
+	_hands.tap(a)
 
 
 func _notice(e: Node, what: String) -> bool:
-	var key := "%d %s %d" % [e.get_instance_id(), what, int(Engine.get_physics_frames() / 80.0)]
-	if not _sees.has(key):
-		_sees[key] = randf() < skill
-	return _sees[key]
+	return _hands._notice(e, what)
 
 
 func _play(ways: Array) -> void:
-	for a in ["attack", "roll", "flask", "vine"]:
-		if Input.is_action_pressed(a) and Engine.get_physics_frames() - int(_tapped.get(a, -99)) >= 3:
+	for a in ["attack", "roll", "flask", "vine", "tornado"]:
+		if Input.is_action_pressed(a) and Engine.get_physics_frames() - int(_hands._tapped.get(a, -99)) >= 3:
 			Input.action_release(a)
-	if lofi.state in [Lofi.State.ROLL, Lofi.State.FLASH_STEP, Lofi.State.DRINK]:
+	if lofi.state in [Lofi.State.ROLL, Lofi.State.FLASH_STEP]:
 		return
 	var here := lofi.global_position
 	var foes: Array = hunt.alive().filter(func(e: Node) -> bool: return e is Node2D and int(e.get("hp")) > 0)
@@ -135,14 +131,20 @@ func _play(ways: Array) -> void:
 			_tap("roll")
 			return
 	if lofi.flasks > 0 and lofi.hp < lofi.max_hp * 0.42 and (near > 380.0 or lofi.hp < lofi.max_hp * 0.22):
-		_steer(Vector2.ZERO)
 		_tap("flask")
-		return
+	var giants := foes.filter(func(e: Node2D) -> bool: return e is Mammoth and e.global_position.distance_to(here) < 1100.0)
+	if not giants.is_empty():                                     # the one that strikes comes first, unless somebody small is at his heels
+		giants.sort_custom(func(a: Mammoth, _b: Mammoth) -> bool: return a.state in [Mammoth.S.TUSK, Mammoth.S.BRACE, Mammoth.S.CHARGE, Mammoth.S.TOSS, Mammoth.S.STOMP])
+		foes = foes.filter(func(e: Node2D) -> bool: return not e is Mammoth)
+		near = foes[0].global_position.distance_to(here) if foes else INF
+		if near > 230.0 or giants[0].state in [Mammoth.S.CHARGE, Mammoth.S.TOSS] and giants[0].global_position.distance_to(here) < 700.0:
+			_hands._against(giants[0])
+			return
 	if near < 420.0:
 		var to: Vector2 = foes[0].global_position - here
 		_steer(Vector2(to.x, to.y * 1.5).normalized() * (0.5 if near < 90.0 else 1.0))
 		if near < 210.0:
-			_tap("vine" if lofi.knows_vines() and lofi.vines_ready() >= 1.0 and foes.size() > 1 else "attack")
+			_tap("tornado" if lofi.knows_tornado() and lofi.tornado_ready() >= 1.0 and foes.size() > 2 else ("vine" if lofi.knows_vines() and lofi.vines_ready() >= 1.0 and foes.size() > 1 else "attack"))
 		return
 	for f: SaveFire in hunt.story.fires.values():                 # a cold fire close by: light it
 		if not f.lit and not f.painted and f.global_position.distance_to(here) < 230.0:

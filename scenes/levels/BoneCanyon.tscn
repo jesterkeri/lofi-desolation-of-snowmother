@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/world/outland.gd" id="2_land"]
+[ext_resource type="PackedScene" path="res://scenes/player/Lofi.tscn" id="3_lofi"]
+[ext_resource type="Shader" path="res://scripts/fx/vignette.gdshader" id="4_frame"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_frame"]
+shader = ExtResource("4_frame")
+
+[node name="BoneCanyon" type="Node2D"]
+script = ExtResource("1_room")
+zones = Array[Rect2]([Rect2(21000, -6000, 3840, 2560)])
+hud_area = "The Bone Canyon"
+hud_objective = "Hold out against the waves"
+hud_map = "res://art/ui/hud/map_arena.webp"
+hud_map_rect = Rect2(21000, -6000, 3840, 2560)
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Lofi" parent="World" instance=ExtResource("3_lofi")]
+position = Vector2(22720, -4960)
+
+[node name="Canyon" type="Node2D" parent="."]
+z_index = -7
+script = ExtResource("2_land")
+data_path = "res://data/levels/arena.json"
+pack = "arena"
+
+[node name="Frame" type="CanvasLayer" parent="."]
+layer = 4
+
+[node name="Vignette" type="ColorRect" parent="Frame"]
+material = SubResource("ShaderMaterial_frame")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Dark" type="CanvasLayer" parent="."]
+layer = 19
+
+[node name="Sheet" type="ColorRect" parent="Dark"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 1)

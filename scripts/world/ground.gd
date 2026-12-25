@@ -11,9 +11,16 @@ const FEET := Vector2(0, -4)                    ## the middle of Lofi's body on 
 static func step(body: CharacterBody2D) -> void:
 	var was := body.global_position
 	body.move_and_slide()
-	if body.global_position.distance_squared_to(was) < 0.01:
+	hold(body, was)
+
+
+## Back to where it was, if its middle has got across a wall or right up to one. (Also after the smallest step: until 25 Dec those under a tenth of a pixel were let through, and whoever
+## was squeezed against a wall by those behind him crept across it that way.)
+static func hold(body: CharacterBody2D, was: Vector2) -> void:
+	var gone := body.global_position - was
+	if gone == Vector2.ZERO:
 		return
-	var way := PhysicsRayQueryParameters2D.create(was + FEET, body.global_position + FEET, 1)
+	var way := PhysicsRayQueryParameters2D.create(was + FEET, body.global_position + FEET + gone.normalized(), 1)
 	if not body.get_world_2d().direct_space_state.intersect_ray(way).is_empty():
 		body.global_position = was
 		body.velocity = Vector2.ZERO
@@ -86,4 +93,9 @@ static func clear_way(space: PhysicsDirectSpaceState2D, from: Vector2, to: Vecto
 	q.collision_mask = 1
 	q.transform = Transform2D(0.0, from)
 	q.motion = to - from
-	return (1.0 - space.cast_motion(q)[0]) * from.distance_to(to) <= short
+	if (1.0 - space.cast_motion(q)[0]) * from.distance_to(to) > short:
+		return false
+	# (That looks past whatever the body touches where it begins, and the whole edge of the ground is one thing: so a thin line as well. Until 25 Dec the assassin's portal opened beyond
+	# the wall when Lofi stood close to it.)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(from, to, 1))
+	return hit.is_empty() or (hit["position"] as Vector2).distance_to(to) <= short

@@ -40,7 +40,7 @@
 		if (opened) clearInterval(look);
 	}, 250);
 
-	// The game calls this when a survival run starts, in the yard or in the hunt (scripts/net/play_count.gd).
+	// The game calls this when a survival run starts, in the canyon or in the hunt (scripts/net/play_count.gd).
 	window.LofiPlay = Object.freeze({
 		run() {
 			opened = true;

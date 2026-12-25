@@ -47,6 +47,7 @@ const MOVES := {
 
 @export var max_hp := 190
 @export var walk_speed := 280.0                ## floor px/s (Astra's walk goes 296: slower and it wades)
+@export var trot_speed := 640.0                ## out in the open land, when he is far away
 @export var charge_speed := 1020.0
 @export var wild_speed := 800.0
 @export var wild_for := 3.4                    ## seconds its breath lasts for the wild one
@@ -65,6 +66,8 @@ var ring := PackedVector2Array()               ## where its middle may go: far e
 var clearing := Rect2()                        ## the whole clearing: when Lofi stands outside it doesn't follow him
 var home := Vector2.INF                        ## where it goes when Lofi stands outside
 var nerve := 1.0                               ## Growth.nerve, as with every enemy
+var kind := "mammoth"                          ## and the name Growth.KINDS knows it by
+var steady := 24                               ## what its wounds take before it rears back from them (Growth.poise)
 var angry := false
 var view: BeastView                            ## null while it isn't drawn (tests)
 var act := ""                                  ## S.ACT: the move the scene lets it play
@@ -99,10 +102,23 @@ var fx: Node2D                                 ## what its blows look like (mamm
 var _scraped := 0
 var hurtbox: Area2D
 var pair: RefCounted                           ## there are two of them (mammoth_pair.gd): whose turn it is, and that they keep apart. null = it is alone
+var land: RefCounted                           ## out in the open land, in the hunt (mammoth_herd.gd): where it has room, and its way round the rocks. null = it has a ring
 
 
 static func drawn() -> bool:
 	return live and ResourceLoader.exists("res://art/characters/%s/%s_0.png" % [WHO, WHO]) and FileAccess.file_exists("res://art/characters/%s/%s.json" % [WHO, WHO])
+
+
+## As strong as this level makes it (Growth). `share` = how hard it hits against the story's (survival).
+func strengthen(foe: int, share := 1.0) -> void:
+	max_hp = Growth.foe_health(kind, max_hp, foe)
+	tusk_damage = Growth.foe_blow(kind, tusk_damage * share, foe)
+	charge_damage = Growth.foe_blow(kind, charge_damage * share, foe)
+	toss_damage = Growth.foe_blow(kind, toss_damage * share, foe)
+	stomp_damage = Growth.foe_blow(kind, stomp_damage * share, foe)
+	ice_damage = Growth.foe_blow(kind, ice_damage * share, foe)
+	steady = roundi(Growth.poise(kind, foe))
+	nerve = Growth.nerve(foe)
 
 
 func _ready() -> void:
@@ -225,7 +241,7 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2.ZERO
 			_run_clip("fall", delta)
 	_place()
-	if ring.is_empty():
+	if not _bound():
 		Ground.step(self)
 	else:                                             # nothing pushes it about, and it never leaves its place
 		var next := _held(global_position + velocity * delta)
@@ -305,6 +321,9 @@ func _stalk(to: Vector2, delta: float) -> void:
 	if pair and not pair.may(self):
 		_keep_back(to, delta)
 		return
+	if land:
+		_seek(to, delta)
+		return
 	_turn(to, 1.7 if not angry else 2.1, delta)
 	var off := absf(_floor_dir().angle_to(to))
 	var walks := (to.length() > 560.0 or off > 0.6) and not out and _can_walk()
@@ -314,7 +333,10 @@ func _stalk(to: Vector2, delta: float) -> void:
 		view.advance(delta, _floor(velocity).length())
 	if _cool > 0.0:
 		return
-	var m := choose(to.length(), off, _free_way())
+	_take(choose(to.length(), off, _free_way()), out)
+
+
+func _take(m: String, out := false) -> void:
 	if out and m != "stomp":
 		return
 	if m != "":
@@ -323,8 +345,44 @@ func _stalk(to: Vector2, delta: float) -> void:
 		_begin(m)
 
 
+## Out in the open land: it goes round the rocks, turning back where it must, trots when he is far away, and only strikes when nothing is between them.
+func _seek(to: Vector2, delta: float) -> void:
+	var there := target.global_position
+	var seen := _on_ground(there + Ground.FEET)                   # nothing solid between them (another mammoth is no rock: it only can't charge past it)
+	var left: float = land.left(self, there)
+	var way: Vector2 = land.next(self, there)
+	if seen and to.length() < 1100.0 or way.length() < 50.0:
+		way = to
+	_go_along(way, (left > 900.0 or to.length() > 1300.0) and left > 200.0, (to.length() > 560.0 or not seen) and left > 60.0, delta)
+	if _cool > 0.0 or to.length() > 1700.0 or not seen and left > 350.0 or seen and to.length() > 1250.0 and left > 200.0:
+		return                                                    # first it has to get there
+	_take(choose(to.length(), absf(_floor_dir().angle_to(to)), seen and _free_way()))
+
+
+## Turns that way and goes, on the spot when it is behind it.
+func _go_along(way: Vector2, far: bool, on: bool, delta: float) -> void:
+	_turn(way, 1.7 if not angry else 2.1, delta)
+	var off := absf(_floor_dir().angle_to(way))
+	var pace := 0.0
+	if _can_walk() and off < 1.3 and (on or off > 0.6):
+		pace = trot_speed if far and off < 0.45 else walk_speed
+	velocity = velocity.move_toward(_screen(_floor_dir()) * pace, 700.0 * delta)
+	var speed := _floor(velocity).length()
+	_play("charge" if speed > 420.0 else ("walk" if speed > 40.0 or off > 0.6 else "idle"))
+	if speed > 420.0:
+		_feet(delta)
+	if view:
+		view.advance(delta, maxf(speed, 170.0 if off > 0.6 else 0.0))      # (its feet move while it turns on the spot)
+
+
 ## The other one fights: it draws back to its corner, and watches.
 func _keep_back(to: Vector2, delta: float) -> void:
+	_cool = maxf(_cool, 0.3)
+	if land:
+		var spot: Vector2 = pair.post(self)
+		var there := _floor(spot - global_position).length() < 200.0
+		_go_along(to if there else land.next(self, spot), not there and land.left(self, spot) > 700.0, not there, delta)
+		return
 	var way := _floor(pair.post(self) - global_position)
 	var walks := way.length() > 170.0 and _can_walk()
 	_turn(way if walks else to, 1.7, delta)
@@ -332,7 +390,6 @@ func _keep_back(to: Vector2, delta: float) -> void:
 	_play("walk" if walks else "idle")
 	if view:
 		view.advance(delta, _floor(velocity).length())
-	_cool = maxf(_cool, 0.3)
 
 
 ## Is the ground before it free of the other one?
@@ -392,8 +449,15 @@ func _rocks(dir: Vector2) -> float:
 	return far if pair == null else minf(far, pair.ahead(self, dir))
 
 
+## Does it keep to a place of its own?
+func _bound() -> bool:
+	return land != null or not ring.is_empty()
+
+
 ## The closest spot of its place to this one.
 func _held(at: Vector2) -> Vector2:
+	if land:
+		return land.held(at, global_position)
 	if ring.is_empty() or Geometry2D.is_point_in_polygon(at, ring):
 		return at
 	var best := at
@@ -537,7 +601,7 @@ func _charge(to: Vector2, delta: float) -> void:
 		_stuck += 1
 	else:
 		_stuck = 0
-	if _stuck >= 3 or rocks < HEAD and not ring.is_empty():
+	if _stuck >= 3 or rocks < HEAD and _bound():
 		_crash()
 		return
 	if _kind == "toss" and along < TUSKS + 140.0 and along > 200.0:    # now: the tusks go down, and up
@@ -552,7 +616,7 @@ func _charge(to: Vector2, delta: float) -> void:
 	var stops_in := _slide() + HEAD
 	if rocks < stops_in + 60.0 and (along < TUSKS or absf(to.cross(_dir)) > WIDE + 200.0):
 		ends = true
-	if ends and rocks < stops_in - 20.0 and not ring.is_empty():
+	if ends and rocks < stops_in - 20.0 and _bound():
 		return
 	if ends:
 		_clip = 0.0
@@ -710,7 +774,7 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 		return
 	if deep:
 		_pain += full
-	if _pain >= 24 and state in [S.STALK, S.OPEN, S.TUSK, S.BRACE]:
+	if _pain >= steady and state in [S.STALK, S.OPEN, S.TUSK, S.BRACE]:
 		_pain = 0
 		_clip = 0.0
 		velocity = _screen(-_floor(from_position - global_position).normalized()) * 130.0
@@ -724,6 +788,7 @@ func hold(_seconds: float) -> void:
 
 
 ## ... but some of them stay tied round its legs, and the thorns go on hurting it (Thorns). They don't reach the spears, and it doesn't flinch. False = nothing can hurt it now.
+## (Lofi's tornado hurts it the same way: it has no whirl(), so it is a giant to it, runs after it and can't hold it.)
 func prick(damage: int, at: Vector2) -> bool:
 	if state in [S.WAIT, S.ACT, S.DEAD]:
 		return false
@@ -803,7 +868,7 @@ func near_point(from: Vector2) -> Vector2:
 ## Its shapes lie one behind the other the way it faces.
 func _place() -> void:
 	var d := _floor_dir()
-	collision_layer = 0 if state in [S.CHARGE, S.TOSS, S.SKID, S.DEAD] else 4      # running it passes over whoever gets under it
+	collision_layer = 0 if land != null or state in [S.CHARGE, S.TOSS, S.SKID, S.DEAD] else 4      # running it passes over whoever gets under it (and in the hunt it would stop up every narrow path for the others)
 	for i in 4:
 		var p := _screen(d * LONG * [0.78, 0.26, -0.26, -0.78][i])
 		_bodies[i].position = p

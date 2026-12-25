@@ -9,7 +9,7 @@ extends CharacterBody2D
 signal died(who: Node2D, by_slam: bool)
 signal angered(who: Node2D)                    ## Lofi has struck it
 
-enum S { GRAZE, WALK, FLEE, WARN, CHARGE, GORE, BRAKE, OPEN, AWAY, STALK, FLINCH, DEAD }
+enum S { GRAZE, WALK, FLEE, WARN, CHARGE, GORE, BRAKE, OPEN, AWAY, STALK, FLINCH, DEAD, WHIRLED }
 
 const WHO := "giant_elk"
 const ISO := 0.5
@@ -62,6 +62,7 @@ var _pain := 0
 var _steady := 0.0                             ## seconds in which no blow throws it off again
 var _last_slam := false
 var _far_t := 0.0
+var _whirl := 0.0                              ## how long the tornado still has it (S.WHIRLED)
 var _shy := false                              ## one of them was struck: it keeps away from him until he has rested
 var _step_t := 0.0
 var _scraped := 0
@@ -70,11 +71,13 @@ var _bodies: Array[CollisionShape2D] = []
 var _hurts: Array[CollisionShape2D] = []
 
 
-## As strong as this level makes it (Growth), and more where he is still too weak for the place.
-func strengthen(foe: int, too := Vector2.ONE) -> void:
-	max_hp = roundi(Growth.foe_health(max_hp, foe) * too.x)
-	gore_damage = roundi(Growth.foe_blow(gore_damage, foe) * too.y)
-	charge_damage = roundi(Growth.foe_blow(charge_damage, foe) * too.y)
+## As strong as this level makes it (Growth).
+var kind := "elk"
+
+func strengthen(foe: int) -> void:
+	max_hp = Growth.foe_health(kind, max_hp, foe)
+	gore_damage = Growth.foe_blow(kind, gore_damage, foe)
+	charge_damage = Growth.foe_blow(kind, charge_damage, foe)
 	nerve = Growth.nerve(foe)
 
 
@@ -172,6 +175,14 @@ func _physics_process(delta: float) -> void:
 			_once("flinch", delta)
 			if _clip >= _secs("flinch"):
 				_breathe(_for)
+		S.WHIRLED:                                 # helpless in Lofi's tornado
+			velocity = Vector2.ZERO
+			_loop("idle", delta)
+			if _t >= _whirl:
+				if angry():
+					_breathe(0.9)
+				else:
+					_rest_a_while()
 		S.DEAD:
 			velocity = velocity.move_toward(Vector2.ZERO, 500.0 * delta)
 			_once("fall", delta)
@@ -438,6 +449,8 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	if hp <= 0:
 		_die()
 		return
+	if state == S.WHIRLED:                     # no blow gets it out of the tornado
+		return
 	Sound.at("yeti_hurt", self, 1.0, 0.66, 0.06)
 	if not angry():
 		if herd.any(func(o: Variant) -> bool: return is_instance_valid(o) and o.angry()):
@@ -471,6 +484,15 @@ func prick(damage: int, at: Vector2) -> bool:
 	if hp <= 0:
 		_die()
 	return true
+
+
+## Lofi's tornado is strong enough for it.
+func whirl(seconds: float) -> void:
+	if state == S.DEAD:
+		return
+	_whirl = seconds
+	velocity = Vector2.ZERO
+	_go(S.WHIRLED)
 
 
 func _die() -> void:
@@ -568,7 +590,7 @@ func _good(p: Vector2) -> bool:
 func _place() -> void:
 	if state == S.DEAD:
 		return
-	_side.collision_layer = 0 if state in [S.CHARGE, S.GORE, S.BRAKE, S.FLEE, S.AWAY] else 4
+	_side.collision_layer = 0 if state in [S.CHARGE, S.GORE, S.BRAKE, S.FLEE, S.AWAY, S.WHIRLED] else 4
 	for i in 3:
 		var p := _screen(_floor_dir() * LONG * [0.75, 0.0, -0.75][i])
 		_bodies[i].position = p

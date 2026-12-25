@@ -5,9 +5,9 @@ class_name TouchLayout
 ## (the stick still appears under the thumb wherever it lands on that side).
 
 const FILE := "user://touch_layout.cfg"
-const NAMES := ["move", "attack", "roll", "dash", "sprint", "vine", "flask", "talk"]
+const NAMES := ["move", "attack", "roll", "dash", "sprint", "vine", "tornado", "flask", "talk"]
 ## size at scale 1 (radius in screen px); the stick's knob is KNOB_R
-const BASE_R := {"move": 92.0, "attack": 74.0, "roll": 50.0, "dash": 46.0, "sprint": 42.0, "vine": 44.0, "flask": 44.0, "talk": 46.0}
+const BASE_R := {"move": 92.0, "attack": 74.0, "roll": 50.0, "dash": 46.0, "sprint": 42.0, "vine": 44.0, "tornado": 44.0, "flask": 44.0, "talk": 46.0}
 const KNOB_R := 38.0
 const MIN_SCALE := 0.6
 const MAX_SCALE := 1.6
@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"dash": {"x": 286.0, "y": 246.0, "right": true},
 	"sprint": {"x": 146.0, "y": 324.0, "right": true},
 	"vine": {"x": 264.0, "y": 362.0, "right": true},             # once he has bought the vines
+	"tornado": {"x": 146.0, "y": 434.0, "right": true},          # once he has bought the tornado: beside the vines, over the sprint
 	"flask": {"x": 382.0, "y": 332.0, "right": true},            # his flask, in the story
 	"talk": {"x": 424.0, "y": 218.0, "right": true},
 }
@@ -30,8 +31,11 @@ static var _loaded := false
 
 
 static func ensure_loaded() -> void:
-	if _loaded:
-		return
+	if not _loaded:
+		read()
+
+
+static func read() -> void:
 	_loaded = true
 	reset()
 	var cf := ConfigFile.new()
@@ -75,9 +79,9 @@ static func forget() -> void:
 	ensure_loaded()
 
 
-## The controls this player has: the vines get their button once Lofi has bought them, the flask where he carries one.
+## The controls this player has: the vines and the tornado get their buttons once Lofi has bought them, the flask where he carries one.
 static func shown() -> Array:
-	return NAMES.filter(func(n: String) -> bool: return (n != "vine" or Vines.known()) and (n != "flask" or Lofi.flasks_full > 0))
+	return NAMES.filter(func(n: String) -> bool: return (n != "vine" or Vines.known()) and (n != "tornado" or Tornado.known()) and (n != "flask" or Lofi.flasks_full > 0))
 
 
 static func centre(n: String, screen: Vector2) -> Vector2:

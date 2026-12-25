@@ -12,7 +12,7 @@ static var last_touch_ms := -100000     ## when a finger last touched (browsers 
 
 const MOVE_ACTIONS := ["move_left", "move_right", "move_up", "move_down"]
 const AIM_ACTIONS := ["aim_left", "aim_right", "aim_up", "aim_down"]
-const PRESS := {"attack": "attack", "roll": "roll", "dash": "flash_step", "sprint": "sprint_toggle", "vine": "vine", "flask": "flask", "talk": "interact"}
+const PRESS := {"attack": "attack", "roll": "roll", "dash": "flash_step", "sprint": "sprint_toggle", "vine": "vine", "tornado": "tornado", "flask": "flask", "talk": "interact"}
 const INK := Color(0.05, 0.06, 0.08, 0.42)
 const LINE := Color(0.93, 0.95, 0.98, 0.6)
 const GREEN := Color("4fd688")          ## Lofi's blade green (the attack, like the talk box accent)
@@ -148,8 +148,10 @@ func buttons() -> Dictionary:
 	var b := {}
 	for k in (["attack", "roll", "dash", "sprint"] if InputDevice.has_roll() else ["attack", "dash", "sprint"]):
 		b[k] = [TouchLayout.centre(k, s), TouchLayout.radius(k)]
-	if Vines.known() and get_tree().get_first_node_in_group("story") != null:
+	if Vines.known():                              # (in survival too: until 25 Dec a phone had them in the story only)
 		b["vine"] = [TouchLayout.centre("vine", s), TouchLayout.radius("vine")]
+	if Tornado.known():
+		b["tornado"] = [TouchLayout.centre("tornado", s), TouchLayout.radius("tornado")]
 	if Lofi.flasks_full > 0:
 		b["flask"] = [TouchLayout.centre("flask", s), TouchLayout.radius("flask")]
 	if _talk_near():
@@ -336,7 +338,7 @@ func _stick_at(origin: Vector2, v: Vector2, tint: Color) -> void:
 ## The HUD kit's look: the thumbstick as a bone ring with a stone knob,
 ## the buttons as dark discs (the attack one with the red rim, a darker disc while pressed) with the kit's white icons.
 static var _kit := {}
-const KIT_ICONS := {"attack": "icon_slash", "roll": "icon_roll", "dash": "icon_dash", "sprint": "icon_sprint", "vine": "icon_vine", "flask": "icon_flask", "talk": "icon_talk", "pause": "icon_pause"}
+const KIT_ICONS := {"attack": "icon_slash", "roll": "icon_roll", "dash": "icon_dash", "sprint": "icon_sprint", "vine": "icon_vine", "tornado": "icon_tornado", "flask": "icon_flask", "talk": "icon_talk", "pause": "icon_pause"}
 
 
 static func _kit_tex(n: String) -> Texture2D:
@@ -364,6 +366,14 @@ func _draw_kit(held: Dictionary, s: Vector2) -> void:
 		draw_kit_button(_pad, k, b[k][0], b[k][1], lit, a if k != "pause" else 1.0)
 		if k == "vine" and lofi and float(lofi.call("vines_ready")) < 1.0:
 			StoryHud.draw_wait(_pad, b[k][0], b[k][1], float(lofi.call("vines_ready")))
+		if k == "tornado" and lofi and float(lofi.call("tornado_ready")) < 1.0:
+			StoryHud.draw_wait(_pad, b[k][0], b[k][1], float(lofi.call("tornado_ready")))
+		if k in ["roll", "dash"] and lofi is Lofi:                    # not enough stamina for it just now
+			var has: float = (lofi as Lofi).stamina / ((lofi as Lofi).tuning.roll_stamina if k == "roll" else (lofi as Lofi).tuning.flash_stamina)
+			if has < 1.0:
+				StoryHud.draw_wait(_pad, b[k][0], b[k][1], has)
+		if k == "sprint" and lofi is Lofi and (lofi as Lofi).winded:
+			StoryHud.draw_wait(_pad, b[k][0], b[k][1], minf((lofi as Lofi).stamina / (lofi as Lofi).tuning.stamina_again, 1.0))
 		if k == "flask" and lofi:
 			if int(lofi.get("flasks")) <= 0:
 				StoryHud.draw_wait(_pad, b[k][0], b[k][1], 0.0)

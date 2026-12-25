@@ -19,7 +19,7 @@ static var trading: PauseMenu              ## the open trade page (TradePage), a
 const DIM := Color(0.02, 0.031, 0.051, 0.6)  ## the even dim over the game
 const CREAM := Color("ece4d5")
 const GOLD := Color("c7a77a")
-const TAB_NAMES := {"game": "Game", "map": "Map", "lofi": "Lofi", "controls": "Controls", "settings": "Settings", "trade": "Trade", "fire": "The fire", "travel": "Travel", "hunt": "The hunt"}
+const TAB_NAMES := {"game": "Game", "map": "Map", "lofi": "Lofi", "controls": "Controls", "settings": "Settings", "trade": "Trade", "fire": "The fire", "travel": "Travel", "hunt": "The hunt", "saves": "Two games"}
 const ROW_H := 47.0                        ## list spacing (the design's 70 px at 1080p)
 const TAG_H := 26.0  ## key tag height
 
@@ -79,6 +79,7 @@ func _ready() -> void:
 		_tex[n] = load(StoryHud.KIT + n + ".png")
 	if ResourceLoader.exists(StoryHud.KIT + "icon_vine.png"):
 		_tex["icon_vine"] = load(StoryHud.KIT + "icon_vine.png")
+	_tex["icon_tornado"] = load(StoryHud.KIT + "icon_tornado.png")
 	_back = ColorRect.new()
 	_back.name = "Backdrop"
 	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -164,7 +165,9 @@ func _game_rows() -> Array:
 	elif story:
 		var free := story.can_save()
 		var why := "Not while you are hunted. Beat them or get away first."
-		rows.append(_line("Save", "save", "Keeps the game exactly as it is now. It also saves by itself when you rest or beat a pack." if free else why, "Save"))
+		if SaveLink.look() == "take":                  # this page was left open, and he has played on elsewhere since
+			rows.append(_line("Go to your newer game", "newer", "You have played on another device since you were here. This brings you to the main menu. Continue goes on from there.", "Go there"))
+		rows.append(_line("Save", "save", "Keeps the game exactly as it is now. It also saves by itself, as long as nobody hunts you." if free else why, "Save"))
 		rows.append(_line("Back to the last fire", "fire", "You wake at the fire you rested at last. Everyone you beat is back." if free else why, "Go back", "Go back?  Press once more"))
 		if free:
 			rows.append(_line("Main menu", "leave", "Saves the game and leaves.", "Leave"))
@@ -187,6 +190,11 @@ static func _line(name: String, what: String, text: String, tag: String, ask := 
 	return {"icon": "", "name": name, "keys": [], "do": what, "text": text, "tag": {"text": tag}, "ask": ask}
 
 
+## Seconds as one reads them: 3, or 3.1
+static func secs(s: float) -> String:
+	return ("%.1f" % s).trim_suffix(".0")
+
+
 ## What he is worth by now. Blows are shown ten times as large as the game counts them, so that every level shows on them.
 func _lofi_rows() -> Array:
 	var lofi := get_tree().get_first_node_in_group("player") as Lofi
@@ -203,12 +211,14 @@ func _lofi_rows() -> Array:
 	var story := get_tree().get_first_node_in_group("story") is Story
 	add.call("", "Level", str(Growth.level), "There is nobody stronger." if top else "The next one costs %d mork at a fire. It gives you more health and harder blows." % Growth.needed())
 	add.call("", "Health", "%d of %d" % [lofi.hp, lofi.max_hp], "At a rest it is full again." if top else "At the next level it is %d." % roundi(lofi.tuning.max_hp * (1.0 + Growth.LOFI_HEALTH * Growth.level)))
-	add.call("icon_slash", "Swing", str(hit.call(light)), "What each of the first swings of the combo takes from an enemy." + ("" if top else " At the next level: %d." % hit.call(light, Growth.LOFI_BLOW)))
+	add.call("icon_slash", "Swing", str(hit.call(light)), "What each of the first swings of the combo takes. Less from a thick hide, and less from somebody far above your level." + ("" if top else " At the next level: %d." % hit.call(light, Growth.LOFI_BLOW)))
 	if spin > light:
 		add.call("icon_slash", "Spin", str(hit.call(spin)), "The fourth blow, all the way round: everyone near you." + ("" if top else " At the next level: %d." % hit.call(spin, Growth.LOFI_BLOW)))
 	add.call("icon_slash", "Slam", str(hit.call(slam)), "The fifth blow, for everyone round the spot where it lands." + ("" if top else " At the next level: %d." % hit.call(slam, Growth.LOFI_BLOW)))
 	if Vines.known():
-		add.call("icon_vine", "Vines", "%d x %d" % [Vines.BLOWS.size(), hit.call(1.0)], "They hurt everyone they reach and hold them for %d seconds. Big animals tear themselves free and go on bleeding." % roundi(Vines.HOLD))
+		add.call("icon_vine", "Vines", "%d x %d" % [Vines.blows(), hit.call(1.0)], "They hurt everyone they reach and hold them for %s seconds. Big animals tear themselves free and go on bleeding. Ready again after %s seconds." % [secs(Vines.holds()), secs(lofi.vines_wait())])
+	if Tornado.known():
+		add.call("icon_tornado", "Tornado", "%d x %d" % [Tornado.blows(), hit.call(1.0)], "It picks everyone up and hurts them for %s seconds. A big animal it can't lift loses up to %d percent of its health to one of them. Ready again after %s seconds." % [secs(Tornado.lasts()), roundi(Tornado.tears(Growth.level) * 100.0), secs(lofi.tornado_wait())])
 	if Lofi.flasks_full > 0:
 		add.call("icon_flask", "Flask", "%d of %d" % [lofi.flasks, Lofi.flasks_full], "One drink gives you %d health. A rest at a fire fills them." % roundi(lofi.max_hp * lofi.tuning.flask_heal))
 	if story:
@@ -327,6 +337,9 @@ func activate() -> void:
 				story.save_here()                # (not in the middle of a hunt: then the last save counts)
 			close(false)
 			TitleScreen.back_to_menu(get_tree())
+		"newer":                                     # (nothing is saved here: that would make two games of it)
+			close(false)
+			TitleScreen.back_to_menu(get_tree())
 		"music":
 			Music.turn()
 		"sounds":
@@ -366,10 +379,15 @@ static func controls_list() -> Array:
 		rows.insert(3 if how in ["pad", "touch"] else 2, _row("icon_vine", "Vines", ["@vine"] if how == "touch" else ["K:" + InputDevice.key_name("vine")],
 			"They burst out of the ground in front of you and hold whoever they catch. Big animals tear themselves free, but the thorns go on hurting them.",
 			{"button": "vine"} if how == "touch" else {"text": InputDevice.key_name("vine")}))
+	if Tornado.known():
+		var how := InputDevice.scheme()
+		rows.insert((4 if how in ["pad", "touch"] else 3) - int(not Vines.known()), _row("icon_tornado", "Tornado", ["@tornado"] if how == "touch" else ["K:" + InputDevice.key_name("tornado")],
+			"Spin, and a tornado goes after your enemies. It picks them up and hurts them, and it runs after big animals it can't lift.",
+			{"button": "tornado"} if how == "touch" else {"text": InputDevice.key_name("tornado")}))
 	if Lofi.flasks_full > 0:
 		var how := InputDevice.scheme()
 		rows.insert(rows.find_custom(func(r: Dictionary) -> bool: return r["name"] == "Attack") + 1, _row("icon_flask", "Flask", ["@flask"] if how == "touch" else ["K:" + InputDevice.key_name("flask")],
-			"Drink to get almost half of your health back. Stand still for a moment. A rest at a fire fills your flasks again.",
+			"Drink to get almost half of your health back. You can run while you do it. A rest at a fire fills your flasks again.",
 			{"button": "flask"} if how == "touch" else {"text": InputDevice.key_name("flask")}))
 	if not InputDevice.has_roll():
 		return rows
@@ -378,12 +396,12 @@ static func controls_list() -> Array:
 		if rows[i]["name"] != "Flash step":
 			continue
 		var s := InputDevice.scheme()
-		rows[i]["text"] = "A quick dash nothing can hit, straight through enemies. It needs a moment to recharge."
+		rows[i]["text"] = "A quick dash nothing can hit, straight through enemies. It takes some stamina."
 		if s != "pad" and s != "touch":
 			rows[i]["keys"] = ["K:Q", "~or", "K:K"]
 			rows[i]["tag"] = {"text": "Q"}
 		rows.insert(i, _row("icon_roll", "Dodge roll", {"pad": ["K:B"], "touch": ["@roll"]}.get(s, ["K:Space"]),
-			"Roll out of the way. Nothing can hit you in the middle of it, and you can swing straight out of it.",
+			"Roll out of the way. Nothing can hit you in the middle of it, and you can swing straight out of it. It takes some stamina.",
 			{"button": "roll"} if s == "touch" else {"text": "B" if s == "pad" else "Space"}))
 		break
 	return rows
@@ -396,8 +414,8 @@ static func _controls() -> Array:
 			return [
 				_row("icon_move", "Move", ["K:W", "K:A", "K:S", "K:D"], "Run in the direction you press.", {"text": "W A S D"}),
 				_row("icon_slash", "Attack", ["K:J"], "Swing the way Lofi faces. Keep pressing to carry the combo on.", {"text": "J"}),
-				_row("icon_dash", "Flash step", ["K:Space", "~or", "K:K"], "A quick dash nothing can hit. It needs a moment to recharge.", space),
-				_row("icon_sprint", "Sprint", ["K:Shift"], "Hold to run faster.", {"text": "Shift"}),
+				_row("icon_dash", "Flash step", ["K:Space", "~or", "K:K"], "A quick dash nothing can hit. It takes some stamina.", space),
+				_row("icon_sprint", "Sprint", ["K:Shift"], "Hold to run faster for as long as your stamina lasts: the small bar under your health.", {"text": "Shift"}),
 				_row("icon_talk", "Talk", ["K:E"], "Speak to someone close by. Press again to move the talk on.", {"text": "E"}),
 				_row("icon_pause", "Menu", ["K:Esc"], "Pause the game and open this menu.", {"text": "Esc"}),
 			]
@@ -406,8 +424,8 @@ static func _controls() -> Array:
 				_row("icon_move", "Move", ["~Left stick"], "Push to run. Any push runs at full pace.", {"text": "Left stick"}),
 				_row("stick_knob", "Aim", ["~Right stick"], "Turns Lofi as he runs. The next swing goes that way.", {"text": "Right stick"}),
 				_row("icon_slash", "Attack", ["K:X"], "Swing where you aim, or the way Lofi faces. Keep pressing to carry the combo on.", {"text": "X"}),
-				_row("icon_dash", "Flash step", ["K:A", "~or", "K:RB"], "A quick dash nothing can hit. It needs a moment to recharge.", {"text": "A"}),
-				_row("icon_sprint", "Sprint", ["K:L3"], "Click the left stick to sprint until you stop.", {"text": "L3"}),
+				_row("icon_dash", "Flash step", ["K:A", "~or", "K:RB"], "A quick dash nothing can hit. It takes some stamina.", {"text": "A"}),
+				_row("icon_sprint", "Sprint", ["K:L3"], "Click the left stick to sprint until you stop or your stamina is gone: the small bar under your health.", {"text": "L3"}),
 				_row("icon_talk", "Talk", ["K:Y"], "Speak to someone close by. Press again to move the talk on.", {"text": "Y"}),
 				_row("icon_pause", "Menu", ["K:Start"], "Pause the game and open this menu.", {"text": "Start"}),
 			]
@@ -416,8 +434,8 @@ static func _controls() -> Array:
 				_row("icon_move", "Move", ["~Thumbstick"], "Put a thumb down on the stick's side of the screen and push.", {"text": "Thumbstick"}),
 				_row("stick_knob", "Aim", ["~Slide off Attack"], "Slide your thumb off the Attack button to swing that way.", {"button": "attack"}),
 				_row("icon_slash", "Attack", ["@attack"], "Tap to swing. Keep tapping to carry the combo on.", {"button": "attack"}),
-				_row("icon_dash", "Flash step", ["@dash"], "A quick dash nothing can hit. It needs a moment to recharge.", {"button": "dash"}),
-				_row("icon_sprint", "Sprint", ["@sprint"], "Tap to sprint until you stop.", {"button": "sprint"}),
+				_row("icon_dash", "Flash step", ["@dash"], "A quick dash nothing can hit. It takes some stamina.", {"button": "dash"}),
+				_row("icon_sprint", "Sprint", ["@sprint"], "Tap to sprint until you stop or your stamina is gone: the small bar under your health.", {"button": "sprint"}),
 				_row("icon_talk", "Talk", ["@talk"], "Shows up next to someone who talks.", {"button": "talk"}),
 				_row("icon_pause", "Menu", ["@pause"], "Pause the game and open this menu.", {"button": "pause"}),
 			]
@@ -425,8 +443,8 @@ static func _controls() -> Array:
 		_row("icon_move", "Move", ["#icon_mouse", "~Hold left mouse", "~or", "K:W", "K:A", "K:S", "K:D"],
 			"Hold to run toward the cursor, or click a spot to run there. W A S D also move.", {"icon": "icon_mouse", "text": "Hold left mouse"}),
 		_row("icon_slash", "Attack", ["#icon_mouse_right"], "Swing toward the cursor. Keep pressing to carry the combo on.", {"icon": "icon_mouse_right", "text": "Right mouse"}),
-		_row("icon_dash", "Flash step", ["K:Space"], "A quick dash nothing can hit. It needs a moment to recharge.", space),
-		_row("icon_sprint", "Sprint", ["K:Shift"], "Hold to run faster.", {"text": "Shift"}),
+		_row("icon_dash", "Flash step", ["K:Space"], "A quick dash nothing can hit. It takes some stamina.", space),
+		_row("icon_sprint", "Sprint", ["K:Shift"], "Hold to run faster for as long as your stamina lasts: the small bar under your health.", {"text": "Shift"}),
 		_row("icon_talk", "Talk", ["K:E"], "Speak to someone close by. Press again to move the talk on.", {"text": "E"}),
 		_row("icon_pause", "Menu", ["K:Esc"], "Pause the game and open this menu.", {"text": "Esc"}),
 	]
@@ -442,7 +460,7 @@ func hints() -> Array:
 	var out := []
 	if tab == "map":
 		out.append(["Whole map" if _map and _map.closer else "Closer", "A" if s == "pad" else "Enter"])
-	if tab in ["game", "settings", "trade", "fire", "hunt"]:
+	if tab in ["game", "settings", "trade", "fire", "hunt", "saves"]:
 		out.append(["Select", "A" if s == "pad" else ("Tap" if s == "touch" else "Enter")])
 	if s != "touch":
 		out.append(["Back", "B" if s == "pad" else "Esc"])
@@ -737,7 +755,7 @@ func _draw_detail(row: Dictionary, s: Vector2) -> void:
 		c.draw_texture_rect(tex, Rect2(Vector2(tx, ty - h * 0.5), Vector2(w, h)), false, CREAM)
 		tx += icon_w
 	c.draw_string(_font, Vector2(tx, ty + fs * 0.34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CREAM)
-	if tab in ["game", "settings", "trade", "fire", "hunt"]:
+	if tab in ["game", "settings", "trade", "fire", "hunt", "saves"]:
 		_hits.append({"r": r, "do": "select"})
 
 

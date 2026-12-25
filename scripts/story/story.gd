@@ -2,7 +2,7 @@ class_name Story
 extends Node2D
 ## What happens in a level: who waits where, the fires, the people to talk to, the names of the places, and what follows when
 ## Lofi falls. Read from data/story/<level>.json, so the level itself stays a painted map (tools/build_village_b.gd puts this node
-## in). In survival, which borrows the village's yard, none of it is there.
+## in). Survival's canyon is a level of its own, without any of it.
 
 @export_file("*.json") var data_path := ""
 
@@ -10,6 +10,7 @@ static var hunting := false                    ## a hunt (scripts/modes/hunt.gd)
 const BLACK := Color(0.02, 0.03, 0.05)
 const FLOW := preload("res://scripts/fx/points_flow.gd")
 const BURNING := "res://data/levels/road_fires.json"
+const KEEP_EVERY := 20.0                       ## seconds between two quiet saves
 
 var room: Room
 var lofi: Lofi
@@ -20,6 +21,8 @@ var encounters: Array[Encounter] = []
 var boss: BossFight                            ## at the end of the trail; null while it isn't drawn yet
 var path: VillagePath                          ## what the village asks of him at the beginning; null in a hunt
 var busy := false                              ## the screen is dark: resting, or waking after a fall
+var going := false                             ## he plays: Continue or New Game was chosen (so not the village behind the menu, nor a place that is being tried out)
+var _keep_t := KEEP_EVERY
 var _places: Array = []
 var _place := ""
 var _start := Vector2.ZERO
@@ -27,12 +30,6 @@ var _start := Vector2.ZERO
 
 func _ready() -> void:
 	room = get_parent() as Room
-	var n: Node = room
-	while n:
-		if n is Survival:
-			queue_free()
-			return
-		n = n.get_parent()
 	add_to_group("story")
 	world = room.get_node("World")
 	y_sort_enabled = false
@@ -43,7 +40,7 @@ func _begin() -> void:
 	lofi = world.get_node("Lofi") as Lofi
 	_start = lofi.global_position
 	lofi.drank.connect(func() -> void:
-		if lofi.flasks <= 0 and lofi.state != Lofi.State.DRINK and room.hud:
+		if lofi.flasks <= 0 and lofi._pour <= 0.0 and room.hud:      # (he has pressed, and there was nothing left)
 			room.hud.pickup("Your flasks are empty. Rest at a fire"))
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	if hunting:
@@ -129,6 +126,7 @@ func _begin() -> void:
 	DayNight.put_into(room, lofi)
 	Weather.kind = "snow"
 	Weather.put_into(room)
+	FoeTags.put_into(room, lofi)                       # how strong everybody is, over their heads
 	if FirstSteps.live and not data_path.is_empty() and not hunting:
 		var steps := FirstSteps.new()
 		add_child(steps)
@@ -181,7 +179,7 @@ func _open_shop(t: Dictionary) -> TalkSpot:
 func _on_fell(kind: String, there: Encounter = null) -> void:
 	if there and not there.fallen.is_empty():
 		var lies: Node2D = there.fallen.values()[-1]
-		FLOW.send(world, lies.global_position, int(Growth.WORTH.get(kind, 10)), lofi)
+		FLOW.send(world, lies.global_position, Growth.worth(kind, there.foe), lofi)
 
 
 static func _v(a: Array) -> Vector2:
@@ -196,6 +194,7 @@ static func begin_anew(tree: SceneTree) -> void:
 	if story:
 		story.grow()
 		story.things_again()
+		story._go()
 
 
 ## His health for his level. (His blows are counted on the enemies' side: Growth.foe_health.)
@@ -212,6 +211,9 @@ var _look_t := 0.0
 func _process(delta: float) -> void:
 	if room.hud == null or lofi == null:
 		return
+	_keep_t -= delta
+	if _keep_t <= 0.0:
+		_keep_t = KEEP_EVERY if keep_quietly() else 2.0
 	_look_t -= delta
 	if _look_t <= 0.0:                                 # what he sees of the land stays on his map
 		_look_t = 0.3
@@ -452,6 +454,32 @@ func save_here() -> bool:
 	return true
 
 
+## From here on it is his game that runs here.
+func _go() -> void:
+	going = true
+	var steps := get_node_or_null("FirstSteps") as FirstSteps
+	if steps:
+		steps.read()                                   # (they may have come from another device while the menu was open)
+
+
+## Every now and then, and as he leaves the page, the game saves by itself. Nothing is seen or heard of it. Not while somebody hunts him, speaks or fights
+## a bout with him, and not in the mammoth's canyon.
+func keep_quietly() -> bool:
+	if not going or lofi == null or DialogueBox.active or get_tree().get_first_node_in_group("sparring") != null \
+			or boss and (boss.scene or boss.gate and boss.gate.here(lofi.global_position)):
+		return false
+	return save_here()
+
+
+## Where a saved game goes on: the name of the place (SavesPage).
+func where(d: Dictionary) -> String:
+	var h: Variant = d.get("here")
+	if h is Dictionary and h.get("at") is Array and (h["at"] as Array).size() == 2:
+		return _name_of(_v(h["at"]))
+	var fire: SaveFire = fires.get(str(d.get("last_fire", "")))
+	return _name_of(fire.stand if fire else _start)
+
+
 ## Who is beaten and where they lie, and what time it is.
 func _world_now() -> Dictionary:
 	var gone := {}
@@ -477,6 +505,7 @@ func on_floor(p: Vector2) -> bool:
 
 ## "Continue": he is back on the spot he was saved on, as he was, or at the fire he rested at last.
 func carry_on() -> void:
+	_go()
 	for id: String in fires:
 		if Progress.lit.has(id):
 			var f: SaveFire = fires[id]
@@ -566,7 +595,7 @@ func _on_lofi_died() -> void:
 	Sound.play("you_died")
 	await _fade(dark, 1.0, 0.8)
 	await _wake(dark, 1.1)
-	if Growth.ahead(by) != Vector2.ONE and room.hud:      # he went too far too soon: beside his fire he hears why
+	if Growth.gap(by) > 0 and room.hud:                   # he went too far too soon: beside his fire he hears why
 		room.hud.pickup("They were level %d, you are level %d" % [by, Growth.level])
 
 
@@ -587,8 +616,9 @@ func back_to_fire() -> void:
 ## moment beside it, then the picture goes dark and the last page comes up (EndingPage), and from there it is the main menu.
 func _on_boss_beaten() -> void:
 	Growth.learn("mammoth")
+	FirstSteps.remember("finished")                       # survival opens (Progress.finished)
 	if boss.who:
-		FLOW.send(world, boss.who.global_position, int(Growth.WORTH["mammoth"]), lofi)
+		FLOW.send(world, boss.who.global_position, Growth.worth("mammoth"), lofi)
 	lofi.heal(lofi.max_hp)
 	lofi.aura.rest()
 	save_here()

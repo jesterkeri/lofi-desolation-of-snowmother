@@ -45,6 +45,8 @@ const TEX := {
 
 static var drawn := true
 
+var kind := "wolf"                     ## the name Growth.KINDS knows it by
+
 var state := S.SPAWN
 var hp := 5
 var target: Node2D
@@ -60,7 +62,8 @@ var _run_phase := 0.0
 var _flash := 0.0
 var _last_slam := false
 var _held := 0.0                       ## how long the vines hold it (S.HELD)
-var grit := 0                           ## so many blows in a row make it flinch; the next one it takes and answers with a leap (0 = every blow does; the stronger places set it: Encounter)
+var grit := 0                           ## so many blows in a row make it flinch; the next one it takes and answers with a leap (0 = every blow does; the stronger ones have it: Growth.grit)
+var poise := Poise.new()               ## and what it takes before one of them does it at all
 var _blows := 0                        ## in a row
 var _blow_t := 0.0                     ## seconds since the last of them
 var stays := false                     ## beaten, it lies there until he rests at a fire (the story); otherwise it fades away (survival)
@@ -74,6 +77,15 @@ var sprite: Sprite2D
 var bite: Area2D
 var _bite_shape: CollisionShape2D
 var hurtbox: Area2D
+
+
+## An enemy of this level (Growth), before it is put into the world.
+func strengthen(foe: int) -> void:
+	max_hp = Growth.foe_health(kind, max_hp, foe)
+	bite_damage = Growth.foe_blow(kind, bite_damage, foe)
+	poise.most = Growth.poise(kind, foe)
+	grit = Growth.grit(kind, foe)
+	nerve = Growth.nerve(foe)
 
 
 func _ready() -> void:
@@ -354,6 +366,11 @@ func hold(seconds: float) -> void:
 	_go(S.HELD)
 
 
+## Lofi's tornado carries it round (Tornado): as helpless in there as in the vines.
+func whirl(seconds: float) -> void:
+	hold(seconds)
+
+
 ## Lofi's blows (through the Hurtbox on layer 64).
 func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	if state == S.DEAD:
@@ -363,11 +380,15 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	_last_slam = damage >= 3
 	_blows += 1
 	_blow_t = 0.0
+	var gives := poise.gives(damage)
 	if hp > 0 and grit > 0 and _blows > grit and not _last_slam and state not in [S.HELD, S.SPAWN]:       # it has had enough of it
 		if state not in [S.WINDUP, S.LUNGE]:
 			_go(S.WINDUP)
 			_crouch = ANSWER
 		return
+	if hp > 0 and not gives and state != S.HELD:      # it feels it, and goes on
+		return
+	poise.rest()
 	_bite_shape.set_deferred("disabled", true)
 	var push := direction if direction != Vector2.ZERO else global_position - from_position
 	push = _floor(push).normalized()

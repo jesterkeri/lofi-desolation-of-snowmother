@@ -2,7 +2,7 @@ extends Node2D
 ## How a frozen lake breaks (what that means in the game: ice_patch.gd). Whole, it draws nothing: the painting of the ground shows.
 ## Where a piece gives way, the painted open water shows, and the piece itself, cut from the painting along its own cracks, splits, tips
 ## toward the break and goes slowly under; some of it stays afloat. The pieces next to it come loose and rock on the waves.
-## step_on() = Lofi stands there, slam() = his blow breaks all of it, from there outward, again() = frozen over.
+## step_on() = Lofi stands there, slam() = his blow breaks all of it, from there outward, storm() = his tornado is over a piece, again() = frozen over.
 
 signal shaken(slab: int)                          ## his blow has reached this piece: it cracks, and gives way CRACKS seconds later
 signal closed(slab: int)                          ## nobody can stand on this piece any more
@@ -190,6 +190,27 @@ func _shake(i: int, from: Vector2) -> void:
 			_loosen(i, from, 2.6)
 			slabs[i]["adrift"] = true
 			closed.emit(i))
+
+
+## Lofi's tornado is over this piece: it cracks and gives way, but not while `spared` (a function that is asked about the piece) says that it has to wait.
+func storm(i: int, from: Vector2, spared: Callable) -> void:
+	if is_shut(i) or slabs[i]["state"] in [CRACKING, GONE]:
+		return
+	slabs[i]["state"] = CRACKING
+	var c := _toward(i, from)
+	var rays := _rays(i, c, 5 if unit > 0.7 and fine else 3)
+	_crack(i, rays, CRACKS)
+	said.emit("crack", c)
+	_after(CRACKS, _storm_on.bind(i, c, rays, spared))
+
+
+func _storm_on(i: int, c: Vector2, rays: Array, spared: Callable) -> void:
+	if slabs[i]["state"] != CRACKING:
+		return
+	if spared.call(i):
+		_after(0.1, _storm_on.bind(i, c, rays, spared))
+	else:
+		_give_way(i, c, rays, 0.22)
 
 
 ## Somebody goes in here, where the ice is shut: the floe under him breaks up, and what lies round him goes down with him.

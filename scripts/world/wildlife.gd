@@ -189,7 +189,7 @@ func _elk(h: Dictionary, i: int) -> Node2D:
 	var e := ELK.new()
 	e.name = "Elk"
 	var level := int(h["level"])
-	e.strengthen(Growth.foe_level(level), Growth.ahead(level))
+	e.strengthen(Growth.foe_level(level))
 	e.position = h["at"][i]
 	e.home = e.position
 	e.roam = h["roam"]
@@ -201,8 +201,8 @@ func _elk(h: Dictionary, i: int) -> Node2D:
 	e.died.connect(func(who: Node2D, _by_slam: bool) -> void:
 		(h["here"] as Dictionary).erase(i)
 		(h["fallen"] as Dictionary)[i] = who
-		Growth.learn("elk")
-		FLOW.send(world, who.global_position, int(Growth.WORTH.get("elk", 10)), lofi))
+		Growth.learn("elk", Growth.foe_level(level))
+		FLOW.send(world, who.global_position, Growth.worth("elk", Growth.foe_level(level)), lofi))
 	world.add_child(e)
 	return e
 

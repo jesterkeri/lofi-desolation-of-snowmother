@@ -27,11 +27,17 @@ static func here() -> bool:
 		_looked = true
 		if OS.has_feature("web") and str(JavaScriptBridge.eval("typeof window.LofiSound", true)) == "object":
 			_page = JavaScriptBridge.get_interface("LofiSound")
-			var c := ConfigFile.new()
-			if c.load(KEEP) == OK:
-				level = clampf(float(c.get_value("sound", "effects", 1.0)), 0.0, 1.0)
-			_page.volume(level)
+			read()
 	return _page != null
+
+
+## As loud as he had them the last time.
+static func read() -> void:
+	var c := ConfigFile.new()
+	if c.load(KEEP) == OK:
+		level = clampf(float(c.get_value("sound", "effects", 1.0)), 0.0, 1.0)
+	if _page:
+		_page.volume(level)
 
 
 static func play(name: String, gain := 1.0, rate := 1.0) -> void:

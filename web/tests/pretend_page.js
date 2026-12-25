@@ -17,7 +17,11 @@
 		},
 		signOut(callback) {
 			address = '';
-			reply(callback, {});
+			window.LofiSave.signOut().then(() => reply(callback, {}));
+		},
+		keepGame(callback) {
+			console.log('pretend signature for the saved game');
+			window.LofiSave.signIn({ address, at: window.LofiSave.time(), signature: 'cHJldGVuZA==' }).then(() => reply(callback, {}));
 		},
 		myProfile: (callback) => reply(callback, profiles[address] ?? { name: '', face: -1 }),
 		saveProfile(name, face, callback) {

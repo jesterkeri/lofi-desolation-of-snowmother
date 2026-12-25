@@ -37,6 +37,7 @@ func _run() -> void:
 	await _test_board_alone()
 	await _test_sign_in_from_menus()
 	await _test_controller_sign_in()
+	await _test_game_goes_with_profile()
 	await _test_profile()
 	await _test_challenge()
 	_test_first_wave()
@@ -57,14 +58,14 @@ func _test_mammoths() -> void:
 	var close := []
 	var round_ := CircleShape2D.new()
 	round_.radius = 140.0                             # (its flanks and a hand's breadth: 125 floor px)
-	for p in Survival.GROUND:
+	for p in surv.ground:
 		var q := PhysicsShapeQueryParameters2D.new()
 		q.shape = round_
 		q.transform = Transform2D(0.0, p)
 		q.collision_mask = 1
 		if not space.intersect_shape(q, 1).is_empty():
 			close.append(p)
-	_check(close.is_empty(), "its ground in the yard is clear of the fences and stones %s" % [close])
+	_check(surv.ground.size() > 20 and close.is_empty(), "its ground in the canyon is clear of the rocks and of what lies about %s" % [close])
 	var was := [surv.over, surv._in_break, surv._break_t, surv.run_time, surv.wave, surv.score, surv.kills, surv.cleared]
 	var hp := surv.lofi.max_hp
 	surv.over = false
@@ -80,7 +81,7 @@ func _test_mammoths() -> void:
 	await _until(func() -> bool: return surv._giants.size() == 1)
 	var one: Mammoth = surv._giants[0]
 	await _frames(20)
-	_check(surv.alive() == 1 and surv._pending == 0 and one.max_hp == roundi(surv.mammoth_hp * Survival.tougher(10) / Growth.lofi_blow()) and one.max_hp < 150, "first it comes alone, with less health than in the story (%d)" % one.max_hp)
+	_check(surv.alive() == 1 and surv._pending == 0 and one.max_hp == Growth.foe_health("mammoth", surv.mammoth_hp, 10) and one.max_hp * 2 < Growth.foe_health("mammoth", 190, 10), "first it comes alone, with less health than in the story (%d)" % one.max_hp)
 	_check(surv.hud.story.boss != "" and float(surv.room.get("wide")) < 1.0, "its health is shown and the camera sits further back")
 	surv._to_spawn.clear()
 	_beat(one)
@@ -186,11 +187,9 @@ func _test_yetis() -> void:
 	var by := {}
 	for e in get_nodes_in_group("enemies"):
 		by[e.get("who")] = e
-	var k_hp := Survival.tougher(13) / Growth.lofi_blow()
-	var k_blow := Survival.harder(13)
 	var plain := {"shield": YetiMob.make("shield"), "dagger": YetiMob.make("dagger")}
-	_check(by.size() == 3 and by["yeti_shield"].shield == roundi(plain["shield"].shield * k_hp) and by["yeti_shield"].harder == k_blow and by["yeti_dagger"].stab_damage == roundi(plain["dagger"].stab_damage * k_blow) and by["yeti_dagger"].cut_damage > plain["dagger"].cut_damage,
-		"all three come in, and the wave makes the shield thicker and every blow harder")
+	_check(by.size() == 3 and by["yeti_shield"].shield == Growth.foe_health("shield", plain["shield"].shield, 13) and by["yeti_shield"].harder == Growth.blows("shield", 13) and by["yeti_dagger"].stab_damage == Growth.foe_blow("dagger", plain["dagger"].stab_damage, 13) and by["yeti_dagger"].cut_damage > plain["dagger"].cut_damage,
+		"all three come in at the wave's own level: the shield thicker and every blow harder")
 	for who: Node in plain.values():
 		who.free()
 	for e: YetiMob in by.values():
@@ -203,7 +202,7 @@ func _test_yetis() -> void:
 	await _until(func() -> bool: return surv.alive() == 2)
 	var band := get_nodes_in_group("enemies")
 	var as_he_is := {"hunter_club": YetiMob.make("clubber"), "hunter_spear": YetiMob.make("spearman")}
-	_check(band.size() == 2 and band.all(func(h: YetiMob) -> bool: return h.get("damage") == roundi(as_he_is[h.who].damage * k_blow) and h.max_hp == roundi(as_he_is[h.who].max_hp * k_hp) and h.max_hp > as_he_is[h.who].max_hp), "a club and a spear hunter come in as well, tougher and harder by the wave")
+	_check(band.size() == 2 and band.all(func(h: YetiMob) -> bool: return h.get("damage") == Growth.foe_blow(h.kind, as_he_is[h.who].damage, 13) and h.max_hp == Growth.foe_health(h.kind, as_he_is[h.who].max_hp, 13) and h.max_hp > as_he_is[h.who].max_hp), "a club and a spear hunter come in as well, tougher and harder by the wave")
 	for h: Node in as_he_is.values():
 		h.free()
 	for h: YetiMob in band:
@@ -348,7 +347,7 @@ func _test_limits() -> void:
 	for n in range(1, 101):
 		surv.wave = n - 1
 		surv._start_wave()
-		ms += 300.0 + 500.0                              # its first wait and the puff of snow
+		ms += 300.0 + 500.0                              # its first wait, and until anybody can be at the first one (_test_yard_holds in run_tests.gd: they come from far off)
 		var who := surv._to_spawn.duplicate()
 		for i in who.size():
 			ms += surv._gap * 1000.0 if i > 0 else 0.0
@@ -558,6 +557,82 @@ func _test_sign_in_from_menus() -> void:
 	screens.close()
 
 
+## The page's copies of the saved game (tools/web/index.save.js), as far as these screens ask about them.
+class PretendCopies extends RefCounted:
+	var owner := ""
+	var state := ""
+	func server() -> String:
+		return "yes"
+	func whose() -> String:
+		return owner
+	func look() -> String:
+		return state
+
+
+## His saved game goes with the profile.
+func _test_game_goes_with_profile() -> void:
+	print("The saved game goes with the profile")
+	var google := "0x%064x" % 0xa11ce
+	var slush := "0x%064x" % 0x51054
+	SuiLink.me = {}
+	sui.address = ""
+	sui.kept = 0
+	var a := ScoreScreens.open_sign_in(self)
+	a._sign_in("google", true)
+	await _until(func() -> bool: return a.view == "profile" and a.busy == "")
+	_check(sui.kept == 0 and a._about_game() == "", "where the page keeps no games, nothing is said about them")
+	a.close()
+	await _frames(2)
+	var copies := PretendCopies.new()
+	SaveLink.pretend = copies
+	SuiLink.me = {}
+	sui.address = ""
+	a = ScoreScreens.open_sign_in(self)
+	a._sign_in("google", true)
+	await _until(func() -> bool: return a.busy.begins_with("Looking for your game"))
+	_check(sui.kept == 0, "signed in with Google: it looks for his game by itself")
+	await _until(func() -> bool: return a.view == "profile" and a.busy == "")
+	_check(sui.kept == 1 and a._about_game().contains("only saved on this device") and a.rows().any(func(r: Dictionary) -> bool: return r["do"] == "keep"), "did that not work, his profile says so and offers it again")
+	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "keep")
+	a.activate()
+	copies.owner = google
+	await _until(func() -> bool: return a.busy == "")
+	_check(sui.kept == 2 and a._about_game().begins_with("Your game is saved with this profile") and not a.rows().any(func(r: Dictionary) -> bool: return r["do"] == "keep"), "now it goes with the profile")
+	copies.state = "take"
+	_check(a._about_game().contains("choose Continue"), "a game from another device: he hears where it is")
+	copies.state = "ask"
+	_check(a._about_game().contains("two games"), "or that he has to choose")
+	copies.state = ""
+	a.close()
+	await _frames(2)
+	# a wallet
+	SuiLink.me = {}
+	sui.address = ""
+	copies.owner = ""
+	sui.kept = 0
+	a = ScoreScreens.open_sign_in(self)
+	a._sign_in("slush", false)
+	await _until(func() -> bool: return a.busy.begins_with("Your wallet asks you to sign"))
+	_check(a.busy.contains("your game goes with this profile"), "a wallet asks him, and the game says why")
+	await _until(func() -> bool: return a.busy == "")
+	_check(sui.kept == 1 and SuiLink.address() == slush, "once")
+	a.close()
+	await _frames(2)
+	SuiLink.me = {}
+	sui.address = ""
+	sui.kept = 0
+	screens.show_run({"score": 900, "waves": 2, "wave": 3, "kills": 9, "time_ms": 60000})
+	screens._ask_sign_in(true)
+	screens._sign_in("slush", false)
+	await _until(func() -> bool: return screens.view == "over" and screens.busy == "")
+	_check(sui.kept == 0 and screens.rank >= 0, "but not in the middle of sending a score")
+	screens.close()
+	SaveLink.pretend = null
+	SuiLink.me = {}
+	sui.address = ""
+	await _frames(2)
+
+
 func _test_controller_sign_in() -> void:
 	print("Signing in with a controller")
 	await SuiLink.sign_out()
@@ -711,8 +786,12 @@ func _test_challenge() -> void:
 	Challenge.pretend = {"target": {"score": 1200.0, "name": "Snow <b>Tusk\n", "face": 5.0}, "answer": "copied"}
 	var t := Challenge.target()
 	_check(t["score"] == 1200 and t["name"] == "Snow bTusk" and t["face"] == 5, "the name is cleaned up again (%s)" % t["name"])
+	var finished := Progress.finished()
+	var ways := func(it: ScoreScreens) -> Array: return it.rows().map(func(r: Dictionary) -> String: return r["do"])
 	var a := ScoreScreens.open_challenge(self)
-	_check(a != null and a.view == "challenge" and a.rows().map(func(r: Dictionary) -> String: return r["do"]) == ["take", "leave"], "it opens once, with a way in and a way out")
+	_check(not finished and a != null and a.view == "challenge" and ways.call(a) == ["leave"], "before he has finished the story there is no way in: survival is still shut")
+	Progress.open_to_all = true
+	_check(ways.call(a) == ["take", "leave"], "it opens once, with a way in and a way out")
 	a.focus = 1
 	a.activate()
 	await _frames(2)
@@ -756,6 +835,7 @@ func _test_challenge() -> void:
 	_check([50, 1, 0, -1].map(func(n: int) -> String: return ScoreScreens.versus(n, "Ada's 50")) == ["50 points short of Ada's 50", "1 point short of Ada's 50", "Level with Ada's 50", "You beat Ada's 50!"],
 		"the end card counts the missing points right")
 	Challenge.pretend = {}
+	Progress.open_to_all = false
 	screens.close()
 
 

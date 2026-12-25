@@ -45,7 +45,7 @@ func _physics_process(delta: float) -> void:
 	var now := int(_owed + 0.0001)
 	_owed -= now
 	if beast.call("prick", now, _show.spot() if is_instance_valid(_show) else beast.global_position):
-		HitNumber.pop(beast.get_parent(), beast.global_position + Vector2(0, -60), now)
+		HitNumber.pop(beast.get_parent(), beast.global_position + Vector2(0, -60), now * Growth.shown(beast))
 		if is_instance_valid(_show):
 			_show.bite()
 	if _t >= Vines.BLEED_FOR - 0.0001 or int(beast.get("hp")) <= 0:

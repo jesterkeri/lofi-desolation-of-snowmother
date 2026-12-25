@@ -121,12 +121,8 @@ func _appear() -> void:
 	var foe := Growth.foe_level(level)
 	who = Mammoth.new()
 	who.name = "Mammoth"
-	who.max_hp = Growth.foe_health(who.max_hp, foe)
-	who.tusk_damage = Growth.foe_blow(who.tusk_damage, foe)
-	who.charge_damage = Growth.foe_blow(who.charge_damage, foe)
-	who.stomp_damage = Growth.foe_blow(who.stomp_damage, foe)
-	who.ice_damage = Growth.foe_blow(who.ice_damage, foe)
-	who.nerve = Growth.nerve(foe)
+	who.strengthen(foe)
+	FoeTags.mark(who, foe)
 	if weak:
 		who.max_hp = 1
 	who.target = story.lofi

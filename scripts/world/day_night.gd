@@ -135,6 +135,8 @@ func _lights() -> Array:
 			out.append([f.global_position + Vector2(0, -10), 560.0 * breath, 1.0, FIRE])
 	for g in get_tree().get_nodes_in_group("way_light"):                           # the blue light that shows him the way
 		out.append_array(g.night())
+	for g in get_tree().get_nodes_in_group("own_light"):                           # Lofi's tornado
+		out.append_array(g.night())
 	for g: Node2D in get_tree().get_nodes_in_group("night_light"):
 		var awake: bool = not g.has_method("is_awake") or g.call("is_awake")
 		out.append([g.global_position, float(g.get_meta("reach", 280.0)) * (breath if not g.has_method("is_awake") else 1.0), 1.0 if awake else 0.45, ICE if g.has_method("is_awake") else FIRE])

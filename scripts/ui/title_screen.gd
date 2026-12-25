@@ -18,6 +18,7 @@ const GOLD := Color("e6c68c")
 const SHADE := Color(0.02, 0.04, 0.1, 0.75)
 
 static var shown_once := false
+static var points_to := ""                     ## the line that is chosen when it opens the next time (EndingPage: survival is open now)
 
 var rows: Array[Dictionary] = []               ## {id, text}
 var focus := 0
@@ -40,6 +41,7 @@ var _ask := 0.0                                ## seconds until it asks again wh
 var _covered := OS.has_feature("web")          ## the page's "Press any key" may still lie over it: that press is not for this menu
 var _look := 0.0
 var _aside := 0.0                              ## 0..1: the words step aside while settings, leaderboard or sign-in lie on top
+var _asked := false                            ## which of two games shall count: only once each time the menu opens
 
 
 static func open(tree: SceneTree) -> TitleScreen:
@@ -102,7 +104,12 @@ func _ready() -> void:
 	_canvas = _layer(_all)
 	_canvas.draw.connect(_draw_words)
 	LateArt.when("title", _start_film)
+	SaveLink.meet()
+	_look_elsewhere()
 	fill()
+	if points_to != "":
+		focus = maxi(rows.find_custom(func(r: Dictionary) -> bool: return r["id"] == points_to), 0)
+		points_to = ""
 	ScoreScreens.open_challenge.call_deferred(get_tree())   # opened with a friend's link: says so once, over the menu
 
 
@@ -139,13 +146,39 @@ func _start_film() -> void:
 	t.tween_callback(_back.hide)
 
 
+## Has he played on somewhere else (SaveLink)? A newer game is simply taken; when there are two, he chooses.
+func _look_elsewhere() -> void:
+	match SaveLink.look():
+		"take":
+			SaveLink.choose(true)
+			_fill_again()
+		"ask":
+			if not _asked and not _busy():
+				_asked = true
+				SavesPage.ask(get_tree(), SaveLink.offer(), func(d: Dictionary) -> String: return _story().where(d) if _story() else "", _fill_again)
+
+
+## The same words, with Continue if there is a game now. That one is chosen when it has just come; otherwise what he had chosen stays chosen.
+func _fill_again() -> void:
+	if leaving or rows.any(func(r: Dictionary) -> bool: return r["id"] == "back"):
+		return
+	var was: String = rows[focus]["id"] if focus < rows.size() else ""
+	var new := not rows.any(func(r: Dictionary) -> bool: return r["id"] == "continue")
+	fill()
+	if not (new and Progress.has_save()):
+		focus = maxi(rows.find_custom(func(r: Dictionary) -> bool: return r["id"] == was), 0)
+
+
 ## The words that make sense now.
 func fill() -> void:
 	rows.clear()
 	if Progress.has_save():
 		rows.append({"id": "continue", "text": "Continue"})
 	rows.append({"id": "new", "text": "New Game"})
-	rows.append({"id": "survival", "text": "Survival"})
+	var open := Progress.finished()
+	rows.append({"id": "survival", "text": "Survival", "shut": not open})
+	if open:
+		LateArt.want("arena")                      # (small, and here before anybody has chosen it)
 	rows.append({"id": "board", "text": "Leaderboard"})
 	if ScoreScreens.account_word() != "":
 		rows.append({"id": "account", "text": ScoreScreens.account_word()})
@@ -239,9 +272,11 @@ func _go_to(i: int) -> void:
 
 
 func choose(id: String) -> void:
-	Sound.menu("ui_choose")
+	var shut: bool = id == "survival" and focus < rows.size() and rows[focus].get("shut", false)
+	Sound.menu("ui_back" if shut else "ui_choose")
 	match id:
 		"continue":
+			SaveLink.meet()                            # (it may have gone on in another tab)
 			if Progress.restore():
 				_leave(func() -> void:
 					var story := _story()
@@ -262,13 +297,15 @@ func choose(id: String) -> void:
 				PictureStory.play(get_tree(), "intro", begin).covered.connect(queue_free)
 			else:
 				_leave(begin)
+		"survival" when rows.any(func(r: Dictionary) -> bool: return r["id"] == "survival" and r.get("shut", false)):
+			return                                     # (the line itself says why)
 		"survival":                                # which of the two? The words change, the picture stays
-			rows = [{"id": "yard", "text": "The yard"}, {"id": "hunt", "text": "The hunt"}, {"id": "back", "text": "Back"}]
+			rows = [{"id": "canyon", "text": "The canyon"}, {"id": "hunt", "text": "The hunt"}, {"id": "back", "text": "Back"}]
 			focus = 0
 		"back":
 			fill()
 			focus = maxi(rows.find_custom(func(r: Dictionary) -> bool: return r["id"] == "survival"), 0)
-		"yard", "hunt":
+		"canyon", "hunt":
 			leaving = true
 			get_tree().paused = false
 			var tree := get_tree()
@@ -318,6 +355,8 @@ func _process(delta: float) -> void:
 	_ask -= delta
 	if _ask <= 0.0:                                    # he may have signed in just now, or the page only now remembers him
 		_ask = 0.25
+		if not leaving and not coming and not PauseMenu.is_open() and not get_tree().root.get_children().any(func(n: Node) -> bool: return n is ScoreScreens):
+			_look_elsewhere()
 		for r in rows:
 			if r["id"] == "account":
 				r["text"] = ScoreScreens.account_word()
@@ -357,13 +396,14 @@ func _draw_words() -> void:
 				var at := r.get_center() + Vector2(side * (r.size.x * 0.5 - 26.0), 0)
 				_canvas.draw_texture_rect(_tex["bullet"], Rect2(at - Vector2.ONE * b * 0.5, Vector2.ONE * b), false, Color(1, 1, 1, _lit * there))
 		var fs := roundi(minf(r.size.y * 0.66, 30.0))
-		var words: String = rows[i]["text"]
+		var shut: bool = rows[i].get("shut", false)
+		var words: String = rows[i]["text"] if not (shut and on) else "Opens after the story"
 		if words.length() > 14:
 			fs = roundi(fs * 0.82)
 		var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var p := Vector2(r.get_center().x - wide * 0.5, r.get_center().y + fs * 0.33)
 		_canvas.draw_string_outline(_font, p, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(SHADE, SHADE.a * there * (0.0 if on else 1.0)))
-		_canvas.draw_string(_font, p, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(GOLD if on else CREAM, there))
+		_canvas.draw_string(_font, p, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(CREAM if shut else (GOLD if on else CREAM), there * (0.5 if shut else 1.0)))
 
 
 func _plate(r: Rect2, tint: Color) -> void:

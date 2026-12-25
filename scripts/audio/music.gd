@@ -65,6 +65,11 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	read()
+
+
+## As loud as he had it the last time.
+static func read() -> void:
 	var c := ConfigFile.new()
 	if c.load(KEEP) == OK:
 		level = clampf(float(c.get_value("sound", "music", 1.0)), 0.0, 1.0)

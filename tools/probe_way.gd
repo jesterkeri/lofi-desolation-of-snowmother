@@ -1,6 +1,6 @@
 extends Node
-## Pictures of the blue light that shows the way. godot --path. res://tools/ProbeWay.tscn -- <x> <y> <hour> [seen,seen...]
-## Writes build/clips/way_<n>.png
+## Pictures of the blue light that shows the way. godot --path. res://tools/ProbeWay.tscn -- <x> <y> <hour> [seen,seen...] [name] [told,told...]
+## told: how far he is in what the village asks of him (VillagePath). Writes build/clips/<name>_<n>.png, the whole screen, half a second apart.
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -11,7 +11,13 @@ func _ready() -> void:
 	var f := FileAccess.open(FirstSteps.file, FileAccess.WRITE)
 	f.store_string(JSON.stringify(Array(a[3].split(",")) if a.size() > 3 else ["run"]))
 	f.close()
+	if a.size() > 6:
+		preload("res://scripts/fx/way_light.gd").DIM = float(a[6])
 	TitleScreen.shown_once = true
+	if a.size() > 5:
+		VillagePath.begin()
+		for id in a[5].split(","):
+			Progress.told[id] = true
 	DayNight.hour = float(a[2])
 	DayNight.held = true
 	var village: Node2D = load("res://scenes/levels/VillageSquare.tscn").instantiate()
@@ -25,17 +31,11 @@ func _ready() -> void:
 		await get_tree().process_frame
 	var t0 := Time.get_ticks_msec()
 	var name_ := a[4] if a.size() > 4 else "way"
-	for i in 6:
-		while Time.get_ticks_msec() - t0 < 430 * i + 150:
+	for i in 3:
+		while Time.get_ticks_msec() - t0 < 500 * i + 1500:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var im := get_viewport().get_texture().get_image()
-		var k := im.get_width() / get_viewport().get_visible_rect().size.x
-		var at: Vector2 = get_viewport().get_canvas_transform() * lofi.global_position * k
-		var r := Rect2i(Vector2i(at) - Vector2i(300, 250), Vector2i(600, 400)).intersection(Rect2i(Vector2i.ZERO, im.get_size()))
-		var out := Image.create(600, 400, false, im.get_format())
-		out.blit_rect(im, r, r.position - (Vector2i(at) - Vector2i(300, 250)))
-		out.save_png("res://build/clips/%s_%d.png" % [name_, i])
+		get_viewport().get_texture().get_image().save_png("res://build/clips/%s_%d.png" % [name_, i])
 	Progress.forget()
 	DirAccess.remove_absolute(FirstSteps.file)
 	get_tree().quit()

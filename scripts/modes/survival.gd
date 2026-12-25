@@ -2,8 +2,9 @@ class_name Survival
 extends Node
 ## Survival mode: it feeds the leaderboard. Waves of dire wolves, Ullr's yetis, human hunters and now and then a mammoth, until Lofi falls; score for
 ## every one of them (more for a slam kill) and for every wave cleared; a little health back between waves. The waves come from data/survival_waves.json;
-## past the end of the table every wave brings more than the last. From the fourth on everyone is also tougher, hits harder, runs a little faster and
-## waits less; the first three are for learning. The arena is the village's training yard, fenced in, until Level 1 has places for this.
+## past the end of the table every wave brings more than the last. Everyone in it has the wave's own number for a level (Growth: health, defence, blows
+## and poise, and all of it counts for more when that is above Lofi's own), and from the fourth on they run a little faster too. It is played in the Bone
+## Canyon, where Lofi has fought the mammoth: a level of its own with only that canyon in it, so the village doesn't have to be loaded for it.
 
 signal wave_started(n: int)
 signal game_over(score: int, wave: int, kills: int)
@@ -11,10 +12,10 @@ signal game_over(score: int, wave: int, kills: int)
 const WAVES := "res://data/survival_waves.json"
 const FLOW := preload("res://scripts/fx/points_flow.gd")
 const PAIR := preload("res://scripts/enemies/mammoth_pair.gd")
+const ARENA := "res://scenes/levels/BoneCanyon.tscn"
 
-@export var arena := "res://scenes/levels/VillageSquare.tscn"
-@export var start := Vector2(3820, 150)           ## where Lofi stands (world px): the open middle of the yard
-@export var spawn_distance := Vector2(450, 760)   ## floor px from Lofi where wolves come in
+@export var start := Vector2(22720, -4960)        ## where Lofi stands (world px): open ground before the bones, so one sees at once where this is
+@export var comes_from := Vector2(900, 1800)      ## floor px from Lofi, at least and at most, where the others come in: just outside his picture
 @export var wave_break := 2.4                     ## seconds between waves
 @export var heal_per_wave := 15                   ## in percent of his health
 @export var wolf_points := 100
@@ -34,7 +35,11 @@ var run_time := 0.0                               ## seconds of play, from the f
 var over := false
 var lofi: Lofi
 var world: Node2D
-var room: Node
+var room: Room
+var land: Outland                                 ## the canyon's pictures
+var lit := false                                  ## they are up: he sees where he is, and it can begin
+var walls := PackedVector2Array()                 ## the foot of its rocks, all the way round
+var ground := PackedVector2Array()                ## where the middle of a mammoth may go: far enough from the rocks and stones that it can turn round
 var hud: GameHud
 var _waves: Array = []
 var _to_spawn: Array[String] = []                 ## who is still to come in this wave: "wolf", "yeti" (with his tusks), "dagger", "shield", "clubber", "spearman" or "mammoth"
@@ -42,8 +47,6 @@ var _pending := 0                                 ## wolves announced (smoke) bu
 var _gap := 1.0
 var _gap_t := 0.0
 var _max_alive := 3
-var _hp_scale := 1.0
-var _blow_scale := 1.0
 var _speed_scale := 1.0
 var _break_t := 0.0
 var _in_break := true
@@ -63,7 +66,8 @@ static var from_wave := 1                         ## localhost/?wave=6: it begin
 
 func _ready() -> void:
 	Progress.bring_along()                                # his level and what he has bought in the story
-	LateArt.want("wolves")                                # before everything else the page still fetches: the first wave waits for them
+	LateArt.want("arena")                                 # before everything else the page still fetches: the canyon, and those who come first
+	LateArt.want("wolves")
 	LateArt.want("yeti")
 	LateArt.when("wolves", func() -> void:
 		await BeastView.warm_slowly("dire_wolf", get_tree())
@@ -71,28 +75,22 @@ func _ready() -> void:
 	LateArt.when("yeti", func() -> void:
 		await BeastView.warm_slowly("yeti_club", get_tree())
 		_yetis_in = true)
-	room = load(arena).instantiate()
+	room = load(ARENA).instantiate()
 	lofi = room.find_child("Lofi", true, false) as Lofi
-	var yard := arena.contains("VillageSquare")
-	if yard:
-		lofi.position = start
-		room.set("hud_area", "Training Grounds")
-		room.set("hud_objective", "Hold out against the waves")
-		_empty_yard()
-	add_child(room)
+	lofi.position = start
 	world = lofi.get_parent() as Node2D
+	land = room.get_node("Canyon") as Outland
+	_put_up_the_rocks()
+	add_child(room)
 	DayNight.hour = DayNight.START                        # every run begins at the same hour
 	DayNight.put_into(room, lofi)
-	Weather.kind = "snow"
-	Weather.put_into(room)
+	FoeTags.put_into(room, lofi)
 	lofi.max_hp = Growth.lofi_health(lofi.tuning.max_hp)
 	lofi.hp = lofi.max_hp
-	if yard:
-		_close_yard()
 	lofi.died.connect(_on_lofi_died)
 	_waves = JSON.parse_string(FileAccess.get_file_as_string(WAVES))
 	hud = GameHud.new()
-	hud.story = room.get("hud") as StoryHud               # in the yard the village's own HUD shows health, wave and score
+	hud.story = room.hud                                  # it shows health, wave and score
 	add_child(hud)
 	hud.bind(lofi)
 	hud.retry.connect(restart)
@@ -105,18 +103,52 @@ func _ready() -> void:
 		_fetch_the_mammoth()
 
 
+## What is solid in here, the same as when he fought the mammoth: the foot of the rocks all the way round (the cleft he came through then is shut), and what lies about.
+func _put_up_the_rocks() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(land.data_path))
+	walls = BossGate._points(d["walk"])
+	var stones: Array[PackedVector2Array] = []
+	for h: Array in d["holes"]:
+		stones.append(BossGate._points(h))
+	world.add_child(BossGate.solid(walls, stones))
+	ground = Mammoth.inwards(walls, stones)
+
+
+var _dark_t := 0.0
+
+## A dark sheet lies over the canyon until its pictures are up, so nobody ever sees an empty floor; then it lifts. (In the browser they may still be on their way. What
+## can't be had at all doesn't hold up the run.)
+func _process(delta: float) -> void:
+	_dark_t += delta
+	var sheet := room.get_node("Dark/Sheet") as CanvasItem
+	if not lit:
+		lofi.resting = not land.ready_to_load and not LateArt.lost(land.pack)
+		for i in 4:
+			land._put_up()
+		lit = _dark_t > 0.5 and (land.all_up() or LateArt.lost(land.pack))
+		if lit:
+			_look_at_the_ground()
+		return
+	sheet.modulate.a = move_toward(sheet.modulate.a, 0.0, delta / 0.9)
+	if sheet.modulate.a == 0.0:
+		sheet.visible = false
+		set_process(false)
+
+
 func _physics_process(delta: float) -> void:
 	if over:
 		return
+	if lit:
+		_show_the_way(delta)
 	if _in_break:
-		if not _all_in(wave + 1):                     # the web build is still fetching them: the wave waits
+		if not lit or not _all_in(wave + 1):          # the web build is still fetching them: the wave waits
 			_waited += delta
-			var rest := maxf(minf(delta, _break_t - 0.3), 0.0)    # this wait is the break, so it counts as play like any other
+			var rest := maxf(minf(delta, _break_t - 0.3), 0.0) if lit else 0.0    # this wait is the break, so it counts as play like any other
 			_break_t -= rest
 			run_time += rest
-			if _waited > 1.5:
+			if _waited > 1.5 and (lit or not land.ready_to_load):
 				_waited = -5.0
-				hud.banner("They are on their way")
+				hud.banner("They are on their way" if lit else "The canyon is still loading")
 			return
 		run_time += delta
 		_break_t -= delta
@@ -124,7 +156,6 @@ func _physics_process(delta: float) -> void:
 			_start_wave()
 		return
 	run_time += delta
-	_show_the_way(delta)
 	_look_at_the_giants(delta)
 	if not _to_spawn.is_empty():
 		_gap_t -= delta
@@ -215,15 +246,9 @@ static func deal(who: Vector2i, n: int, here: Array) -> Array[String]:
 	return out
 
 
-## What they can take, against the first waves: wave 7 half as much again, wave 11 twice as much, wave 20 three times. Faster than Lofi would get used to
-## it, on purpose: his level from the story is what carries him further.
-static func tougher(n: int) -> float:
-	return 1.0 + 0.12 * maxi(n - LEARN, 0)
-
-
-## How hard they hit.
-static func harder(n: int) -> float:
-	return minf(1.0 + 0.10 * maxi(n - LEARN, 0), 4.0)
+## The level that stands over their heads: the wave's own number. His level from the story is what carries him further.
+static func foe_level(n: int) -> int:
+	return maxi(n, 1)
 
 
 ## How fast they run: a sprint still gets him away from them.
@@ -266,8 +291,6 @@ func _start_wave() -> void:
 	_max_alive = mini(int(def["max_alive"]) + maxi(wave - _waves.size(), 0) / 3, MOST_AT_ONCE)
 	if giants > 0:
 		_max_alive = giants + 2
-	_hp_scale = tougher(wave)
-	_blow_scale = harder(wave)
 	_speed_scale = faster(wave)
 	_gap_t = 0.3
 	_in_break = false
@@ -277,7 +300,7 @@ func _start_wave() -> void:
 	Sound.play("wave")
 	if band:
 		_after(0.8, func() -> void: Sound.play("talk_deep", 0.7))
-	if "wolf" in _to_spawn and wave % 3 == 1:              # they answer from beyond the fence
+	if "wolf" in _to_spawn and wave % 3 == 1:              # they answer from beyond the rocks
 		_after(1.1, func() -> void: Sound.play("wolf_howl", 0.55))
 	wave_started.emit(wave)
 	if wave == 1:
@@ -319,13 +342,8 @@ func _mammoth_here() -> bool:
 
 static var blind := false                         ## tests without the drawings
 
-## Where its middle may go in the yard: 320 floor px from the fences and stones, so that it can turn round (measured, tests/test_sui.gd).
-const GROUND: PackedVector2Array = [
-	Vector2(4322, 60), Vector2(4305, 143), Vector2(4156, 189), Vector2(4096, 273), Vector2(3984, 440), Vector2(3740, 373), Vector2(3562, 309),
-	Vector2(3491, 210), Vector2(3470, 129), Vector2(3470, -9), Vector2(3360, -146), Vector2(3520, -226), Vector2(3742, -245), Vector2(3963, -261),
-	Vector2(4180, -226), Vector2(4254, -110), Vector2(4316, -25)]
-@export var mammoth_hp := 60                      ## before the wave makes it tougher (the story's has 190)
-@export var mammoth_blows := 0.7                  ## its blows against the story's, before the wave makes them harder
+@export var mammoth_hp := 60                      ## at level 1 (the story's has 190)
+@export var mammoth_blows := 0.7                  ## its blows against the story's
 @export var wolves_later := 9.0                   ## seconds before the first wolf joins it
 const PULL_BACK := [0.8, 0.68]                    ## the camera sits further back meanwhile, or it (or the two) wouldn't fit into the picture
 const LEAN := 0.3                                 ## and leans towards the one that fights, by this share of the way ...
@@ -334,15 +352,12 @@ const LEAN_MOST := Vector2(260, 200)              ## ... never further than this
 
 func _bring_the_mammoth(at: Vector2) -> void:
 	var m := Mammoth.new()
-	m.max_hp = maxi(1, roundi(mammoth_hp * _hp_scale / Growth.lofi_blow()))
-	m.tusk_damage = roundi(m.tusk_damage * mammoth_blows * _blow_scale)
-	m.charge_damage = roundi(m.charge_damage * mammoth_blows * _blow_scale)
-	m.toss_damage = roundi(m.toss_damage * mammoth_blows * _blow_scale)
-	m.stomp_damage = roundi(m.stomp_damage * mammoth_blows * _blow_scale)
-	m.ice_damage = roundi(m.ice_damage * mammoth_blows * _blow_scale)
+	m.max_hp = mammoth_hp
+	m.strengthen(foe_level(wave), mammoth_blows)
 	m.nerve = bolder(wave)
+	FoeTags.mark(m, foe_level(wave))
 	m.target = lofi
-	m.ring = GROUND
+	m.ring = ground
 	m.home = at
 	m.position = at
 	if _giants.is_empty():
@@ -367,12 +382,12 @@ func _bring_the_mammoth(at: Vector2) -> void:
 	m.begin()
 
 
-## The spot of its ground furthest from Lofi (and from the first one).
+## A spot of its ground far from Lofi (and from the first one), not always the same.
 func _far_corner() -> Vector2:
-	var best := GROUND[0]
+	var best := ground[0]
 	var most := -INF
-	for p in GROUND:
-		var good := minf(Mammoth._floor(p - lofi.global_position).length(), 1200.0)
+	for p in ground:
+		var good := minf(Mammoth._floor(p - lofi.global_position).length(), 1200.0) + randf() * 200.0
 		for other in _corners:
 			good += 1.5 * minf(Mammoth._floor(p - other).length(), 1200.0)
 		if good > most:
@@ -436,53 +451,7 @@ func _wave_cleared() -> void:
 	_break_t = wave_break
 
 
-## Nobody trains here now: the hunter and the straw dummy are gone. Before the level goes in, so that nobody ever sees them or runs into them.
-func _empty_yard() -> void:
-	for n: String in ["Trainer", "TrainingDummy"]:
-		var who := room.find_child(n, true, false)
-		if who:
-			who.get_parent().remove_child(who)
-			who.free()
-
-
-## Closes the yard's two ways out with its own tusk fence: whole sections of it (data/levels/yard2.json), moved.
-const YARD := "res://data/levels/yard2.json"
-const FENCES := [                                 # section, how far it moves (yard px), and the line it blocks
-	{"rail": "12", "by": Vector2(842, -285), "from": Vector2(2270, 190), "to": Vector2(2810, 185)},      # the gate, top right
-	{"rail": "14", "by": Vector2(655, 690), "from": Vector2(1085, 1590), "to": Vector2(1300, 1285)},     # the path up from the village
-]
-
-
-func _close_yard() -> void:
-	var y: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(YARD))
-	var off := Vector2(y["offset"][0], y["offset"][1])
-	for f: Dictionary in FENCES:
-		var by: Vector2 = f["by"]
-		for p: Dictionary in y["props"]:
-			if not String(p["name"]).begins_with("yard_ivory_rail_%s_" % f["rail"]):
-				continue
-			var spr := Sprite2D.new()
-			spr.texture = load(p["texture"])
-			spr.centered = false
-			var node := Node2D.new()
-			var at := Vector2(p["top_left"][0], p["top_left"][1]) + off + by
-			node.position = Vector2(at.x, float(p["sort_y"]) + off.y + by.y)
-			spr.position = at - node.position
-			node.add_child(spr)
-			world.add_child(node)
-		var a: Vector2 = Vector2(f["from"]) + off
-		var b: Vector2 = Vector2(f["to"]) + off
-		var side := (b - a).orthogonal().normalized() * 26.0
-		var wall := StaticBody2D.new()
-		wall.collision_layer = 1
-		wall.collision_mask = 0
-		var shape := CollisionPolygon2D.new()
-		shape.polygon = PackedVector2Array([a - side, b - side, b + side, a + side])
-		wall.add_child(shape)
-		world.add_child(wall)
-
-
-## A puff of snow where it will come in, then the wolf or the yeti.
+## The next one comes. Outside his picture it is there at once and runs, since nobody sees it begin: so it is with him as soon as it was in the yard, where they came in close by.
 func _announce(kind: String) -> void:
 	_pending += 1
 	if kind == "mammoth":
@@ -499,78 +468,88 @@ func _announce(kind: String) -> void:
 				_bring_the_mammoth(there))
 		return
 	var at := _spawn_point()
-	Fx.smoke_poof(world, at + Vector2(0, -30), 1.3, false)
+	if not _picture().has_point(at):
+		_bring(kind, at, true)
+		return
+	Fx.smoke_poof(world, at + Vector2(0, -30), 1.3, false)      # a puff of snow first
 	Fx.dust(world, at, Vector2.ZERO, 8, 2.0, 0.6)
-	_after(0.5, func() -> void:
-		_pending -= 1
-		if over:
-			return
-		if YetiMob.KINDS.has(kind):
-			var yeti := YetiMob.make(kind)
-			yeti.toughen(_hp_scale / Growth.lofi_blow(), _blow_scale)
-			yeti.run_speed = maxf(yeti.run_speed, minf(yeti.run_speed * _speed_scale, 600.0))      # (a sprint is 611)
-			yeti.nerve = bolder(wave)
-			yeti.target = lofi
-			yeti.position = at
-			yeti.died.connect(func(y: YetiMob, by_slam: bool) -> void:
-				_on_kill(worth(kind), by_slam)
-				FLOW.send(world, y.global_position, int(Growth.WORTH[kind]), lofi, false))      # (green lights fly to him: points_flow.gd)
-			world.add_child(yeti)
-			return
-		var wolf := DireWolf.new()
-		wolf.max_hp = maxi(1, roundi(wolf.max_hp * _hp_scale / Growth.lofi_blow()))
-		wolf.bite_damage = roundi(wolf.bite_damage * _blow_scale)
-		wolf.nerve = bolder(wave)
-		wolf.run_speed *= _speed_scale
-		wolf.target = lofi
-		wolf.coat = randi_range(-1, 1)            # brown, grey or white
-		wolf.position = at
-		wolf.died.connect(func(w: DireWolf, by_slam: bool) -> void:
-			_on_kill(wolf_points, by_slam)
-			FLOW.send(world, w.global_position, 10, lofi, false))
-		world.add_child(wolf))
+	_after(0.5, _bring.bind(kind, at, false))
 
 
-## A free spot of the yard, in sight of Lofi (nothing solid between), some way off. Only spots an enemy can walk to him from: until
-## 23 Dec one could come in behind the fence, seen through a gap in it, and the wave never ended.
+func _bring(kind: String, at: Vector2, runs: bool) -> void:
+	_pending -= 1
+	if over:
+		return
+	var e := Encounter.enemy(kind, foe_level(wave))
+	e.set("nerve", bolder(wave))
+	e.set("target", lofi)
+	e.position = at
+	if e is YetiMob:
+		e.run_speed = maxf(e.run_speed, minf(e.run_speed * _speed_scale, 600.0))      # (a sprint is 611)
+	else:
+		e.run_speed *= _speed_scale
+		e.coat = randi_range(-1, 1)                    # brown, grey or white
+	e.connect("died", func(who: Node2D, by_slam: bool) -> void:
+		_on_kill(worth(kind), by_slam)
+		FLOW.send(world, who.global_position, int(Growth.WORTH[kind]), lofi, false))      # (green lights fly to him: points_flow.gd)
+	world.add_child(e)
+	e.set("_t", 1.0 if runs else 0.0)                  # (else it only appears during its first half second)
+
+
 const APART := 48.0
 var _spots := {}                                  ## where an enemy can walk (Ground.reach)
+var _sides: Array[float] = []                     ## from where the last two came: directions on the floor, seen from him
 
 
+## Where the next one comes in: in every direction the first spot outside his picture is looked up, and one of them taken that lies on another side than the last two did. It is with
+## him in about two seconds from there. Only spots an enemy can walk to him from: until 23 Dec one could come in behind the yard's fence, and the wave never ended.
 func _spawn_point() -> Vector2:
-	var space := lofi.get_world_2d().direct_space_state
 	_look_at_the_ground()
-	var spots := _spots.keys()
-	var probe := CircleShape2D.new()
-	probe.radius = 40.0
-	for n in 90:
-		var p: Vector2 = spots[randi() % spots.size()] + Vector2(randf_range(-20, 20), randf_range(-20, 20))
-		var d := (p - lofi.global_position) * Vector2(1.0, 2.0)
-		if d.length() < spawn_distance.x * (1.0 if n < 60 else 0.6) or d.length() > spawn_distance.y * (1.0 if n < 60 else 1.6):
+	var him := lofi.global_position
+	var seen := _picture()
+	var best := start
+	var most := -INF
+	for k in 24:
+		var side := TAU * (k + randf()) / 24.0
+		var p := Vector2.INF
+		var far := comes_from.x
+		while far < comes_from.y:
+			var q := (him + Vector2.from_angle(side) * Vector2(1.0, 0.5) * far).snapped(Vector2(APART, APART))
+			if _spots.has(q):
+				p = q
+				if not seen.has_point(q):
+					break
+			far += 40.0
+		if not p.is_finite():
 			continue
-		var q := PhysicsShapeQueryParameters2D.new()
-		q.shape = probe
-		q.transform = Transform2D(0.0, p)
-		q.collision_mask = 1 | 4
-		if not space.intersect_shape(q, 1).is_empty():
-			continue
-		if n < 60 and not space.intersect_ray(PhysicsRayQueryParameters2D.create(lofi.global_position, p, 1)).is_empty():
-			continue
-		return p
-	var best: Vector2 = spots[0]                       # nowhere better: the spot that is about the right way off
-	for p: Vector2 in spots:
-		if absf(p.distance_to(lofi.global_position) - 420.0) < absf(best.distance_to(lofi.global_position) - 420.0):
+		var good := randf() - far / 800.0
+		if seen.has_point(p):                          # (the window is so big that nothing of the canyon lies outside it there)
+			good -= 6.0
+		for i in _sides.size():
+			good += minf(absf(angle_difference(side, _sides[-1 - i])), 1.2) * (1.5 - 0.6 * i)
+		if good > most and not Ground.clear_way(lofi.get_world_2d().direct_space_state, p, him, 26.0):      # rather from where it can run straight at him
+			good -= 3.0
+		if good > most:
+			most = good
 			best = p
+	_sides.append(((best - him) * Vector2(1.0, 2.0)).angle())
+	_sides = _sides.slice(-2)
 	return best
+
+
+## What he sees of the world, and a little round it: somebody who stands outside it shows at its edge at most.
+func _picture() -> Rect2:
+	var window := lofi.get_viewport()
+	return (window.get_canvas_transform().affine_inverse() * window.get_visible_rect()).grow_individual(100.0, 0.0, 100.0, 70.0)
 
 
 func _look_at_the_ground() -> void:
 	if _spots.is_empty():
-		_spots = Ground.reach(lofi.get_world_2d().direct_space_state, start if arena.contains("VillageSquare") else lofi.global_position, 40.0, APART)
+		_spots = Ground.reach(lofi.get_world_2d().direct_space_state, start, 40.0, APART)
 
 
 ## Four times a second: an enemy that can't walk straight at Lofi is shown the way round (its `detour`). They only know "towards him",
-## so one could stand behind a piece of fence for good, and the wave never ended (23 Dec).
+## so one could stand behind something for good, and the wave never ended (23 Dec).
 var _way_t := 0.0
 
 
@@ -580,6 +559,9 @@ func _show_the_way(delta: float) -> void:
 		return
 	_way_t = 0.25
 	_look_at_the_ground()
+	for who: Node2D in get_tree().get_nodes_in_group("enemies") + [lofi]:      # nobody stays outside, however he got there: from there he could never come in again
+		if _beyond(who.global_position + Ground.FEET):
+			who.global_position = Ground.nearest(_spots, who.global_position, APART)
 	var space := lofi.get_world_2d().direct_space_state
 	var far := {}
 	for e: Node2D in get_tree().get_nodes_in_group("enemies"):
@@ -598,6 +580,11 @@ func _show_the_way(delta: float) -> void:
 				break
 			at = next
 		e.set("detour", at)
+
+
+## Beyond the rocks? (Asked twice, a hair apart: on a few lines through the corners the engine's answer is wrong.)
+func _beyond(p: Vector2) -> bool:
+	return not Geometry2D.is_point_in_polygon(p, walls) and not Geometry2D.is_point_in_polygon(p + Vector2(0.7, 0.4), walls)
 
 
 func worth(kind: String) -> int:

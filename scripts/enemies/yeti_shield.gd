@@ -17,8 +17,7 @@ const SHUN := 1.0                       ## seconds he won't flash step after a b
 @export var shield := 9                 ## what it takes: a chain is worth 8 (five light blows and the slam's 3)
 @export var tell := 0.24                ## seconds he freezes before the strike
 var broken := false
-var harder := 1.0                       ## his blows against the usual ones, in a survival wave
-var foe := 0                            ## his level, if he comes from a place in the story (Growth)
+var harder := 1.0                       ## his blows against the hunter's in the yard, who has the same ones (Growth.blows)
 
 var _move := ""
 var _struck := {}
@@ -33,6 +32,7 @@ var _block := 0.0                       ## how long he still braces behind the s
 
 func _init() -> void:
 	who = "yeti_shield"
+	kind = "shield"
 	max_hp = 7
 	run_speed = 550.0
 	stand_off = 255.0
@@ -41,14 +41,8 @@ func _init() -> void:
 
 func strengthen(level: int) -> void:
 	super(level)
-	foe = level
-	shield = Growth.foe_health(shield, level)
-
-
-func toughen(health: float, blows: float) -> void:
-	super(health, blows)
-	shield = maxi(1, roundi(shield * health))
-	harder = blows
+	shield = Growth.foe_health(kind, shield, level)
+	harder = Growth.blows(kind, level)
 
 
 func guards() -> bool:
@@ -210,7 +204,7 @@ func _attack(delta: float, off_duty: bool) -> void:
 		if not _struck.has(i) and not off_duty and _clip >= float(st[i][0]) and was <= float(st[i][1]) + 0.05 and _lands(i, to):
 			_struck[i] = true
 			var damage := int(BLOWS[_move]["damage"])
-			target.call("take_hit", Growth.foe_blow(damage, foe) if foe > 0 else roundi(damage * harder), global_position, _screen(_aim))
+			target.call("take_hit", roundi(damage * harder), global_position, _screen(_aim))
 			Sound.at("yeti_hit", self)
 	view.at(_clip)
 	if _clip >= float(view.about(_move)["seconds"]):

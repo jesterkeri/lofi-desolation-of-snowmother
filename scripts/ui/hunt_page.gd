@@ -59,5 +59,5 @@ func _draw_menu() -> void:
 	var h := 190.0
 	var w := h * badge.get_width() / badge.get_height()
 	c.draw_texture_rect(badge, Rect2(at - Vector2(w, h) * 0.5, Vector2(w, h)), false, Color(0.72, 0.74, 0.8))
-	for l: Array in [["You held out", 21, CREAM, 36.0], [Hunt.clock(run["time_ms"] / 1000.0), 58, GOLD, 90.0], ["A new best" if run["record"] else "", 21, GOLD, 122.0]]:
+	for l: Array in [["You held out", 21, CREAM, 36.0], [Hunt.clock(run["time_ms"] / 1000.0), 58, GOLD, 90.0], ["until wave %d%s" % [run["wave"], ", a new best" if run["record"] else ""], 21, GOLD if run["record"] else CREAM, 122.0]]:
 		c.draw_string(_font, Vector2(at.x - _font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1]).x * 0.5, at.y + h * 0.5 + float(l[3])), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1], l[2])

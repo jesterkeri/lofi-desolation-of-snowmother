@@ -29,12 +29,7 @@ func _init() -> void:
 
 func strengthen(level: int) -> void:
 	super(level)
-	damage = Growth.foe_blow(damage, level)
-
-
-func toughen(health: float, blows: float) -> void:
-	super(health, blows)
-	damage = roundi(damage * blows)
+	damage = Growth.foe_blow(kind, damage, level)
 
 
 func _named(m: String) -> String:
@@ -193,8 +188,11 @@ func take_hit(hurts: int, from_position: Vector2, direction: Vector2) -> void:
 		return
 	if state == S.HELD:
 		return
-	if state in [S.SWING, S.SMASH] and _clip >= _strike().x - 0.05 and not _last_slam:      # too late to stop this one
+	var gives := poise.gives(hurts)
+	if not gives or not _last_slam and (_staggers >= grit or state in [S.SWING, S.SMASH] and _clip >= _strike().x - 0.05):      # he stands it, or it is too late to stop this one
 		return
+	poise.rest()
+	_staggers += 1
 	_spring = -1.0
 	velocity = _screen(away) * (330.0 + 170.0 * (hurts - 1))
 	_go(S.STAGGER)

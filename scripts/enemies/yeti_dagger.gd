@@ -14,7 +14,11 @@ const LEAP := 235.0                     ## floor px his jump out of it carries h
 
 @export var cut_damage := 6             ## each of two
 @export var stab_damage := 14
-@export var portal_chance := 0.6
+@export var venom := 1                  ## what his poison takes from Lofi every second after any of them (Growth.venom)
+## ten portals
+## a minute against somebody who stands still, more against somebody who runs (until then 6.7 with 0.9 and 1.8 to 3 seconds, before that 4.4)
+@export var portal_chance := 0.95
+@export var portal_wait := Vector2(0.9, 1.7)     ## seconds from one portal to the next, at least
 
 var _move := ""
 var _struck := {}
@@ -33,6 +37,7 @@ var _swirl := 1.0
 
 func _init() -> void:
 	who = "yeti_dagger"
+	kind = "dagger"
 	max_hp = 5
 	run_speed = 600.0
 	stand_off = 360.0
@@ -48,14 +53,9 @@ func _ready() -> void:
 
 func strengthen(level: int) -> void:
 	super(level)
-	cut_damage = Growth.foe_blow(cut_damage, level)
-	stab_damage = Growth.foe_blow(stab_damage, level)
-
-
-func toughen(health: float, blows: float) -> void:
-	super(health, blows)
-	cut_damage = roundi(cut_damage * blows)
-	stab_damage = roundi(stab_damage * blows)
+	cut_damage = Growth.foe_blow(kind, cut_damage, level)
+	stab_damage = Growth.foe_blow(kind, stab_damage, level)
+	venom = Growth.venom(level)
 
 
 func at_it() -> bool:
@@ -223,9 +223,9 @@ func _blind_spot() -> Vector2:
 		face = _floor(Vector2.from_angle(Lofi.SECTORS.find((target as Lofi).facing) * PI / 4.0)).normalized()
 	var space := get_world_2d().direct_space_state
 	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, PI]:                    # straight behind him if there is room
-		var spot := target.global_position + _screen(-face.rotated(turn)) * BEHIND
-		if Ground.clear_way(space, target.global_position, spot, 26.0, 4.0):
-			return spot
+		var way := _screen(-face.rotated(turn)) * BEHIND
+		if Ground.clear_way(space, target.global_position, target.global_position + way * 1.25, 26.0, 4.0):      # (a little further than it stands, so that it never opens in a wall)
+			return target.global_position + way
 	return target.global_position
 
 
@@ -237,7 +237,7 @@ func _appear() -> void:
 	collision_layer = 4
 	collision_mask = 1 | 4
 	hurtbox.set_deferred("monitorable", true)
-	_portal_cool = randf_range(3.0, 5.0)
+	_portal_cool = randf_range(portal_wait.x, portal_wait.y)
 
 
 # --- his blows ---
@@ -278,7 +278,10 @@ func _attack(delta: float, off_duty: bool) -> void:
 		if not _struck.has(i) and not off_duty and _clip >= float(st[i][0]) and was <= float(st[i][1]) + 0.04 and not bool(target.get("invincible")) \
 				and to.length() < 118.0 and (to.length() < 40.0 or to.normalized().dot(_aim) > 0.35):
 			_struck[i] = true
+			var had := int(target.get("hp"))
 			target.call("take_hit", stab_damage if _move == "pounce" else cut_damage, global_position, _screen(_aim))
+			if int(target.get("hp")) < had and target.has_method("poison"):      # his blades are poisoned
+				target.call("poison", venom)
 			Sound.at("yeti_hit", self, 0.9, 1.25)
 	view.at(_clip)
 	if _clip >= float(view.about(_move)["seconds"]):

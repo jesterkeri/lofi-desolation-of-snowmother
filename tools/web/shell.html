@@ -15,6 +15,7 @@
 		<link rel="preload" as="script" href="index.loader.js">
 		<link rel="preload" as="script" href="index.music.js">
 		<link rel="preload" as="script" href="index.sound.js">
+		<link rel="preload" as="script" href="index.save.js">
 		$GODOT_HEAD_INCLUDE
 	</head>
 	<body>
@@ -55,11 +56,11 @@
 	s.onerror = () => {
 		s.remove();
 		if (tries < 6) setTimeout(next, 300 * 2 ** Math.min(tries, 4), files, tries + 1);
-		else if (/music|sound/.test(files[0])) next(files.slice(1), 0); // better silent than not at all
+		else if (/music|sound|save/.test(files[0])) next(files.slice(1), 0); // better silent than not at all (and the game keeps its own files)
 		else document.getElementById('load-text').textContent = "The game couldn't load. Check your connection, then load the page again.";
 	};
 	document.body.append(s);
-})(['$GODOT_URL', 'index.loader.js', 'index.music.js', 'index.sound.js'], 0);
+})(['index.save.js', '$GODOT_URL', 'index.loader.js', 'index.music.js', 'index.sound.js'], 0);
 		</script>
 	</body>
 </html>

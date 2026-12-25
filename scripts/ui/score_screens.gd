@@ -195,6 +195,19 @@ func _save_profile() -> void:
 		_fetch_board()
 
 
+func _save_game_here() -> void:
+	note = ""
+	busy = "Your game goes with this profile from now on"
+	var answer := await SuiLink.keep_game()
+	if not is_inside_tree() or view != "profile":
+		return
+	busy = ""
+	if answer["ok"]:
+		Sound.menu("save")
+	else:
+		note = SuiLink.words(answer["error"])
+
+
 func _ask_sign_in(then_send: bool) -> void:
 	_wallets = SuiLink.wallets()
 	note = ""
@@ -260,7 +273,8 @@ func rows() -> Array[Dictionary]:
 				out.append({"name": "Challenge a friend", "do": "share"})
 			out.append({"name": "Main menu", "do": "menu"})
 		"challenge":
-			out.append({"name": "Take it", "do": "take"})
+			if Progress.finished():
+				out.append({"name": "Take it", "do": "take"})
 			out.append({"name": "Main menu", "do": "leave"})
 		"board":
 			if SuiLink.available() and SuiLink.address() == "":
@@ -283,6 +297,8 @@ func rows() -> Array[Dictionary]:
 			else:
 				if _changed():
 					out.append({"name": "Save", "do": "save"})
+				if SaveLink.kept() and not SaveLink.with_profile(SuiLink.address()):
+					out.append({"name": "Save my game with this profile", "do": "keep"})
 				out.append({"name": "See the leaderboard", "do": "board"})
 				out.append({"name": "Sign out", "do": "sign_out"})
 	return out
@@ -314,6 +330,8 @@ func activate(by_pad := false) -> void:
 		_next_face(1)
 	elif what == "save":
 		_save_profile()
+	elif what == "keep":
+		_save_game_here()
 	elif what == "skip":
 		_after_sign_in()
 	elif what == "share":
@@ -349,6 +367,10 @@ func _sign_in(id: String, google: bool) -> void:
 		busy = ""
 		note = SuiLink.words(answer["error"])
 		return
+	if google or _trail.is_empty():                    # (a wallet asks him to sign for it: not in the middle of sending a score)
+		await _keep_game(google)
+	if not is_inside_tree():
+		return
 	busy = "Looking for your profile"
 	await SuiLink.profile()
 	if not is_inside_tree():
@@ -361,6 +383,28 @@ func _sign_in(id: String, google: bool) -> void:
 		_fill_profile()
 	else:
 		_after_sign_in()
+
+
+## His saved game goes with the profile from now on, and one that he has played elsewhere comes here (SaveLink).
+func _keep_game(silent: bool) -> void:
+	if not SaveLink.kept() or SaveLink.with_profile(SuiLink.address()):
+		return
+	busy = "Looking for your game" if silent else "Your wallet asks you to sign, so that your game goes with this profile"
+	await SuiLink.keep_game()
+
+
+## What has become of it, for his profile. "" = this page keeps no games.
+func _about_game() -> String:
+	if not SaveLink.kept():
+		return ""
+	if not SaveLink.with_profile(SuiLink.address()):
+		return "Your game is only saved on this device so far."
+	match SaveLink.look():
+		"take":
+			return "Your saved game is here. Go back to the main menu and choose Continue."
+		"ask":
+			return "There are two games of yours. The main menu asks which one you want to go on with."
+	return "Your game is saved with this profile. Sign in on any device and play on from there."
 
 
 ## Signed in, and past the first setup: back to where he came from, and on with what he wanted.
@@ -401,8 +445,9 @@ static func open_challenge(tree: SceneTree) -> ScoreScreens:
 	if _challenge_shown or Challenge.target().is_empty():
 		return null
 	_challenge_shown = true
-	LateArt.want("wolves")                             # "Take it" leads straight to them, so they get ready while he reads
-	LateArt.when("wolves", func() -> void: BeastView.warm_slowly("dire_wolf", tree))
+	if Progress.finished():
+		LateArt.want("wolves")                         # "Take it" leads straight to them, so they get ready while he reads
+		LateArt.when("wolves", func() -> void: BeastView.warm_slowly("dire_wolf", tree))
 	var s := ScoreScreens.new()
 	tree.root.add_child(s)
 	s.closed.connect(s.queue_free)
@@ -429,7 +474,7 @@ func _take_challenge() -> void:
 	close()
 	for n in tree.root.get_children():
 		if n is TitleScreen and not n.leaving:
-			(n as TitleScreen).choose("yard")
+			(n as TitleScreen).choose("canyon")
 			return
 
 
@@ -648,8 +693,10 @@ func _draw_list(s: Vector2) -> void:
 		if SuiLink.address() != "" and busy == "":
 			_words(Vector2(x, top + 82), "Your Sui address: %s\nAfter a survival run you can put your score on the leaderboard." % SuiLink.short_address(), 400)
 			return
-		_words(Vector2(x, top + 82), "Signing in only puts your runs on the leaderboard.\nIt costs nothing, and the game never sees your keys.", 400)
-		_draw_status(x, top + 170)
+		var why := "Signing in only puts your runs on the leaderboard."
+		if SaveLink.kept():
+			why = "Sign in and your game goes where you go: play on from the same spot on any device. You can also put your survival runs on the leaderboard."
+		_draw_status(x, top + 116 + _words(Vector2(x, top + 82), why + "\nIt costs nothing, and the game never sees your keys.", 400))
 
 
 func _draw_run(x: float, top: float) -> void:
@@ -690,7 +737,8 @@ func _draw_challenge(x: float, top: float) -> void:
 	var at := x + (130.0 if t.get("name", "") != "" else 0.0)
 	_text(Vector2(at, top + 35), "%s reached" % Challenge.who(), 22)
 	_text(Vector2(at, top + 88), commas(int(t.get("score", 0))), 54, PauseMenu.GOLD)
-	_words(Vector2(x, top + 146), "Hold out against the waves and beat that score. You don't need an account.", 400)
+	_words(Vector2(x, top + 146), "Hold out against the waves and beat that score. You don't need an account." if Progress.finished()
+		else "Survival opens when you have finished the story. Then come back and beat that score.", 400)
 
 
 ## His card as others see it, all the pictures to pick from, and what we are waiting for.
@@ -710,10 +758,13 @@ func _draw_profile(x: float, top: float) -> void:
 		if i == draft_face:
 			_canvas.draw_arc(r.get_center(), r.size.x * 0.5 + 1.0, 0.0, TAU, 48, PauseMenu.GOLD, 3.0, true)
 		_hits.append({"r": r.grow(4), "do": "face:%d" % i})
+	var y := top + 146 + 3 * cell + 24
 	if busy != "" or note != "":
-		_draw_status(x, top + 146 + 3 * cell + 24)
+		_draw_status(x, y)
 	else:
-		_words(Vector2(x, top + 146 + 3 * cell + 24), "Everyone can see your name and picture. Choose a player name, not your real one.", 400, Color(PauseMenu.CREAM, 0.75))
+		if _about_game() != "" and not _setup:
+			y += _words(Vector2(x, y), _about_game(), 400) + 10.0
+		_words(Vector2(x, y), "Everyone can see your name and picture. Choose a player name, not your real one.", 400, Color(PauseMenu.CREAM, 0.75))
 
 
 func _face(r: Rect2, face: int, light := 1.0) -> void:
@@ -835,8 +886,10 @@ func _right(x: float, y: float, text: String, size: int, color: Color) -> void:
 	_text(Vector2(x - _width(text, size), y), text, size, color)
 
 
-func _words(at: Vector2, text: String, width: float, color := PauseMenu.CREAM) -> void:
+## Returns how high they are.
+func _words(at: Vector2, text: String, width: float, color := PauseMenu.CREAM) -> float:
 	_canvas.draw_multiline_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, 19, 6, color)
+	return _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, 19, 6).y
 
 
 func _width(text: String, size: int) -> float:

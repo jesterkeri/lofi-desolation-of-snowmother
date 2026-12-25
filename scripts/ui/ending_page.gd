@@ -1,12 +1,12 @@
 class_name EndingPage
 extends CanvasLayer
-## The end of the first chapter, after the wounded mammoth: his title painting
-## comes up out of the dark, Lofi looks after Ullr's footprints, and "To be continued" stands where the menu's words are otherwise. Any press
-## leads to the main menu. The game is saved before, with the mammoth beaten for good.
+## The end of the first chapter, after the wounded mammoth: his title painting comes up out of the dark, Lofi looks after Ullr's footprints, and "To be
+## continued" stands where the menu's words are otherwise. Any press leads to the main menu, where survival is open now. The game is saved before, with
+## the mammoth beaten for good.
 
 const PICTURE := "res://art/ui/title/title.png"
 const WORDS := Vector2(740, 505)                 ## on the painting (1536 x 1024): where the menu begins, in the middle
-const WAIT := 2.2                                ## seconds until a press counts
+const WAIT := 3.2                                ## seconds until a press counts
 
 var t := 0.0
 var leaving := false
@@ -77,12 +77,13 @@ func _draw_all() -> void:
 	var k := r.size.x / _picture.get_width()
 	var at := r.position + WORDS * k
 	_line("To be continued", at, roundi(minf(62.0, 62.0 * k * 1.25)), clampf((t - 1.2) / 1.0, 0.0, 1.0), TitleScreen.CREAM)
-	_line("The mammoth is down, and Ullr's trail goes on.", at + Vector2(0, 46.0 * k * 1.2), roundi(minf(25.0, 25.0 * k * 1.3)), clampf((t - 1.9) / 1.0, 0.0, 1.0), TitleScreen.CREAM)
-	_line("Thank you for playing", at + Vector2(0, 84.0 * k * 1.2), roundi(minf(21.0, 21.0 * k * 1.3)), clampf((t - 2.4) / 1.0, 0.0, 1.0) * 0.8, TitleScreen.CREAM)
+	_line("Thanks for playing the beta build! Lofi is still being built.", at + Vector2(0, 46.0 * k * 1.2), roundi(minf(25.0, 25.0 * k * 1.3)), clampf((t - 1.9) / 1.0, 0.0, 1.0), TitleScreen.CREAM)
+	_line("For now, play Survival and the Hunt. Both are open.", at + Vector2(0, 84.0 * k * 1.2), roundi(minf(25.0, 25.0 * k * 1.3)), clampf((t - 2.4) / 1.0, 0.0, 1.0), TitleScreen.GOLD)
+	_line("Too weak for them? Continue the story and gain more levels first.", at + Vector2(0, 116.0 * k * 1.2), roundi(minf(20.0, 20.0 * k * 1.3)), clampf((t - 2.9) / 1.0, 0.0, 1.0) * 0.85, TitleScreen.CREAM)
 	var a := clampf((t - WAIT) / 0.6, 0.0, 1.0)
 	if a > 0.0:                                  # the one thing to choose, on the menu's gold plate
 		var w := 230.0
-		var plate := Rect2(at.x - w * 0.5, minf(at.y + 118.0 * k * 1.2, s.y - 74.0), w, 42.0)
+		var plate := Rect2(at.x - w * 0.5, minf(at.y + 144.0 * k * 1.2, s.y - 74.0), w, 42.0)
 		TitleScreen.draw_plate(_canvas, _tex["plate_cap_l"], _tex["plate_mid"], _tex["plate_cap_r"], plate.grow(2.0), Color(TitleScreen.GOLD, 0.95 * a))
 		TitleScreen.draw_plate(_canvas, _tex["plate_cap_l"], _tex["plate_mid"], _tex["plate_cap_r"], plate, Color(1, 1, 1, a))
 		for side in [-1.0, 1.0]:
@@ -120,6 +121,7 @@ func _input(event: InputEvent) -> void:
 func leave() -> void:
 	leaving = true
 	Sound.menu("ui_choose")
+	TitleScreen.points_to = "survival"
 	TitleScreen.back_to_menu(get_tree())
 	var out := create_tween()
 	out.tween_interval(0.6)                      # (the menu's own painting has covered this one by then)

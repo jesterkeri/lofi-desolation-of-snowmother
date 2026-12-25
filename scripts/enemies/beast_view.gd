@@ -26,6 +26,7 @@ var _pages: Array
 var _spages: Array
 var _body: Sprite2D
 var _shade: Sprite2D
+var flies := 0.0                        ## px from the ground to the middle of its body while something carries it off its feet; 0 = it stands
 
 static var _cache := {}
 static var _line: Array[String] = []    ## who is being unpacked slowly, and who comes after
@@ -203,6 +204,28 @@ func has(m: String) -> bool:
 ## What the drawings know about a move: seconds, strike (when the weapon is at full swing), path (metres it steps forward, per drawing).
 func about(m: String) -> Dictionary:
 	return _data["anims"][m]
+
+
+## Off its feet (Lofi's tornado, whirled.gd): the middle of this drawing so many px over the spot where it stands, turned over by so much. Its shadow stays on the ground and
+## slides away from under it. Say it again after every new drawing; land() puts it back.
+func fly(high: float, turn: float) -> void:
+	flies = high
+	var c := (_body.offset + _body.region_rect.size * 0.5) * _body.scale
+	_body.rotation = turn
+	_body.position = Vector2(0, -high) - c.rotated(turn)
+	_shade.position = CastShadow.slide(maxf(high + c.y, 0.0))
+
+
+## How high the middle of this drawing is when it stands.
+func middle() -> float:
+	return -(_body.offset.y + _body.region_rect.size.y * 0.5) * _body.scale.y
+
+
+func land() -> void:
+	flies = 0.0
+	_body.position = Vector2.ZERO
+	_body.rotation = 0.0
+	_shade.position = Vector2.ZERO
 
 
 ## A still, tinted copy that fades where it was, like the ones Lofi's flash step leaves behind.

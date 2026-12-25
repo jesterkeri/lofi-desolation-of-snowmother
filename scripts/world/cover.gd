@@ -1,7 +1,7 @@
 class_name Cover
 extends Node2D
-## Somebody so big that he can hide Lofi: the wounded mammoth. The same rule as behind a rock, for something that moves and whose drawing changes all the
-## time: where its body lies over him, his thin outline shows on it. Put it into the big one, after its view.
+## Somebody so big that he can hide Lofi: the wounded mammoth. The same rule as behind a rock, for something that moves and whose drawing changes all the time: where its body lies over him, his thin
+## outline shows on it. Put it into the big one, after its view.
 
 const FADE_IN := 8.0                            ## per second
 const FADE_OUT := 5.0

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The HUD, built from the director's HUD kit (18 Dec: art_3d/hud/kit/snowmother_hud_atlas.png, cut into art/ui/hud/kit/)
 ## and laid out after his two approved designs (art_3d/hud/hud_design_desktop_v1.webp, hud_design_phone_v1.webp).
 ##   Desktop: round ink minimap top left with the objective plate under it, the area plate top right, Lofi's badge
-##   portrait bottom left with the segmented health bar (5 slots) and flash step bar (4 slots), the flash step and attack
+##   portrait bottom left with the segmented health bar (5 slots) and stamina bar (4 slots), the flash step and attack
 ##   buttons bottom right with their key tags. The tags follow the controls in use (InputDevice, 20 Dec): mouse = the
 ##   kit's mouse with the RIGHT button lit (mirrored; the kit lights the left one, which read as "move") and the space
 ##   bar; keyboard only = J and the space bar (K if he flashes with K); controller = X and A; phone = no tags.
@@ -19,6 +19,8 @@ static var live := true                                    ## the kit's look (al
 const KIT := "res://art/ui/hud/kit/"
 const FONT := "res://art/fonts/CrimsonPro-SemiBold.ttf"
 const CREAM := Color("efe4cf")
+const EMPTY := Color(1.9, 0.62, 0.5)                       ## ... and over the blue of his stamina when there is not enough of it
+const VENOM := Color(0.62, 0.9, 3.2)                       ## laid over the red of his health bar it makes the violet of the assassin's poison
 const FRESH := Color(0.55, 1.0, 0.70)                        ## points that have just come in (the lights that brought them are green)
 const FLOW := preload("res://scripts/fx/points_flow.gd")
 const INK := Color("1c1e22")
@@ -77,6 +79,7 @@ func _ready() -> void:
 		_tex[n] = load(KIT + n + ".png")
 	if ResourceLoader.exists(KIT + "icon_vine.png"):
 		_tex["icon_vine"] = load(KIT + "icon_vine.png")
+	_tex["icon_tornado"] = load(KIT + "icon_tornado.png")
 	_font = load(FONT)
 	_root = Control.new()
 	_root.name = "Root"
@@ -103,6 +106,19 @@ func _ready() -> void:
 
 func bind(who: Lofi) -> void:
 	lofi = who
+	if not who.poisoned.is_connected(_on_poisoned):
+		who.poisoned.connect(_on_poisoned)
+		who.out_of_breath.connect(func() -> void:
+			if not Progress.met.has("winded"):
+				Progress.met["winded"] = true
+				pickup("Out of stamina. Run for a moment and it comes back"))
+
+
+## The first time he hears what it is.
+func _on_poisoned() -> void:
+	if not Progress.met.has("poison"):
+		Progress.met["poison"] = true
+		pickup("Poisoned! A flask washes it out" if lofi.flasks > 0 else "Poisoned! It wears off after a while")
 
 
 func set_objective(text: String) -> void:
@@ -171,7 +187,7 @@ func _on_it() -> int:
 	var all := [_laid_out, objective, area, boss, snappedf(boss_health, 0.002), snappedf(_boss_lag, 0.002), snappedf(_boss_there, 0.02), show_points, Growth.learned, Growth.level,
 		InputDevice.scheme(), InputDevice.has_roll(), key_tag("attack"), key_tag("flash"), key_tag("roll")]
 	if lofi:
-		all.append_array([lofi.hp, lofi.max_hp, snappedf(_lag, 0.003), roundi(lofi.aim.angle() * 20.0), roundi(lofi._flash_cooldown * 40.0), lofi.knows_vines(), roundi(lofi.vines_ready() * 60.0), lofi.flasks, Lofi.flasks_full])
+		all.append_array([lofi.hp, lofi.max_hp, snappedf(_lag, 0.003), roundi(lofi.aim.angle() * 20.0), roundi(lofi._flash_cooldown * 40.0), roundi(lofi.stamina * 2.0), lofi.winded, lofi.refused > 0.0, lofi.knows_vines(), roundi(lofi.vines_ready() * 60.0), lofi.knows_tornado(), roundi(lofi.tornado_ready() * 60.0), lofi.flasks, Lofi.flasks_full, lofi.is_poisoned()])
 		if not map_marks.is_empty():
 			all.append((lofi.global_position / 12.0).round())
 	return hash(all)
@@ -192,6 +208,7 @@ func _layout(s: Vector2) -> void:
 		L["roll"] = Rect2(s.x - 262, s.y - 100, 58, 58)
 		L["vine"] = Rect2(s.x - 334, s.y - 100, 58, 58)
 		L["flask"] = Rect2(s.x - 406, s.y - 100, 58, 58)
+		L["tornado"] = Rect2(s.x - 478, s.y - 100, 58, 58)
 		L["attack"] = Rect2(s.x - 106, s.y - 120, 78, 78)
 		L["feed"] = Rect2(s.x - 26 - 190, s.y * 0.38, 190, 26)
 		L["boss"] = Rect2((s.x - 520) * 0.5, 62, 520, 22)
@@ -245,30 +262,42 @@ func _draw_all() -> void:
 		var col := Color(1, 1, 1, clampf(f["t"] / 0.6, 0.0, 1.0))
 		_plate(_wide_enough(fr, f["text"], false), f["text"], false, col)
 		fr.position.y += fr.size.y + 6
-	# Lofi: badge, health (5 slots), flash step (4 slots)
+	# Lofi: badge, health (5 slots), stamina (4 slots)
 	c.draw_texture_rect(_tex["portrait_lofi"], _L["portrait"], false)
 	var hp := 1.0
-	var ready := 1.0
+	var stamina := 1.0
+	var dash := 1.0
+	var roll := 1.0
 	if lofi:
 		hp = float(lofi.hp) / float(maxi(lofi.max_hp, 1))
-		ready = 1.0 - clampf(lofi._flash_cooldown / maxf(lofi.tuning.flash_step_cooldown, 0.01), 0.0, 1.0)
-	_bar(_L["health"], _tex["track_health"], HEALTH_ART, HEALTH_SLOTS, _tex["fill_health"], hp, _lag)
-	_bar(_L["flash"], _tex["track_flash"], FLASH_ART, FLASH_SLOTS, _tex["fill_flash"], ready, ready)
+		stamina = lofi.stamina / lofi.tuning.stamina
+		dash = minf(1.0 - clampf(lofi._flash_cooldown / maxf(lofi.tuning.flash_step_cooldown, 0.01), 0.0, 1.0), minf(lofi.stamina / lofi.tuning.flash_stamina, 1.0))
+		roll = minf(lofi.stamina / lofi.tuning.roll_stamina, 1.0)
+	_bar(_L["health"], _tex["track_health"], HEALTH_ART, HEALTH_SLOTS, _tex["fill_health"], hp, _lag, 1.0, VENOM if lofi and lofi.is_poisoned() else Color.WHITE)
+	_bar(_L["flash"], _tex["track_flash"], FLASH_ART, FLASH_SLOTS, _tex["fill_flash"], stamina, stamina, 1.0, EMPTY if lofi and (lofi.winded or lofi.refused > 0.0) else Color.WHITE)
 	if show_points:
 		_points(_L["points"])
 	if _boss_there > 0.0:
 		_boss(_L["boss"])
 	# desktop buttons (on phones the touch controls draw them)
 	if not phone:
+		var places: Array = [_L["vine"], _L["flask"], _L["tornado"]]      # what he has bought, one beside the other, and his flasks after that
 		if lofi and lofi.knows_vines():
-			_button(_L["vine"], _tex["button"], _tex.get("icon_vine", _tex["bullet"]), lofi.vines_ready(), key_tag("vine"))
-		if lofi and Lofi.flasks_full > 0:                    # beside the vines, or in their place until he has bought them
-			_button(_L["flask" if lofi.knows_vines() else "vine"], _tex["button"], _tex["icon_flask"], 1.0 if lofi.flasks > 0 else 0.0, key_tag("flask"))
-			draw_count(c, _font, _L["flask" if lofi.knows_vines() else "vine"], lofi.flasks)
+			_button(places.pop_front(), _tex["button"], _tex.get("icon_vine", _tex["bullet"]), lofi.vines_ready(), key_tag("vine"))
+		if lofi and lofi.knows_tornado():
+			_button(places.pop_front(), _tex["button"], _tex["icon_tornado"], lofi.tornado_ready(), key_tag("tornado"))
+		if lofi and Lofi.flasks_full > 0:
+			_button(places[0], _tex["button"], _tex["icon_flask"], 1.0 if lofi.flasks > 0 else 0.0, key_tag("flask"))
+			draw_count(c, _font, places[0], lofi.flasks)
 		if InputDevice.has_roll():
-			_button(_L["roll"], _tex["button"], _tex["icon_roll"], 1.0, key_tag("roll"))
-		_button(_L["dash"], _tex["button"], _tex["icon_dash"], ready, key_tag("flash"))
+			_button(_L["roll"], _tex["button"], _tex["icon_roll"], roll, key_tag("roll"))
+		_button(_L["dash"], _tex["button"], _tex["icon_dash"], dash, key_tag("flash"))
 		_button(_L["attack"], _tex["button_attack"], _tex["icon_slash"], 1.0, key_tag("attack"))
+
+
+## Where the boss's name and bar lie just now, so that nobody else draws there (FoeTags). Without area = there is no boss.
+func boss_place() -> Rect2:
+	return (_L["boss"] as Rect2).grow_individual(12.0, 36.0, 12.0, 8.0) if _boss_there > 0.0 and _L.has("boss") else Rect2()
 
 
 ## The boss at the top of the screen: its name over the same bar as Lofi's, only wider.
@@ -330,7 +359,7 @@ func key_tag(action: String) -> Variant:
 		return _tex["icon_mouse_right"]
 	if action == "roll":
 		return "B" if s == "pad" else _tex["icon_space"]
-	if action == "vine" or action == "flask":
+	if action in ["vine", "tornado", "flask"]:
 		return InputDevice.key_name(action)
 	if s == "pad":
 		return "A"
@@ -366,7 +395,7 @@ func _plate(r: Rect2, text: String, bullet: bool, tint := Color.WHITE) -> void:
 
 ## A segmented bar: the track art, then the fill art in each slot up to `f` (the last one cut short); the part lost a
 ## moment ago shows pale until `lag` catches up.
-func _bar(r: Rect2, track: Texture2D, art: Vector2, slots: Array, fill: Texture2D, f: float, lag: float, strong := 1.0) -> void:
+func _bar(r: Rect2, track: Texture2D, art: Vector2, slots: Array, fill: Texture2D, f: float, lag: float, strong := 1.0, tint := Color.WHITE) -> void:
 	var c := _canvas
 	c.draw_texture_rect(track, r, false, Color(1, 1, 1, strong))
 	var n := slots.size() - 1
@@ -383,7 +412,7 @@ func _bar(r: Rect2, track: Texture2D, art: Vector2, slots: Array, fill: Texture2
 			c.draw_rect(Rect2(seg.position.x + seg.size.x * part, seg.position.y, seg.size.x * (lag_part - part), seg.size.y), Color(1, 0.9, 0.8, 0.55 * strong))
 		if part > 0.0:
 			var src := Rect2(Vector2.ZERO, Vector2(fill.get_width() * part, fill.get_height()))
-			c.draw_texture_rect_region(fill, Rect2(seg.position, Vector2(seg.size.x * part, seg.size.y)), src, Color(1, 1, 1, strong))
+			c.draw_texture_rect_region(fill, Rect2(seg.position, Vector2(seg.size.x * part, seg.size.y)), src, Color(tint, strong))
 
 
 ## How many are left, at the lower right of a round button (the flask; also on the phone: TouchControls).
@@ -396,6 +425,8 @@ static func draw_count(c: CanvasItem, font: Font, r: Rect2, n: int, strong := 1.
 
 ## The part of a button that is still recharging, as a dark slice running out clockwise.
 static func draw_wait(c: CanvasItem, at: Vector2, radius: float, ready: float) -> void:
+	if ready > 0.995:                              # (a sliver so thin has no inside, and the engine complains)
+		return
 	var pts := PackedVector2Array([at])
 	var steps := 24
 	for i in steps + 1:

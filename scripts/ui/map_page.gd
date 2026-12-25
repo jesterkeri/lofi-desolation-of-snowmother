@@ -29,7 +29,7 @@ var _marks: Texture2D
 var _glow: Texture2D
 
 
-## Is there a map to look at just now? (Survival has its yard only.)
+## Is there a map to look at just now? (Survival has its canyon only.)
 static func here(tree: SceneTree) -> bool:
 	return tree.get_first_node_in_group("story") is Story and not TitleScreen.is_open(tree) and ResourceLoader.exists(LAND)
 
@@ -203,7 +203,7 @@ func _draw_top() -> void:
 	var over: Array[Vector2] = []                  # where marks lie: the names keep below them
 	for f: SaveFire in story.fires.values():
 		if f.lit or Seen.at(f.global_position):
-			_mark(FIRE, f.global_position, 30.0 * big, Color(1.0, 0.55, 0.18) if f.lit else Color.TRANSPARENT)
+			_mark(FIRE, f.global_position, 30.0 * big, Color(1.0, 0.55, 0.18) if f.lit and not f.spent else Color.TRANSPARENT, 0.35 if f.spent else 1.0)      # (in a hunt a fire burns once)
 			over.append(_on(f.global_position))
 	for s: RuneStone in story.stones.values():
 		if s.is_awake() or Seen.at(s.global_position):
@@ -236,7 +236,7 @@ func _draw_top() -> void:
 		at.x = clampf(at.x - w * 0.5, 14.0, maxf(c.size.x - w - 14.0, 14.0))
 		c.draw_string_outline(font, at, n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, roundi(7.0 * big), Color(PALE, 0.88))
 		c.draw_string(font, at, n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
-		# how strong they are who live there; red while some of them are far too strong for him (Growth.ahead)
+		# how strong they are who live there; red while some of them are far too strong for him (Growth.gap)
 		var weak := 99
 		var strong := 0
 		for e in story.encounters:

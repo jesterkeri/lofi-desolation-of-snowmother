@@ -5,6 +5,8 @@ Reads the finished walls out of scenes/levels/VillageSquare.tscn; run it again a
 links: [[spot, spot]]: two spots with a straight way between them through a pass so narrow that the net has no spot in it (the forest's mouth,
 24 Dec: without it the snowfield and the forest were two nets, and nobody who hunted Lofi found the way from one into the other). A nook behind a rock is
 joined the same way; one that nobody can get into is left out of the net, so that they go to the nearest place outside it.
+big: the spots where a mammoth can walk on between two rocks (25 Dec: they come in the hunt); so narrow that the whole open land hangs together. wide: those
+of them where it can also turn round: as far from everything solid as in survival's yard.
 """
 import base64, json, os, re, sys
 import numpy as np
@@ -13,6 +15,7 @@ from scipy import ndimage as nd
 G = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 STEP, FINE, WIDTH = 80, 8, 44                       # px between two spots, px of the fine picture, how wide a body needs it
 NARROW, PIECE = 32, 40                              # ... and in a pass at the least; pieces of the net with fewer spots than this are nooks
+BIG, WIDE, FIELD = 220, 320, 60                     # floor px round a mammoth's middle (up and down the screen counts double); fields with fewer spots than this are left out
 
 t = open(os.path.join(G, 'scenes', 'levels', 'VillageSquare.tscn'), encoding='utf-8').read()
 polys = {}
@@ -43,5 +46,13 @@ for a in range(1, n + 1):
             print('a pass between two pieces (%d and %d spots): (%d, %d) to (%d, %d), %d px wide' % (size[a - 1], size[b - 1], x0 + best[1][1] * STEP, y0 + best[1][0] * STEP, x0 + best[2][1] * STEP, y0 + best[2][0] * STEP, 2 * best[3]))
 for a in range(1, n + 1):
     if size[a - 1] < PIECE and a not in joined: free[lab == a] = False
-json.dump(dict(step=STEP, x=x0, y=y0, w=w, h=h, links=links, free=base64.b64encode(np.packbits(free.ravel()).tobytes()).decode()), open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(G, 'data', 'levels', 'ways.json'), 'w'), separators=(',', ':'))
+round_ = nd.distance_transform_edt(np.asarray(im) > 0, sampling=(FINE * 2, FINE))
+round_ = np.array([[round_[min(j * STEP // FINE, round_.shape[0] - 1), min(i * STEP // FINE, round_.shape[1] - 1)] if free[j, i] else 0 for i in range(w)] for j in range(h)]); big = round_ >= BIG
+lab, n = nd.label(big); size = nd.sum(big, lab, range(1, n + 1))
+for a in range(1, n + 1):
+    if size[a - 1] < FIELD: big[lab == a] = False
+    else:
+        q, p_ = np.nonzero(lab == a); print('room for a mammoth: %d spots, x %d to %d, y %d to %d' % (size[a - 1], x0 + p_.min() * STEP, x0 + p_.max() * STEP, y0 + q.min() * STEP, y0 + q.max() * STEP))
+pack = lambda m: base64.b64encode(np.packbits(m.ravel()).tobytes()).decode()
+json.dump(dict(step=STEP, x=x0, y=y0, w=w, h=h, links=links, free=pack(free), big=pack(big), wide=pack(big & (round_ >= WIDE))), open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(G, 'data', 'levels', 'ways.json'), 'w'), separators=(',', ':'))
 print('%d things on the floor, a net of %d x %d, %d spots free' % (len(polys), w, h, free.sum()))

@@ -24,6 +24,7 @@ const KINDS := {
 const FOLLOWERS := ["yeti", "shield", "dagger"]      ## Ullr's, without the humans
 
 @export var who := "yeti_club"
+var kind := "yeti"                     ## the name Growth.KINDS knows him by
 @export var coat := -1
 @export var max_hp := 8
 @export var walk_speed := 160.0        ## floor px/s; the walk's own pace is 100 (1.6 times that still looks right)
@@ -41,7 +42,8 @@ const FOLLOWERS := ["yeti", "shield", "dagger"]      ## Ullr's, without the huma
 @export var strike_rate := 1.15
 @export var recover_rate := 0.9
 @export var cooldown := Vector2(1.1, 2.2)
-@export var grit := 2                  ## so many blows in a row knock him back; from then on he feels them but goes on (the stronger places set it lower: Encounter)
+@export var grit := 2                  ## so many blows in a row knock him back; from then on he feels them but goes on (Growth.grit: fewer, the stronger he is)
+var poise := Poise.new()               ## and what he takes before one of them does it at all
 @export var nerve := 1.0               ## how sure of himself he is (Growth.nerve): under 1 he winds up slower and waits longer, over 1 less
 @export var body_height := 1.05        ## metres, for the hurtbox
 
@@ -79,17 +81,12 @@ static func make(kind: String) -> YetiMob:
 
 ## An enemy of this level (Growth), before he is put into the world.
 func strengthen(foe: int) -> void:
-	max_hp = Growth.foe_health(max_hp, foe)
-	swing_damage = Growth.foe_blow(swing_damage, foe)
-	smash_damage = Growth.foe_blow(smash_damage, foe)
+	max_hp = Growth.foe_health(kind, max_hp, foe)
+	swing_damage = Growth.foe_blow(kind, swing_damage, foe)
+	smash_damage = Growth.foe_blow(kind, smash_damage, foe)
+	poise.most = Growth.poise(kind, foe)
+	grit = Growth.grit(kind, foe)
 	nerve = Growth.nerve(foe)
-
-
-## The same for a survival wave, where he can take and deal so many times as much (Survival.tougher, harder).
-func toughen(health: float, blows: float) -> void:
-	max_hp = maxi(1, roundi(max_hp * health))
-	swing_damage = roundi(swing_damage * blows)
-	smash_damage = roundi(smash_damage * blows)
 
 
 func _ready() -> void:
@@ -377,6 +374,11 @@ func hold(seconds: float) -> void:
 	_go(S.HELD)
 
 
+## Lofi's tornado carries him round (Tornado): as helpless in there as in the vines.
+func whirl(seconds: float) -> void:
+	hold(seconds)
+
+
 ## Lofi's blows (through the Hurtbox on layer 64).
 func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	if state == S.DEAD:
@@ -391,9 +393,11 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 		return
 	if state == S.HELD:                                              # no blow knocks him out of the vines
 		return
+	var gives := poise.gives(damage)
 	var braced := state == S.SMASH or (state == S.SWING and _clip >= _strike().x - 0.1) or _staggers >= grit
-	if braced and not _last_slam:
+	if not gives or braced and not _last_slam:
 		return                                                       # he feels it but keeps going
+	poise.rest()
 	_blow_shape.set_deferred("disabled", true)
 	velocity = _screen(push) * (300.0 + 180.0 * (damage - 1))
 	_staggers += 1

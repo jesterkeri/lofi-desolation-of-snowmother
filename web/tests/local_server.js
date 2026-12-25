@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 import { play, stats } from '../lib/players.js';
 import { readProfiles, removeProfile, saveProfile } from '../lib/profiles.js';
-import { verify } from '../lib/verify.js';
+import { login, logout, readSave, writeSave } from '../lib/saves.js';
+import { verify as realVerify } from '../lib/verify.js';
 import { fakeStore } from './fake_store.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -35,7 +36,19 @@ const env = {
 	ENOKI_PRIVATE_KEY: 'none-on-this-computer',
 };
 const store = fakeStore();
-const API = { 'POST /api/play': play, 'GET /api/stats': stats, 'GET /api/profile': readProfiles, 'POST /api/profile': saveProfile, 'DELETE /api/profile': removeProfile };
+const API = {
+	'POST /api/play': play,
+	'GET /api/stats': stats,
+	'GET /api/profile': readProfiles,
+	'POST /api/profile': saveProfile,
+	'DELETE /api/profile': removeProfile,
+	'GET /api/save': readSave,
+	'PUT /api/save': writeSave,
+	'POST /api/save': login,
+	'DELETE /api/save': logout,
+};
+// The stand-in wallet can't sign, so its word is enough here.
+const verify = mode === 'pretend' ? async (config, text, signature) => signature === 'cHJldGVuZA==' : realVerify;
 const SCRIPTS = ['challenge.js', 'play_count.js', mode === 'pretend' ? 'pretend_page.js' : 'sui_bridge.bundle.js'];
 
 const find = async (path) => {
@@ -66,6 +79,6 @@ createServer(async (request, response) => {
 	response.writeHead(200, headers);
 	if (!site && file.endsWith('index.html')) {
 		const page = await readFile(file, 'utf8');
-		response.end(page.replace('</head>', `${SCRIPTS.map((s) => `<script src="${s}"></script>`).join('\n')}\n</head>`));
+		response.end(page.replace('</head>', `<meta name="lofi-server" content="yes">\n${SCRIPTS.map((s) => `<script src="${s}"></script>`).join('\n')}\n</head>`));
 	} else createReadStream(file).pipe(response);
 }).listen(PORT, '127.0.0.1', () => console.log(`http://localhost:${PORT}`, mode ?? ''));

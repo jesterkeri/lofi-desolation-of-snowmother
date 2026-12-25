@@ -10,7 +10,7 @@ var goods: Array = []
 static func trade(tree: SceneTree, list: Array) -> TradePage:
 	var p := TradePage.new()
 	p.name = "TradePage"
-	p.goods = list
+	p.goods = list.filter(func(g: Dictionary) -> bool: return str(g["id"]) != "tornado" or Tornado.live)
 	PauseMenu.trading = p
 	tree.root.add_child(p)
 	p._show("trade")

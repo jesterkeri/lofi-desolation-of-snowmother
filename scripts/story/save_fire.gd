@@ -22,7 +22,8 @@ var ring := {}
 
 const RING := {"texture": "res://art/world/road/props/road_fire_ring_02.png", "top_left": [6203, 1579], "sort_y": 1724.0}      ## the snowfield's, as it was cut (so "like" in the story file says snowfield)
 
-var spot: TalkSpot
+var spot: TalkSpot                              ## null once it is spent
+var spent := false                              ## it has burnt down for good (a hunt)
 var _burning := false
 
 
@@ -84,7 +85,7 @@ func _on_used() -> void:
 
 
 func kindle() -> void:
-	if lit:
+	if lit or spent:
 		return
 	lit = true
 	spot.word = "Rest"
@@ -93,13 +94,26 @@ func kindle() -> void:
 	kindled.emit(self)
 
 
-## It has burnt down, and can be lit again (a hunt).
+## A hunt: it has given him what it had. It burns for a while yet, and then it is cold for good.
+func spend(burns_on := 25.0) -> void:
+	if spent:
+		return
+	spent = true
+	spot.queue_free()
+	spot = null
+	var t := create_tween()
+	t.tween_interval(burns_on)
+	t.tween_callback(go_out)
+
+
+## It has burnt down.
 func go_out() -> void:
 	if painted or not lit:
 		return
 	lit = false
 	_burning = false
-	spot.word = "Light the fire"
+	if spot:
+		spot.word = "Light the fire"
 	for n in ["Fire", "Glow"]:
 		var it := get_node_or_null(n)
 		if it:

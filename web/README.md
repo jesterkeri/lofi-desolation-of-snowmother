@@ -9,6 +9,9 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `api/profile.js`, `lib/profiles.js` | The players' names and pictures: read, save (signed by the player), take away (password) |
 | `lib/profile_text.js` | The text a player signs for that. The page and the server both build it from here |
 | `lib/verify.js` | Asks a Sui node whether that signature is real |
+| `api/save.js`, `lib/saves.js` | The players' saved games: a guest's under a random number in a cookie, a profile's under its address |
+| `lib/save_text.js` | The text a player signs once in a browser, so that the saved game goes with the profile |
+| `../tools/web/index.save.js` | The page's part of that: which copy of a saved game counts. It belongs to the game's export and works without a server too |
 | `session.js` | Is a remembered Google sign-in still good? |
 | `tools/make_faces.py` | Cuts `art/ui/faces/faces.png` from the game's character sheets |
 | `lib/call.js` | The one call we pay for: `submit_score` on our board |
@@ -17,7 +20,7 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `public/auth.html` | The empty page Google's window comes back to |
 | `api/play.js`, `api/stats.js`, `lib/players.js` | Counting players and runs, guests too |
 | `public/play_count.js` | The part of that on the page: a random number per browser, nothing else |
-| `public/challenge.js` | "Beat my score": makes and reads the link a player sends to a friend |
+| `public/challenge.js` | "Beat my score": makes and reads the link a player sends to a friend. Survival opens after the story, and a friend who hasn't finished it is told so. `/?survival=open` opens it at once and is remembered in that browser: for reviewers |
 | `public/numbers.html` | The page with the numbers, behind a password |
 | `tests/*.test.js` | The rules, each shown refusing the bad case |
 | `tests/local_server.js` | The site on this computer, at http://localhost:3000, with counters in memory |
@@ -25,11 +28,11 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `tests/slush.html`, `slush_page.js` | Shows the contract to a wallet, to flag it for review. Local only |
 | `tests/pretend_page.js` | A stand-in wallet for that local server only. Never copy it into `public/` |
 
-In the game: `scripts/net/sui_link.gd` (asks the page, checks every answer), `scripts/net/pretend_sui.gd` (stand-in for the editor and tests, never used in a web build), `scripts/net/play_count.gd`, and `scripts/ui/score_screens.gd` (end of a run, sign-in list, leaderboard).
+In the game: `scripts/net/save_link.gd` (hands the saved game to the page and takes a newer one in), `scripts/ui/saves_page.gd` (two games: which one?), `scripts/net/sui_link.gd` (asks the page, checks every answer), `scripts/net/pretend_sui.gd` (stand-in for the editor and tests, never used in a web build), `scripts/net/play_count.gd`, and `scripts/ui/score_screens.gd` (end of a run, sign-in list, leaderboard).
 
 ## What has been run, and what has not
 
-Last changed on 24 December 2026. Times are Lagos time (UTC+1).
+Last changed on 25 December 2026. Times are Lagos time (UTC+1).
 
 **On the live site, https://lofi-snowmother.vercel.app:**
 - **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
@@ -38,16 +41,27 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 - **Refused as they should be:** another website, an impossible run, a name signed by someone else, a wrong password. `lib/`, `package.json` and `vercel.json` are not served.
 - **Loads without console messages** in hidden Chrome as desktop and as phone: menu, leaderboard, sign-in list, survival. First visit 47 s and 38 s from Lagos.
 - **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss fight and a new sign-in to the end.
+- **25 Dec, 13:01, the saved games:** a guest's game was saved through `/api/save` and came back to the same browser by its cookie; the same request from another website was refused, and so was nonsense. Not tried there yet: a profile on two devices.
 
 **On this computer:**
-- `npm test`: 59 pass (server, players, player count, packages, session, profiles, challenge). `tests/test_sui.gd`: 145 pass. `sui move test`: 28 pass.
+- `npm test`: 95 pass (server, players, player count, packages, session, profiles, challenge, saved games). `tests/test_sui.gd`: 155 pass. `sui move test`: 28 pass.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
 
 **Contract, published 23 Dec:** package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, board `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49` (first version 1). First score: 100 points from a Slush wallet, on localhost, paid by that wallet (`8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`).
 
-**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site, an iPhone or iPad as far as we know.
+**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
+
+## Saved games
+
+Since 25 December 2026. Three copies: the game's own file in the browser's database, one in localStorage that is written at once, and one here. Safari deletes the first two after seven days without a visit, but not a cookie that comes from the server.
+
+- **Who owns a game:** the cookie `lofi_game` (HttpOnly, only sent to `/api/save`, 400 days, sealed with the store's own token, so there is no new setting in Vercel). A guest gets one with the first saved game. A profile gets it by signing a text once; after that it works even when the Google sign-in has run out.
+- **Which one counts:** every game sent has a tag, and the browser says which tags its game has grown out of (`over`). A game never lands on one it doesn't know. Then the page takes the other one, if nothing has happened here since, or the player is asked in the main menu. What is given up stays under `game-before:` for 400 days.
+- **When it is sent:** at most every five minutes while someone plays, and once more as they leave the page.
+- **Taking a game back for a player** who writes to us: `game-before:p<address without 0x>` in the store holds the one they gave up.
+- **Tests:** `tests/saves.test.js` (the rules here), `tests/page_save.test.js` (the page against these rules, with several devices, lost connections and random play), and in real browsers `node tools/save_probe.mjs update|restart|forget|devices|offline` from the game's folder.
 
 ## Setting it up
 
@@ -75,7 +89,7 @@ Last changed on 24 December 2026. Times are Lagos time (UTC+1).
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 25 Dec 2026, 03:18 (`index.pck` `e61db9c210a7bb94`), the way through the village: training ground, chief, sick child, merchant
+Live now: the build of 25 Dec 2026, 13:02 (`index.pck` `06ae91a1fdf289a9`), saved games that go with a profile, survival in the Bone Canyon after the story, mammoths in the hunt, the tornado, a soft aim, levels that count
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 
@@ -95,6 +109,7 @@ The page's names are `signIn` and `signOut`, not `connect` and `disconnect`: eve
 | `readLeaderboard(callback)` | `{entries: [...]}` with `name` and `face`, works for guests. `waves` = cleared; the game shows the wave he fell in, one more |
 | `myProfile(callback)` | `{name, face}`, name `""` when there is none yet |
 | `saveProfile(name, face, callback)` | `{name, face}` as saved |
+| `keepGame(callback)` | `{}`: the saved game goes with this profile from now on. A wallet asks the player, Google doesn't |
 
 Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`. Anything else: "That didn't work, try again."
 
@@ -106,6 +121,7 @@ The time counts from the first 1.2 s wait, which the contract's fastest times co
 - **The count began anew on 24 Dec 2026, 17:15** (`BOOK` in `lib/players.js`). What was counted before that were test browsers. Those counts are still in the store, under the old names, and nothing reads them. The tests in `tools/web_probe.mjs` never tell the counter.
 - **The counters cost money, within limits.** Upstash store `lofi-counters`, $0.20 per 100,000 commands. Measured: starting to play costs 13 commands, a survival run 16, a sent score 22, a refused request about 3. `COMMANDS_PER_MONTH` in `lib/server.js` stops everything at 1,000,000 a month ($2); Upstash itself stops at $20. At the limit counting AND submitting stop until the next month, and the game goes on.
 - **Names are not on the chain.** The contract has no room for them, so they are in the same store for 400 days after the last change. Two players can take the same name, so the board shows the short address beside it. A few insults and names like "Admin" are refused; the rest can be taken off on `numbers.html`, and that player can't set a name again. Showing the board costs about 5 commands, saving a profile about 12 (counted in the code, not measured).
+- **Saved games use the same store.** One game sent costs 11 commands, a visit 6, somebody's first visit nothing. An hour of play is about 150, so the month's limit would be reached at roughly 6,000 hours. Then no more games are sent until the next month, and the copies in the browsers go on.
 - **Controllers can't open Google's window.** Browsers only open one after a click, a tap or a key. The game says so and opens it at the next click or Enter.
 - **Unique players** means browsers, not people, and is right to about 1%.
 

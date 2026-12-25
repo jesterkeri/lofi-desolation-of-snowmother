@@ -52,10 +52,25 @@ extends Resource
 @export var roll_cancel := 0.80         ## share of the roll after which running on, a swing or another dodge may take over (his feet are under him)
 @export var roll_cooldown := 0.10       ## seconds before the next one
 
+@export_group("Stamina")
+## The small bar with four parts under his health. It comes back by itself, a moment after the last of them.
+@export var stamina := 100.0            ## all of it
+@export var sprint_stamina := 14.0      ## what a second of sprinting takes: seven seconds at a stretch
+@export var roll_stamina := 20.0        ## a roll: five in a row
+@export var flash_stamina := 25.0       ## a flash step: one part of the bar
+@export var stamina_wait := 0.6         ## seconds without any of these before it begins to come back ...
+@export var stamina_back := 40.0        ## ... and how much of it a second then
+@export var stamina_again := 25.0       ## once he has sprinted himself out he needs so much before he can sprint again
+
 @export_group("Vines")
 ## The vine attack he buys at the workshop (Vines). His own drawings say when the sword goes in and when he is free again.
-@export var vine_cooldown := 10.0       ## seconds before the next one
+@export var vine_cooldown := 10.0       ## seconds before the next one at level 1; at the top level Vines.WAIT_LEAST
 @export var vine_safe := Vector2(0.25, 0.70) ## from / to, in seconds of the move: in the air nothing can hit him
+
+@export_group("Tornado")
+## The tornado he buys at the workshop (Tornado). He makes it with the spin of his combo, twice round.
+@export var tornado_cooldown := 40.0    ## seconds before the next one at level 1 (20 until 25 Dec, midday: "50% less"); at the top level Tornado.WAIT_LEAST
+@export var tornado_safe := Vector2(0.18, 0.68) ## from / to, in seconds of the move: in the air nothing can hit him
 
 @export_group("Healing")
 @export var calm_after := 4.0           ## seconds after the last blow, given or taken, with nobody hunting him
@@ -63,9 +78,7 @@ extends Resource
 @export var kill_heal := 0.05           ## share of his health for every enemy he beats
 ## The flask. How many he carries is in the level's data.
 @export var flask_heal := 0.45          ## share of his health in one of them
-@export var flask_time := 0.95          ## seconds he stands still to drink ...
-@export var flask_sip := 0.4            ## ... after so many he has drunk: until then a blow interrupts him and the flask stays full
-@export var flask_free := 0.65          ## ... and after so many he can move and strike again
+@export var flask_sip := 0.3            ## seconds until he has drunk, running or not: until then a blow interrupts him and the flask stays full
 @export var flask_pour := 0.55          ## seconds until all of it has gone into his health
 
 @export_group("Attack")
@@ -106,6 +119,22 @@ extends Resource
 @export var slam_drift := 0.1           ## Move 5: metres he drifts forward while hanging in the air.
 @export var slam_dive_forward := 0.45   ## Move 5: metres the dive carries him forward (it lands ahead, at an angle).
 @export var slam_radius := 120.0        ## Move 5: the landing hits everything this far around the impact (px, on the floor).
+
+@export_group("Target")
+## Whom his blows are for, without a button and without holding on to anybody. Distances are floor px (up and down the screen counts double), angles are
+## the ones the player sees.
+@export var target_range := 620.0       ## nobody further off is meant: about as far as his vines and his tornado get. 0 = none of this at all: every strike seeks by itself as it did before (seek_range, seek_angle)
+@export var target_near := 340.0        ## as far as a strike gets, with his lunge. Whoever stands beyond this counts as twice as far away, and with the stick let go he must be straight ahead
+@export var target_angle := 60.0        ## the stick pushed: so many degrees beside its way somebody may stand to be meant ...
+@export var target_angle_far := 30.0    ## ... and so many at the end of target_range; with the stick let go, beside the way he faces
+@export var target_angle_aimed := 36.0  ## the same while the right stick (or the phone's aim stick) aims. It was 22 for all aiming; for the mouse it still is (seek_angle_aimed)
+@export var target_nearness := 0.5      ## the stick pushed: what nearness counts beside its way. 0 = only the way, 1 = 340 px weigh as much as 60 degrees. The right stick: half of it
+@export var target_facing := 0.6        ## the stick let go: how much worse somebody behind him is than somebody in front of him, as a share of target_near
+@export var target_threat := 0.15       ## somebody about to strike him is so much better (the same measure)
+@export var target_keep := 0.2          ## and so much better somebody else must be before the target changes: no flicker between two side by side
+@export var target_every := 0.1         ## seconds from one look round to the next (every blow takes one of its own)
+@export var target_lunge := 1.33        ## a strike at somebody beyond seek_range carries him up to so many times its own way
+@export var target_cursor := 80.0       ## with the mouse: px from the cursor to the one that is marked
 
 @export_group("Health")
 @export var max_hp := 100               ## Lofi's health.

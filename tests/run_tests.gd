@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -114,7 +114,7 @@ func _listen(wait := 0) -> String:
 	return said
 
 
-## Does the blue light show something? (It rests between two flights.)
+## Does the blue light show something? (It takes a moment to come up.)
 func _light_shows(steps: FirstSteps) -> bool:
 	for i in 480:
 		if steps._light.shining():
@@ -1464,10 +1464,10 @@ func _test_pack_after_a_wave() -> void:
 	Engine.time_scale = 1.0
 
 
-## 23 Dec: a robot player was squeezed over the yard's edge in a corner, and enemies came in behind the fence. Lofi rolls and flash
-## steps against the edge everywhere, with a wolf pushing from behind, and has to stay inside; nobody comes in where he can't be reached.
+## 23 Dec: a robot player was squeezed over the yard's edge in a corner, and enemies came in behind the fence. Survival's place has to hold him, and nobody may come in where
+## he can't be reached or can't find him. (Since 25 Dec it is the Bone Canyon.)
 func _test_yard_holds() -> void:
-	print("The survival yard: nobody gets out, everybody can be reached")
+	print("Survival's canyon: nobody gets out, everybody can be reached")
 	_release_all()
 	Engine.time_scale = 1.0
 	if _world:
@@ -1492,7 +1492,7 @@ func _test_yard_holds() -> void:
 	var wolf := DireWolf.new()
 	wolf.target = lofi
 	surv.world.add_child(wolf)
-	for i in 90:
+	for i in 120:
 		var at: Vector2 = edge[(i * 37) % edge.size()]
 		var away := Vector2.ZERO
 		for d in 16:
@@ -1522,42 +1522,94 @@ func _test_yard_holds() -> void:
 				held = held or ground.has(c + Vector2(x, y) * 12.0)
 		if not held:
 			out.append("%s to %s" % [at.round(), lofi.global_position.round()])
-	_check(out.is_empty(), "he stays in the yard wherever he throws himself against its edge (%d places, %d out: %s)" % [90, out.size(), ", ".join(out.slice(0, 4))])
+	_check(ground.size() > 30000 and out.is_empty(), "he stays in the canyon wherever he throws himself against its rocks (%d places, %d out: %s)" % [120, out.size(), ", ".join(out.slice(0, 4))])
 	wolf.queue_free()
+	# where the others come in, on a computer's screen, a wide phone's and in a square window
 	var walk := Ground.reach(space, surv.start, 26.0, 24.0, 20000)
 	var lost := 0
-	for i in 240:
-		lofi.global_position = surv._spots.keys()[randi() % surv._spots.size()] if not surv._spots.is_empty() else surv.start
-		var c := surv._spawn_point().snapped(Vector2(24, 24))
-		var fine := false
-		for x in range(-2, 3):
-			for y in range(-2, 3):
-				fine = fine or walk.has(c + Vector2(x, y) * 24.0)
-		lost += 0 if fine else 1
-	_check(lost == 0, "every enemy comes in where it can walk to him (%d of 240 could not)" % lost)
-	# and it finds the way: from behind the fence by the gate, where one stood for good in the robot's game, and from other corners
+	var shown := {}
+	var close := INF
+	var twice := 0
+	var sides := {}
+	var window := root.size
+	surv._look_at_the_ground()
+	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(900, 900)]:
+		root.size = screen
+		await _frames(2)
+		shown[screen] = 0
+		for i in 200:
+			lofi.global_position = surv.start if i < 40 else surv._spots.keys().pick_random()
+			surv.room._refit_camera()
+			var p := surv._spawn_point()
+			var c := p.snapped(Vector2(24, 24))
+			var fine := false
+			for x in range(-2, 3):
+				for y in range(-2, 3):
+					fine = fine or walk.has(c + Vector2(x, y) * 24.0)
+			lost += 0 if fine else 1
+			shown[screen] += int(surv._picture().has_point(p))
+			close = minf(close, ((p - lofi.global_position) * Vector2(1.0, 2.0)).length())
+			if i < 40 and screen.x == 1280:
+				sides[wrapi(roundi(surv._sides[-1] / TAU * 4.0), 0, 4)] = true
+				twice += int(surv._sides.size() > 1 and absf(angle_difference(surv._sides[0], surv._sides[1])) < 0.7)
+	root.size = window
+	_check(lost == 0, "every enemy comes in where it can walk to him (%d of 600 could not)" % lost)
+	_check(shown[Vector2i(1280, 720)] == 0 and shown[Vector2i(1560, 720)] < 6 and shown[Vector2i(900, 900)] < 30, "and outside his picture, of 200 on each screen these inside it: %s" % shown)
+	_check(close >= surv.comes_from.x - 40.0, "but not so near that he could be at one in less than half a second (the leaderboard counts on that): %d floor px" % close)
+	_check(sides.size() >= 3 and twice == 0, "from all around, never twice running from the same side (%d of 4 sides, %d of 40 twice)" % [sides.size(), twice])
+	# and they find the way: out of every corner of the canyon to wherever he stands
 	var late: Array[String] = []
-	var from: Array[Vector2] = [Vector2(4517, -359), Vector2(4440, -700), Vector2(2760, -300), Vector2(4300, 900), Vector2(3000, 330)]
-	for i in from.size() * 2:
-		var at: Vector2 = Ground.nearest(surv._spots, from[i / 2], Survival.APART)
-		lofi.global_position = [surv.start, Vector2(4560, 640), Vector2(3100, -330)][i % 3]
-		lofi.invincible = true
-		var e: CharacterBody2D = YetiMob.new() if i % 2 else DireWolf.new()
+	var from: Array[Vector2] = [Vector2(22290, -5500), Vector2(22790, -5490), Vector2(23640, -5400), Vector2(24560, -4640), Vector2(24330, -4250), Vector2(21240, -3990)]
+	var where: Array[Vector2] = [surv.start, Vector2(24330, -4450), Vector2(22330, -5270), Vector2(23650, -5260)]
+	lofi.invincible = true
+	for i in from.size() * where.size():
+		@warning_ignore("integer_division")
+		var at: Vector2 = Ground.nearest(surv._spots, from[i / where.size()], Survival.APART)
+		lofi.global_position = where[i % where.size()]
+		var e: CharacterBody2D = YetiMob.new() if i % 2 == int(i / 4.0) % 2 else DireWolf.new()
 		e.set("target", lofi)
 		e.position = at
 		surv.world.add_child(e)
 		var there := false
-		for f in 60 * 9:
+		for f in 60 * 10:
 			surv._show_the_way(1.0 / 60.0)
 			await physics_frame
-			if (e.global_position - lofi.global_position).length() < 420.0:
+			if (e.global_position - lofi.global_position).length() < 420.0 and Ground.clear_way(space, e.global_position, lofi.global_position):
 				there = true
 				break
 		if not there:
-			late.append("%s from %s stopped at %s, detour %s" % ["yeti" if i % 2 else "wolf", at, e.global_position.round(), e.get("detour")])
+			late.append("%s from %s to him at %s stopped at %s, detour %s" % ["yeti" if e is YetiMob else "wolf", at, lofi.global_position, e.global_position.round(), e.get("detour")])
 		e.queue_free()
 		await physics_frame
-	_check(late.is_empty(), "they walk round what stands between them and him (%s)" % ("all ten came" if late.is_empty() else ", ".join(late)))
+	_check(late.is_empty(), "they walk round what stands between them and him (%s)" % ("all %d came" % (from.size() * where.size()) if late.is_empty() else ", ".join(late)))
+	# whoever is pushed across the rocks after all is put back at once: from out there nobody could come in again
+	var astray := []
+	for at: Vector2 in [Vector2(22850, -5660), Vector2(21480, -4600), Vector2(24230, -3800)]:
+		var e := DireWolf.new()
+		e.target = lofi
+		e.position = at + Vector2(20, 0)
+		surv.world.add_child(e)
+		lofi.global_position = at
+		surv._show_the_way(1.0)
+		await _frames(2)
+		for who: Node2D in [lofi, e]:
+			if surv._beyond(who.global_position + Ground.FEET) or who.global_position.distance_to(at) > 220.0:
+				astray.append(who.global_position.round())
+		e.queue_free()
+	_check(astray.is_empty(), "whoever gets across them after all is put back at once (%s)" % [astray])
+	# the picture: never past the painting, on any screen, also with the camera further back for the mammoths
+	var box := Rect2(21000, -6000, 3840, 2560)
+	var past := []
+	for screen: Vector2 in [Vector2(1280, 720), Vector2(1560, 720), Vector2(1280, 1280), Vector2(1280, 2276)]:      # (a computer, a wide phone, a square window, a phone held upright)
+		for wide: float in [1.0, Survival.PULL_BACK[0], Survival.PULL_BACK[1]]:
+			surv.room._back = wide
+			for i in 60:
+				var p: Vector2 = surv._spots.keys()[i * 37 % surv._spots.size()]
+				var f: Vector3 = surv.room._frame(p, p + surv.room._cam_off, screen)
+				var z: float = surv.room._cover_zoom(Vector2(f.x, f.y), f.z, screen)
+				if not box.grow(1.0).encloses(Rect2(Vector2(f.x, f.y) - screen / (2.0 * z), screen / z)):
+					past.append([screen, wide, p])
+	_check(past.is_empty(), "on no screen does the camera show anything past the painting (%d times: %s)" % [past.size(), past.slice(0, 3)])
 	surv.queue_free()
 
 
@@ -1658,6 +1710,8 @@ func _test_survival() -> void:
 		await process_frame
 	_world = Node2D.new()
 	root.add_child(_world)
+	var window := root.size
+	root.size = Vector2i(1280, 720)                    # (else it is a square: he would see more than on any screen)
 	# what he has bought in the story he has here too, also when survival is chosen straight from the menu
 	Progress.file = "user://test_progress_%d.json" % OS.get_process_id()
 	Progress.reset()
@@ -1679,6 +1733,24 @@ func _test_survival() -> void:
 	await _frames(3)
 	lofi = surv.lofi
 	_check(not lofi.knows_vines() and lofi.max_hp == lofi.tuning.max_hp, "a new player has neither")
+	# in the browser the canyon's pictures may still be on their way
+	var hud := surv.room.hud
+	var sheet := surv.room.get_node("Dark/Sheet") as ColorRect
+	_check(not surv.lit and sheet.is_visible_in_tree() and sheet.modulate.a == 1.0 and (sheet.get_parent() as CanvasLayer).layer > 18, "at first it is dark: nobody sees an empty floor")
+	surv.land.ready_to_load = false
+	Input.action_press("move_right")
+	await _frames(150)
+	_check(not surv.lit and surv.wave == 0 and surv.run_time == 0.0 and sheet.modulate.a == 1.0, "as long as the canyon's pictures aren't there it stays dark, no wave comes and no time counts")
+	_check(lofi.global_position.distance_to(surv.start) < 3.0 and surv.hud._banner.text == "The canyon is still loading", "he waits, and reads why (%s)" % surv.hud._banner.text)
+	Input.action_release("move_right")
+	surv.land.ready_to_load = true
+	for i in 200:
+		await physics_frame
+		if surv.lit:
+			break
+	_check(surv.lit and surv.land.all_up() and not lofi.resting and surv.wave == 0, "then they go up, all of them, and he may begin")
+	_check(hud.area == "The Bone Canyon" and hud.objective == "Hold out against the waves" and hud.map_texture == load("res://art/ui/hud/map_arena.webp") and hud.map_rect == Rect2(21000, -6000, 3840, 2560), "the plates and the small map are the canyon's (%s)" % hud.area)
+	_check(lofi._snow() != null and lofi._snow().get("area") == Vector2(3840, 2560) and CastShadow.shade_at(Vector2(21700, -4900)) > 0.3 and CastShadow.shade_at(Vector2(22900, -4500)) < 0.1, "he leaves prints in its snow, and its rocks throw their shade")
 	lofi.take_hit(30, lofi.global_position + Vector2(100, 0), Vector2.LEFT)
 	Engine.time_scale = 1.0
 	var hurt_hp := lofi.hp
@@ -1689,21 +1761,16 @@ func _test_survival() -> void:
 			arrived = true
 			break
 	_check(surv.wave == 1 and arrived, "wave 1 starts with one enemy")
-	_check(surv.find_child("Trainer", true, false) == null and surv.find_child("TrainingDummy", true, false) == null and surv.find_child("Elder", true, false) != null, "the yard is empty: neither the hunter nor the straw dummy stands there")
+	_check(sheet.modulate.a == 0.0 and not sheet.visible, "and by then it is light")
 	var space := lofi.get_world_2d().direct_space_state
-	var clear_line := true
-	for w in root.get_tree().get_nodes_in_group("enemies"):
-		var ray := PhysicsRayQueryParameters2D.create(lofi.global_position, (w as Node2D).global_position, 1)
-		if not space.intersect_ray(ray).is_empty():
-			clear_line = false
-	_check(clear_line, "enemies come in on open floor in sight of him (not behind walls)")
+	var first := get_nodes_in_group("enemies")[0] as Node2D
+	_check(not surv._picture().has_point(first.global_position) and Ground.clear_way(space, first.global_position, lofi.global_position), "it comes in outside his picture, where nothing stands between them (%d floor px away)" % ((first.global_position - lofi.global_position) * Vector2(1, 2)).length())
 	var reach := _flood(space, surv.start, 32.0)
-	var yard := Rect2(1920, -960, 3072, 2048)
+	var walls := (surv.world.get_node("ArenaWalls").get_child(0) as CollisionPolygon2D).polygon
 	var out := 0
 	for p: Vector2 in reach:
-		out += 0 if yard.has_point(p) else 1
-	_check(reach.size() > 1500 and out == 0 and not reach.has(Vector2(1920 + 2650, -960 + 40).snapped(Vector2(32, 32))),
-		"the yard is fenced in: no way out at the gate or the village path (%d spots, %d outside)" % [reach.size(), out])
+		out += 0 if Geometry2D.is_point_in_polygon(p, walls) else 1
+	_check(reach.size() > 3500 and out == 0 and reach.has(Vector2(21216, -3968)), "the canyon is closed, the cleft he once came through as well (%d spots, %d outside)" % [reach.size(), out])
 	for i in 1200:
 		await physics_frame
 		for w in root.get_tree().get_nodes_in_group("enemies"):
@@ -1717,6 +1784,24 @@ func _test_survival() -> void:
 	var for_kill := ceili(lofi.max_hp * lofi.tuning.kill_heal)
 	_check(lofi.hp == mini(hurt_hp + for_kill + ceili(lofi.max_hp * surv.heal_per_wave / 100.0), lofi.max_hp), "a cleared wave gives him a little health back (%d)" % lofi.hp)
 	_check(surv.wave == 2, "and the next wave starts")
+	# it is a big place, but nobody waits long for them: how soon after "Wave N" does the first one crouch to leap at somebody who only stands there?
+	var soon := []
+	lofi.invincible = true
+	for where: Vector2 in [surv.start, Vector2(22900, -4500), Vector2(21400, -4020), Vector2(24500, -4900), Vector2(23300, -3720)]:
+		for e in get_nodes_in_group("enemies"):
+			e.free()
+		surv._to_spawn.clear()
+		lofi.global_position = where
+		surv.room._refit_camera()
+		surv.wave = 0
+		surv._start_wave()
+		for i in 600:
+			await physics_frame
+			if get_nodes_in_group("enemies").any(func(e: Node) -> bool: return e is DireWolf and (e as DireWolf).state == DireWolf.S.WINDUP):
+				soon.append(snappedf(i / 60.0, 0.1))
+				break
+	_check(soon.size() == 5 and soon.max() < 4.0, "the first one is with him within four seconds, wherever he stands (%s)" % [soon])
+	root.size = window
 	lofi._invuln = 0.0
 	lofi.invincible = false
 	lofi.take_hit(999, lofi.global_position + Vector2(100, 0), Vector2.LEFT)
@@ -1732,15 +1817,15 @@ func _test_survival() -> void:
 	var told := ""
 	var grows := true
 	for n in range(1, 100):
-		grows = grows and many.call(n) <= 2 * n + 6 and many.call(n + 1) >= many.call(n) and Survival.tougher(n + 1) >= Survival.tougher(n) and Survival.harder(n + 1) >= Survival.harder(n)
+		grows = grows and many.call(n) <= 2 * n + 6 and many.call(n + 1) >= many.call(n) and Growth.foe_health("yeti", 8, n + 1) >= Growth.foe_health("yeti", 8, n) and Growth.foe_blow("yeti", 14, n + 1) >= Growth.foe_blow("yeti", 14, n)
 	for n in [1, 3, 5, 10, 15, 20]:
-		told += "  %d: %d of them, x%.2f, blows x%.2f" % [n, many.call(n), Survival.tougher(n), Survival.harder(n)]
-	_check(grows and many.call(1) == 1 and many.call(10) >= 10 and Survival.tougher(3) == 1.0 and Survival.tougher(10) > 1.8 and Survival.harder(10) > 1.6, "every wave is harder than the last (%s)" % told.strip_edges())
+		told += "  %d: %d of them, a yeti takes %d blows and gives %d" % [n, many.call(n), Growth.foe_health("yeti", 8, Survival.foe_level(n)), Growth.foe_blow("yeti", 14, Survival.foe_level(n))]
+	_check(grows and many.call(1) == 1 and many.call(10) >= 10 and Growth.foe_health("yeti", 8, 3) < 13 and Growth.foe_health("yeti", 8, 10) > 40 and Growth.foe_blow("yeti", 14, 10) > lofi.tuning.max_hp, "every wave is harder than the last, and at level 1 the tenth is out of reach (%s)" % told.strip_edges())
 	surv.over = false
 	surv.wave = 8                                       # (the tenth is the mammoth's)
 	surv._start_wave()
 	surv.over = true
-	_check(surv._hp_scale > 1.5 and surv._blow_scale > 1.4 and Survival.strength_of(surv._to_spawn) == Survival.who_comes(waves, 9).x * 2 + Survival.who_comes(waves, 9).y, "the ninth wave comes that way, as strong as it is written, whoever is in it (%s)" % [surv._to_spawn])
+	_check(Survival.strength_of(surv._to_spawn) == Survival.who_comes(waves, 9).x * 2 + Survival.who_comes(waves, 9).y, "the ninth wave comes that way, as strong as it is written, whoever is in it (%s)" % [surv._to_spawn])
 	surv.queue_free()
 
 
@@ -2224,6 +2309,10 @@ func _test_dagger_yeti() -> void:
 	_check(hits.has("cut") and hits.has("pounce"), "a Lofi who does nothing gets cut and stabbed: %s" % [hits])
 	_check(steps >= 4, "he flash steps in and away (%d times)" % steps)
 	# step aside when the portal opens
+	for i in 240:                                            # (he may be in the middle of another one)
+		if y.get("_gone") < 0.0 and y.state == YetiMob.S.STALK:
+			break
+		await physics_frame
 	lofi.hp = lofi.max_hp
 	y._go(YetiMob.S.STALK)
 	y._cool = 0.0
@@ -2236,14 +2325,18 @@ func _test_dagger_yeti() -> void:
 			break
 	_check(y.get("_out") and not y.hurtbox.monitorable, "while he is in between nothing can hit him")
 	await _frames(12)
-	Input.action_press("move_up")
+	var door := YetiMob._floor(y.global_position - lofi.global_position)
+	var aside := "move_up" if absf(door.x) > absf(door.y) else "move_right"      # (it opens behind his back, whichever way he looks: aside, not into it)
+	Input.action_press(aside)
+	lofi.cure()                                              # (of his poison)
+	lofi.hp = lofi.max_hp
 	var hurt := false
 	for i in 90:
 		await physics_frame
 		hurt = hurt or lofi.hp < lofi.max_hp
 		if y.state == YetiMob.S.STALK and y.get("_gone") < 0.0:
 			break
-	Input.action_release("move_up")
+	Input.action_release(aside)
 	_check(not hurt and y.view.visible, "run aside when it opens and he stabs the snow")
 	# caught in the middle of a dive, and gone while the portal is open
 	y._go(YetiMob.S.STALK)
@@ -2298,7 +2391,8 @@ func _test_new_yetis_on_the_road() -> void:
 		return
 	var guard: YetiMob = en.living[0]
 	var blade: YetiMob = en.living[1]
-	_check(guard.get("shield") == roundi(Growth.foe_health(9, 5) * Growth.ahead(5).x) and guard.get("shield") > 9 and blade.max_hp > 5 and blade.get("stab_damage") > 14, "stronger, like everyone at that level (shield %d, stab %d)" % [guard.get("shield"), blade.get("stab_damage")])
+	_check(guard.get("shield") == Growth.foe_health("shield", 9, 5) and guard.get("shield") > 9 and blade.max_hp > 5 and blade.get("stab_damage") > 14, "stronger, like everyone at that level (shield %d, stab %d)" % [guard.get("shield"), blade.get("stab_damage")])
+	_check(blade.max_hp * 3 < guard.max_hp + int(guard.get("shield")), "of the same level the assassin is by far the frailer one (%d against %d and %d)" % [blade.max_hp, guard.get("shield"), guard.max_hp])
 	guard.take_hit(1, lofi.global_position, Vector2.RIGHT)
 	await _frames(3)
 	_check(en.awake and guard.target == lofi and blade.target == lofi and guard.hp == guard.max_hp, "a blow on the shield wakes them, though it doesn't hurt him")
@@ -2317,7 +2411,7 @@ func _test_new_yetis_on_the_road() -> void:
 		await physics_frame
 	blade.take_hit(99, lofi.global_position, Vector2.RIGHT)
 	await _frames(10)
-	_check(en.cleared() and Growth.learned - learned == Growth.WORTH["shield"] + Growth.WORTH["dagger"], "beaten, they are worth %d points" % (Growth.learned - learned))
+	_check(en.cleared() and Growth.learned - learned == Growth.worth("shield", 5) + Growth.worth("dagger", 5) and Growth.worth("dagger", 5) > Growth.WORTH["dagger"], "beaten, they are worth %d points" % (Growth.learned - learned))
 	await _frames(240)
 	var kept := en.bodies()
 	en.reset()
@@ -2427,7 +2521,9 @@ func _test_hunters() -> void:
 	c.set("_spring_cool", 0.0)
 	c.set("_saw", false)
 	lofi._set_aim(Vector2.LEFT, true)
+	Input.action_press("move_left")                   # (with the stick let go the blow would be meant for him)
 	await _press_for("attack", 2)
+	Input.action_release("move_left")
 	await _frames(45)
 	var back := YetiMob._floor(c.global_position - lofi.global_position).length()
 	_check(back > 300.0 and c.hp == c.max_hp, "Lofi strikes, and he springs back (%d px away)" % back)
@@ -2439,7 +2535,7 @@ func _test_hunters() -> void:
 	c.set("_spring", -1.0)
 	c.stays = true
 	c.take_hit(1, lofi.global_position, Vector2.RIGHT)
-	_check(c.state == YetiMob.S.STAGGER and c.max_hp in range(3, 8), "a hit throws him off his balance; he can take %d" % c.max_hp)
+	_check(c.state == YetiMob.S.STAGGER and c.max_hp in range(5, 12), "a hit throws him off his balance; he can take %d" % c.max_hp)
 	await _frames(50)
 	var stood := c.global_position
 	c.take_hit(99, lofi.global_position, Vector2.RIGHT)
@@ -2570,7 +2666,7 @@ func _test_wildlife() -> void:
 	var mork := Growth.learned
 	e.take_hit(99, lofi.global_position, Vector2.RIGHT)
 	await _frames(150)
-	_check(is_instance_valid(e) and e.state == ELK.S.DEAD and not e.is_physics_processing() and not e.is_in_group("enemies") and Growth.learned == mork + 30, "beaten, it lies there, and he gets 30 mork")
+	_check(is_instance_valid(e) and e.state == ELK.S.DEAD and not e.is_physics_processing() and not e.is_in_group("enemies") and Growth.learned == mork + Growth.worth("elk", 4), "beaten, it lies there, and he gets %d mork" % Growth.worth("elk", 4))
 	w.again()
 	await _frames(20)
 	elks = (w.herds[0]["here"] as Dictionary).values()
@@ -3464,6 +3560,209 @@ func _on_floor(p: Vector2) -> bool:
 	return true
 
 
+func _test_kinds() -> void:
+	print("What a level makes of each kind, and of the gap to Lofi")
+	Growth.reset()
+	var body := {"wolf": 5, "dagger": 5, "yeti": 8, "shield": 16, "clubber": 5, "spearman": 4}
+	var hits := {"wolf": 12, "dagger": 14, "yeti": 14, "shield": 9, "clubber": 12, "spearman": 10}
+	var climbs := true
+	for k: String in body:
+		for lv in range(2, 30):
+			Growth.level = lv
+			climbs = climbs and Growth.foe_blow(k, hits[k], lv + 1) > Growth.foe_blow(k, hits[k], lv) and Growth.guard(k, lv + 1) > Growth.guard(k, lv) and Growth.poise(k, lv + 1) > Growth.poise(k, lv) \
+				and float(body[k]) * (1.0 + Growth.KINDS[k]["health"] * lv) > float(body[k]) * (1.0 + Growth.KINDS[k]["health"] * (lv - 1))
+	_check(climbs, "health, defence, blows and poise all grow with every level, for every kind")
+	Growth.level = 15
+	var of := {}
+	for k: String in body:
+		of[k] = Growth.foe_health(k, 1000, 15) / 1000.0
+	_check(of["dagger"] < of["spearman"] and of["spearman"] < of["wolf"] and of["wolf"] < of["clubber"] and of["clubber"] < of["yeti"] and of["yeti"] < of["shield"], "but not in the same way: the assassin the least, the shield yeti the most (%s)" % [of])
+	_check(Growth.foe_health("shield", 16, 15) > 5 * Growth.foe_health("dagger", 5, 15) and Growth.poise("dagger", 15) < 1.0 and Growth.poise("shield", 15) > 3.0, "at level 15 one takes %d blows, the other %d" % [Growth.foe_health("shield", 16, 15), Growth.foe_health("dagger", 5, 15)])
+	# the gap: a level 11 Lofi and a level 15 yeti
+	var fair := [Growth.foe_health("yeti", 8, 15), Growth.lofi_health(100) / float(Growth.foe_blow("yeti", 14, 15))]
+	Growth.level = 11
+	var above := [Growth.foe_health("yeti", 8, 15), Growth.lofi_health(100) / float(Growth.foe_blow("yeti", 14, 15)), Growth.lofi_health(100) / float(Growth.foe_blow("yeti", 22, 15))]
+	_check(above[0] > fair[0] * 1.5 and above[0] < 30 and above[1] < 3.2 and above[1] > 2.0 and above[2] < 2.0 and fair[1] > 5.5, "level 11 against a level 15 yeti: %d blows instead of %d, and he can take %.1f of its swings, not %.1f" % [above[0], fair[0], above[1], fair[1]])
+	Growth.level = 1
+	_check(Growth.foe_health("yeti", 8, 21) > 300 and Growth.foe_blow("wolf", 12, 21) > 1000 and Growth.foe_blow("dagger", 6, 11) > 70, "level 1 against level 21 is hopeless (%d blows, and one bite is the end)" % Growth.foe_health("yeti", 8, 21))
+	_check(Growth.gap(2) == 0 and Growth.gap(3) == 1 and Growth.gap(1) == 0 and Growth.blows("wolf", 2) < 1.0, "the first level above him doesn't count: nobody who learns the game meets it")
+	# what he reads on them
+	var y := Encounter.enemy("yeti", 21) as YetiMob
+	var z := Encounter.enemy("yeti", 1) as YetiMob
+	_check(Growth.shown(y) < 1.0 and is_equal_approx(Growth.shown(z), 10.0) and is_equal_approx(Growth.shown(), 10.0), "his ten points are ten on a level 1 yeti, and hardly one on a level 21 one (%.1f)" % Growth.shown(y))
+	Growth.level = 21
+	_check(Growth.shown(y) > 15.0, "when he has caught up they count again (%.1f)" % Growth.shown(y))
+	y.free()
+	z.free()
+	Growth.level = 1
+	_check(Growth.worth("yeti", 1) == 30 and Growth.worth("yeti", 9) > 60 and Growth.worth("mammoth", 15) == 200 and Growth.worth("fox") == 20, "a stronger one is worth more mork (%d at level 9)" % Growth.worth("yeti", 9))
+	Growth.reset()
+
+
+## Poise: the stronger somebody is, the more of Lofi's blows he takes without flinching, and the weaker Lofi is, the more of them it needs.
+func _test_poise() -> void:
+	print("Poise")
+	var lofi := await _bare_ground(6)
+	var count := func(kind: String, foe: int, his: int) -> int:         # how many light blows until this one flinches
+		Growth.level = his
+		var e := Encounter.enemy(kind, foe)
+		e.set("max_hp", 500)
+		e.position = Vector2(400, 0)
+		_world.add_child(e)
+		e.set("target", null)
+		e.set("grit", 99)
+		await _frames(35)
+		var n := 0
+		for i in 14:
+			n += 1
+			e.call("take_hit", 1, lofi.global_position, Vector2.RIGHT)
+			if int(e.get("state")) == (DireWolf.S.STAGGER if e is DireWolf else YetiMob.S.STAGGER):
+				break
+			await _frames(6)
+		e.queue_free()
+		await _frames(2)
+		return n
+	var early: int = await count.call("yeti", 2, 1)
+	var same: int = await count.call("yeti", 10, 10)
+	var above: int = await count.call("yeti", 15, 11)
+	var far: int = await count.call("yeti", 21, 1)
+	_check(early == 1 and same == 2 and above == 3 and far > 7, "a tusk yeti flinches at the first blow at level 2, at the second at Lofi's own level, at the third four levels above him, at the %dth twenty above (%s)" % [far, [early, same, above]])
+	var wolf: int = await count.call("wolf", 15, 11)
+	var blade: int = await count.call("dagger", 15, 11)
+	var club: int = await count.call("clubber", 15, 11)
+	_check(blade == 1 and wolf == 2 and club == 3, "at that same level an assassin still flinches at every blow, a wolf at the second, the human with the club at the third (%d, %d, %d)" % [blade, wolf, club])
+	Growth.level = 11
+	var y := Encounter.enemy("yeti", 15) as YetiMob
+	y.position = Vector2(400, 0)
+	_world.add_child(y)
+	y.target = null
+	await _frames(35)
+	y.take_hit(3, lofi.global_position, Vector2.RIGHT)
+	_check(y.state == YetiMob.S.STAGGER, "the slam throws him back at once")
+	await _frames(120)
+	y.take_hit(1, lofi.global_position, Vector2.RIGHT)
+	y.take_hit(1, lofi.global_position, Vector2.RIGHT)
+	var stood := y.state != YetiMob.S.STAGGER
+	await _frames(100)
+	y.take_hit(1, lofi.global_position, Vector2.RIGHT)
+	_check(stood and y.state != YetiMob.S.STAGGER, "after a pause he stands as steady as before")
+	Growth.reset()
+
+
+func _test_poison() -> void:
+	print("The assassin's poison")
+	Growth.reset()
+	var lofi := await _bare_ground(3)
+	await _frames(5)
+	lofi.hp = 100
+	var blade := Encounter.enemy("dagger", 6) as YetiMob
+	blade.position = Vector2(330, 0)
+	blade.target = lofi
+	_world.add_child(blade)
+	var struck := false
+	for i in 1500:
+		await physics_frame
+		if lofi.hp < 100:
+			struck = true
+			break
+	_check(struck and lofi.is_poisoned() and lofi._venom_bite == 2 and blade.get("venom") == Growth.venom(6), "his blades leave poison in Lofi, at level 6 two points of it")
+	blade.queue_free()
+	_check([1, 4, 5, 9, 21].map(func(l: int) -> int: return Growth.venom(l)) == [1, 1, 2, 3, 6], "one health a second at first, one more with every four levels")
+	lofi.revive(Vector2.ZERO)
+	_check(not lofi.is_poisoned() and lofi.hp == lofi.max_hp, "waking up at a fire he has none of it in him")
+	await _frames(20)
+	lofi._invuln = 0.0
+	lofi.poison(2)
+	var lost := []
+	for s in 12:
+		await _frames(60)
+		lost.append(lofi.max_hp - lofi.hp)
+	_check(lost == [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 20, 20] and not lofi.is_poisoned(), "for ten seconds it takes its share every second, then it is over (%s)" % [lost])
+	lofi.poison(1)
+	await _frames(150)
+	lofi.poison(3)
+	lofi.poison(1)
+	_check(lofi._venom_bite == 3 and is_equal_approx(lofi._venom, Lofi.VENOM_FOR), "another cut starts the time again, and the stronger poison counts")
+	Input.action_press("move_right")
+	await _frames(70)
+	_check(lofi.velocity.length() > 300.0 and lofi.state == Lofi.State.RUN and lofi._invuln <= 0.0 and lofi.calm == 0.0, "it doesn't stop him, but nothing heals by itself meanwhile")
+	Input.action_release("move_right")
+	Lofi.flasks_full = 2
+	lofi.fill_flasks()
+	lofi.hp = 40
+	await _press_for("flask", 2)
+	await _frames(int(lofi.tuning.flask_sip * 60) + 6)
+	_check(not lofi.is_poisoned() and lofi.flasks == 1, "a flask washes it out")
+	Lofi.flasks_full = 0
+	await _frames(80)
+	lofi.hp = 2
+	lofi.poison(2)
+	await _frames(64)
+	_check(lofi.state == Lofi.State.DEAD and lofi.hp == 0, "and it can be the end of him")
+	Engine.time_scale = 1.0
+
+
+func _test_stamina() -> void:
+	print("Stamina")
+	var lofi := await _setup()
+	var t := lofi.tuning
+	await _frames(20)
+	_check(lofi.stamina == t.stamina, "he begins with all of it")
+	Input.action_press("move_right")
+	await _frames(60)
+	_check(lofi.stamina == t.stamina, "running costs nothing")
+	Input.action_press("sprint")
+	await _frames(60)
+	var after := lofi.stamina
+	_check(lofi.sprinting and absf(t.stamina - after - t.sprint_stamina) < 1.0, "a second of sprinting takes %d of it" % roundi(t.stamina - after))
+	var frames := 60
+	while lofi.sprinting and frames < 900:
+		frames += 1
+		await physics_frame
+	await _frames(25)
+	_check(frames > 380 and frames < 480 and lofi.winded and absf(lofi.velocity.length() - t.run_speed) < 8.0, "after %.1f s he is out of breath and only runs, though the button is still held" % (frames / 60.0))
+	await _frames(70)
+	_check(not lofi.sprinting and lofi.stamina > t.stamina_again, "it comes back while he runs, but he doesn't start again by himself yet (%d)" % roundi(lofi.stamina))
+	Input.action_release("sprint")
+	await _frames(3)
+	Input.action_press("sprint")
+	await _frames(4)
+	_check(lofi.sprinting, "let go and pressed again: he sprints")
+	_release_all()
+	# back again, a moment later
+	lofi.stamina = 0.0
+	lofi._stamina_wait = t.stamina_wait
+	await _frames(int(t.stamina_wait * 60) - 3)
+	_check(lofi.stamina == 0.0, "for a moment nothing comes back")
+	var till := 0
+	while lofi.stamina < t.stamina and till < 600:
+		till += 1
+		await physics_frame
+	_check(till > 120 and till < 200, "then all of it in %.1f s" % (till / 60.0))
+	# rolls and flash steps
+	if lofi.can_roll():
+		lofi._start_roll(Vector2.RIGHT)
+		_check(is_equal_approx(lofi.stamina, t.stamina - t.roll_stamina), "a roll takes %d" % t.roll_stamina)
+		await _frames(60)
+	lofi.stamina = t.stamina
+	await _press_for("flash_step", 2)
+	_check(lofi.stamina < t.stamina - t.flash_stamina + 1.0 and lofi.state == Lofi.State.FLASH_STEP, "a flash step takes one part of the bar")
+	await _frames(60)
+	lofi.stamina = 5.0
+	lofi._stamina_wait = 1.0
+	await _press_for("flash_step", 2)
+	_check(lofi.state != Lofi.State.FLASH_STEP and lofi.refused > 0.0, "without enough of it nothing happens, and the bar says why")
+	if lofi.can_roll():
+		await _press_for("roll", 2)
+		_check(lofi.state != Lofi.State.ROLL, "nor does he roll")
+	lofi.stamina = 5.0
+	lofi._stamina_wait = 9.0
+	await _press_for("attack", 2)
+	await _frames(20)
+	_check(lofi.state == Lofi.State.ATTACK and lofi.stamina == 5.0, "his blade costs nothing")
+	await _frames(60)
+
+
 ## In the stronger places nobody can be kept flinching by hammering one button (24 Dec: robots that never dodged came through the whole trail like that).
 func _test_grit() -> void:
 	print("Enemies that have had enough")
@@ -3521,24 +3820,16 @@ func _test_grit() -> void:
 func _test_growth() -> void:
 	print("Growth: Lofi's level and the enemies'")
 	Growth.reset()
-	_check(Growth.lofi_health(100) == 100 and Growth.foe_health(8, 1) < 8 and Growth.foe_blow(12, 1) < 9, "at level 1 he is as tuned, and the first enemies are weaker (somebody who has never played must be able to win)")
-	_check(Growth.foe_blow(12, 1) < Growth.foe_blow(12, 2) and Growth.foe_blow(12, 2) < 12 and Growth.foe_blow(12, 3) >= 12 and Growth.foe_health(8, 3) >= 8, "from level 3 on they are what they should be")
+	_check(Growth.lofi_health(100) == 100 and Growth.foe_health("yeti", 8, 1) < 8 and Growth.foe_blow("wolf", 12, 1) < 9, "at level 1 he is as tuned, and the first enemies are weaker (somebody who has never played must be able to win)")
+	_check(Growth.foe_blow("wolf", 12, 1) < Growth.foe_blow("wolf", 12, 2) and Growth.foe_blow("wolf", 12, 2) < 12 and Growth.foe_blow("wolf", 12, 3) >= 12 and Growth.foe_health("yeti", 8, 3) >= 8, "from level 3 on they are what they should be")
 	for i in 3:
 		Growth.learn("wolf")
 	_check(Growth.level == 1 and Growth.learned == 45 and Growth.ready() and Growth.level_up() and Growth.level == 2 and Growth.learned == 0, "the three wolves of the woods are worth the mork for a level")
-	_check(not Growth.ready() and not Growth.level_up() and Growth.level == 2 and Growth.needed() == 65, "the next one costs more, and without the mork there is none")
+	_check(not Growth.ready() and not Growth.level_up() and Growth.level == 2 and Growth.needed() == 55, "the next one costs more, and without the mork there is none")
 	Growth.level = 10
-	_check(Growth.lofi_health(100) > 180 and Growth.foe_blow(12, Growth.foe_level(1)) > 18, "at level 10 he has far more health, and the same wolf bites much harder")
-	# a place far above him: it hurts until he has caught up, but no single blow is ever the end
-	Growth.level = 1
-	var far := Growth.ahead(10)
-	var worst := roundi(Growth.foe_blow(22, 10) * far.y)
-	_check(Growth.ahead(2) == Vector2.ONE and far.x > 1.5 and far.y > 1.9 and far == Growth.ahead(20) and worst > 60 and worst < 90, "too weak for a place, its enemies last longer and hit harder, up to %d of his 100 health with one blow" % worst)
-	Growth.level = 9
-	_check(Growth.ahead(10) == Vector2.ONE and Growth.ahead(4) == Vector2.ONE, "and nothing of it is left when he has caught up")
-	Growth.level = 10
-	_check(Growth.foe_health(8, Growth.foe_level(1)) >= 7 and Growth.foe_health(8, 14) > Growth.foe_health(8, 10), "his enemies keep up with him, and a harder place is harder still")
-	_check(Growth.foe_level(14) == 14 and Growth.foe_level(3) == 10, "a place he comes to too early is stronger than he is")
+	_check(Growth.lofi_health(100) > 180 and Growth.foe_blow("wolf", 12, Growth.foe_level(1)) > 18, "at level 10 he has far more health, and the same wolf bites much harder")
+	_check(Growth.foe_level(14) == 14 and Growth.foe_level(3) == 7 and Growth.foe_health("yeti", 8, 14) > Growth.foe_health("yeti", 8, 10), "a place he comes to too early is stronger than he is, and one he has outgrown stays three levels behind him")
+	_check(Growth.foe_health("yeti", 8, 7) < Growth.foe_health("yeti", 8, 10) and Growth.lofi_health(100) / float(Growth.foe_blow("yeti", 14, 7)) > Growth.lofi_health(100) / float(Growth.foe_blow("yeti", 14, 10)) + 1.0, "there he feels that he has become stronger")
 	var few := []
 	for l in [1, 4, 5, 9, 30]:
 		Growth.level = l
@@ -3607,7 +3898,7 @@ func _test_encounters() -> void:
 	await _frames(20)
 	var sizes := _story().encounters.slice(0, 3).map(func(e: Encounter) -> int: return e.members().size())
 	_check(sizes == [1, 1, 1], "the pass has three wolves, each by itself (%s)" % [sizes])
-	_check(Growth.foe_health(5, 1) == 4 and Growth.foe_blow(12, 1) == 7 and Growth.foe_blow(12, 3) == 14, "the first wolves are weaker, from level 3 on they are themselves")
+	_check(Growth.foe_health("wolf", 5, 1) == 4 and Growth.foe_blow("wolf", 12, 1) == 7 and Growth.foe_blow("wolf", 12, 3) > 14, "the first wolves are weaker, from level 3 on they are themselves")
 	_check(pass_.living.size() == 1 and not pass_.awake, "the first stands at the forest's mouth while he is still far off in the snowfield")
 	var before := pass_.living[0].global_position
 	await _frames(60)
@@ -3655,7 +3946,7 @@ func _test_encounters() -> void:
 	_story().everyone_back()
 	await _frames(10)
 	_check(pass_.living.size() == 2, "at level 7 there are two of them")
-	_check(pass_.living.all(func(w: Node2D) -> bool: return int(w.get("bite_damage")) > 12 and float(w.get("nerve")) > 1.3), "who bite harder and dare more")
+	_check(pass_.living.all(func(w: Node2D) -> bool: return int(w.get("bite_damage")) > 12 and float(w.get("nerve")) > 1.05), "who bite harder and dare more")
 	Growth.reset()
 
 
@@ -3829,25 +4120,33 @@ func _test_flask() -> void:
 	_check(Lofi.flasks_full == 2 and lofi.flasks == 2, "he carries two")
 	await press.call("flask")
 	await _frames(40)
-	_check(lofi.flasks == 2 and lofi.state != Lofi.State.DRINK, "unhurt he doesn't touch them")
+	_check(lofi.flasks == 2 and not lofi.drinking, "unhurt he doesn't touch them")
 	lofi.hp = 30
 	Input.action_press("move_right")
-	await _frames(12)
-	Input.action_release("move_right")
+	await _frames(40)
+	var pace := lofi.velocity.length()
+	var from := lofi.global_position
 	await press.call("flask")
-	_check(lofi.state == Lofi.State.DRINK and lofi.flasks == 2 and lofi.hp == 30, "hurt: he stops to drink, and it takes a moment")
-	await _frames(int(lofi.tuning.flask_sip * 60) + 6)
+	_check(lofi.drinking and lofi.flasks == 2 and lofi.hp == 30, "hurt: he drinks, and it takes a moment")
+	var slowest := INF
+	for i in int(lofi.tuning.flask_sip * 60) + 6:
+		await physics_frame
+		slowest = minf(slowest, lofi.velocity.length())
 	var part := lofi.hp
 	_check(lofi.flasks == 1 and part > 30 and part < 75 and lofi.aura.shine() > 0.2, "then it goes into his health, in the green light (%d)" % part)
-	await _frames(60)
-	_check(lofi.hp == 75 and lofi.state == Lofi.State.IDLE and lofi.velocity.length() < 5.0, "almost half of it: 30 and 45 make %d" % lofi.hp)
+	await _frames(30)
+	_check(pace > lofi.tuning.run_speed * 0.9 and slowest > pace * 0.97 and lofi.state == Lofi.State.RUN and lofi._anim_name == "run" and lofi.global_position.x - from.x > pace * 0.8,
+		"and all the while he runs on, as fast as before (%d of %d px a second at the slowest, %d px further)" % [slowest, pace, lofi.global_position.x - from.x])
+	Input.action_release("move_right")
+	await _frames(110)
+	_check(lofi.hp == 75 and lofi.state == Lofi.State.IDLE and lofi.velocity.length() < 5.0, "almost half of it: 30 and 45 make %d (%s, %s, %s)" % [lofi.hp, lofi.state, lofi.velocity, lofi._anim_name])
 	# a blow before he has drunk
 	lofi.hp = 40
 	await press.call("flask")
 	await _frames(8)
 	lofi.take_hit(10, lofi.global_position + Vector2(40, 0), Vector2.LEFT)
 	await _frames(70)
-	_check(lofi.flasks == 1 and lofi.hp == 30 and lofi.state != Lofi.State.DRINK, "hit before he has drunk: nothing gained, nothing lost (%d)" % lofi.hp)
+	_check(lofi.flasks == 1 and lofi.hp == 30 and not lofi.drinking, "hit before he has drunk: nothing gained, nothing lost (%d)" % lofi.hp)
 	# a roll out of it
 	await _frames(40)
 	await press.call("flask")
@@ -3859,12 +4158,20 @@ func _test_flask() -> void:
 	# in the middle of a blow
 	await press.call("attack")
 	await press.call("flask")
-	_check(lofi.state == Lofi.State.ATTACK, "in the middle of a strike he finishes it first")
+	_check(lofi.state == Lofi.State.ATTACK and not lofi.drinking, "in the middle of a strike he finishes it first")
 	for i in 60:
-		if lofi.state == Lofi.State.DRINK:
+		if lofi.drinking:
 			break
 		await physics_frame
-	_check(lofi.state == Lofi.State.DRINK, "and drinks straight after it")
+	_check(lofi.drinking, "and drinks straight after it")
+	await press.call("attack")
+	_check(lofi.drinking and lofi.state != Lofi.State.ATTACK, "a strike has to wait until he has drunk")
+	await press.call("flask")
+	for i in 30:
+		if lofi.state == Lofi.State.ATTACK:
+			break
+		await physics_frame
+	_check(lofi.state == Lofi.State.ATTACK and lofi.flasks == 0, "then it comes by itself")
 	await _frames(80)
 	_check(lofi.flasks == 0 and lofi.hp >= 75 and lofi.hp < 80, "the second one (%d; his wounds also close by themselves)" % lofi.hp)
 	lofi.hp = 20
@@ -4018,7 +4325,7 @@ func _test_hunt() -> void:
 	var story := hunt.story
 	var lofi := hunt.lofi
 	lofi.mouse_enabled = false
-	_check(hunt._on and PlayCount.told == told + 1, "it counts as a run, like the waves in the yard")
+	_check(hunt._on and PlayCount.told == told + 1, "it counts as a run, like the waves in the canyon")
 	_check(story != null and story.encounters.is_empty() and story.boss == null and story.get_node_or_null("FirstSteps") == null and story.world.find_children("*", "BossGate", true, false).is_empty(), "the land is there without its enemies, the mammoth and the lessons")
 	_check(Growth.level == 3 and Progress.owned.has("vine") and lofi.max_hp == Growth.lofi_health(100) and lofi.hp == lofi.max_hp and Lofi.flasks_full == 2, "his level, what he has bought and his flasks count")
 	_check(not Progress.lit.has("camp") and not story.fires["camp"].lit and not story.can_save(), "its fires are cold, and nothing can be saved")
@@ -4046,10 +4353,10 @@ func _test_hunt() -> void:
 		most = maxi(most, hunt.alive().size())
 		for e: Node in hunt.alive():
 			came[e.get_instance_id()] = true
-	_check(came.size() >= 2 and most <= Hunt.most(hunt.t) + 2 and hunt.alive().all(func(e: Node) -> bool: return e.get("target") == lofi), "they come for him, never too many at once (%d so far, %d at once)" % [came.size(), most])
+	_check(came.size() >= 2 and most <= Hunt.most(hunt.wave()) + 2 and hunt.alive().all(func(e: Node) -> bool: return e.get("target") == lofi), "they come for him, never too many at once (%d so far, %d at once)" % [came.size(), most])
 	var near := hunt.alive().filter(func(e: Node2D) -> bool: return e.global_position.distance_to(lofi.global_position) < 700.0)
 	_check(near.size() >= 1 and hunt.close_by(), "and find him (%d close by)" % near.size())
-	_check(hunt.room.hud.objective.begins_with("Hunted for 0:"), "his time runs (%s)" % hunt.room.hud.objective)
+	_check(hunt.room.hud.objective.begins_with("Wave 1   0:"), "the wave and his time stand under the map (%s)" % hunt.room.hud.objective)
 	var foes: Array = hunt.alive().duplicate()
 	for e: Node2D in foes:
 		e.call("take_hit", 99, lofi.global_position, Vector2.RIGHT)
@@ -4057,20 +4364,35 @@ func _test_hunt() -> void:
 			e.call("take_hit", 99, lofi.global_position, Vector2.RIGHT)
 	await _frames(5)
 	_check(hunt.kills >= 1 and Growth.learned == 0, "whoever he beats counts, but there is no mork in it (%d)" % hunt.kills)
-	_check(Hunt.most(0.0) == 3 and Hunt.most(200.0) > 5 and Hunt.most(9999.0) == 8, "more and more at once, eight at most")
+	_check(Hunt.most(1) == 3 and Hunt.most(8) > 5 and Hunt.most(99) == 8, "more and more at once, eight at most")
+	_check(Hunt.PARTIES.all(func(p: Array) -> bool: return int(p[0]) >= 1 and int(p[0]) <= 15), "every party has its first wave")
 	var was := hunt.foe()
 	hunt.t += 200.0
-	_check(hunt.foe() >= was + 4, "and stronger ones")
+	_check(hunt.foe() >= was + 6, "and stronger ones")
+	var at_three := hunt.foe()
+	Growth.level = 12
+	_check(hunt.foe() == at_three and at_three == 1 + floori(hunt.t / Hunt.WAVE) and at_three == hunt.wave(), "they climb from level 1 whatever his own is, so his level carries him further (%d by now)" % at_three)
+	Growth.level = 3
 	# a fire
 	lofi.hp = 10
 	lofi.flasks = 0
 	var fire: SaveFire = story.fires["valley"]
+	_check(hunt.cold().size() == 3 and hunt.fires_left() == "3 fires left", "there are three cold fires out there")
 	fire.kindle()
 	await _frames(2)
 	_check(lofi.flasks == 2 and lofi.hp >= 10 + int(lofi.max_hp * 0.4), "a fire he lights gives him health and full flasks (%d)" % lofi.hp)
-	hunt.t += Hunt.FIRE_AGAIN + 1.0
-	await _frames(3)
-	_check(not fire.lit and fire.spot.word == "Light the fire", "after a while it is cold again")
+	_check(fire.lit and fire.spent and fire.spot == null and hunt.fires_left() == "2 fires left" and hunt.room.hud.objective.ends_with("2 fires left"), "it burns, but there is nothing more to be had from it (%s)" % hunt.room.hud.objective)
+	fire.go_out()
+	lofi.hp = 10
+	lofi.flasks = 0
+	fire.kindle()
+	fire.kindle()
+	await _frames(2)
+	_check(not fire.lit and lofi.hp < 20 and lofi.flasks == 0, "burnt down it is cold for good: nobody lights it again")
+	story.fires["camp"].kindle()
+	story.fires["snowfield"].kindle()
+	await _frames(2)
+	_check(hunt.cold().is_empty() and hunt.fires_left() == "No fires left", "and when all of them have burnt there is no more help")
 	# the village
 	var space := lofi.get_world_2d().direct_space_state
 	_check(not Ground.clear_way(space, Vector2(5230, 1610), Vector2(4700, 1610)), "the village's street is barred")
@@ -4094,6 +4416,165 @@ func _test_hunt() -> void:
 	await process_frame
 	_world = null
 	_check(not Progress.locked and not Story.hunting, "afterwards the story is the story again")
+	Progress.forget()
+
+
+func _test_hunt_giants() -> void:
+	print("Mammoths in the hunt")
+	_release_all()
+	Growth.reset()
+	Progress.file = "user://test_progress_%d.json" % OS.get_process_id()
+	Progress.forget()
+	if _world:
+		_world.queue_free()
+		await process_frame
+		await process_frame
+	_world = Node2D.new()
+	root.add_child(_world)
+	Hunt.from_wave = 14
+	var hunt := Hunt.new()
+	_world.add_child(hunt)
+	await _frames(10)
+	Hunt.from_wave = 1
+	var lofi := hunt.lofi
+	lofi.mouse_enabled = false
+	var hold := [-1.0]                                               # (the wave stands still while something is looked at)
+	var safe := func() -> void:
+		lofi.invincible = true                                       # (whoever has been in the lake is not any more: so every step anew)
+		if hold[0] >= 0.0:
+			hunt.t = hold[0]
+	physics_frame.connect(safe)
+	_check([14, 15, 16, 17, 19, 21, 60].map(func(n: int) -> int: return Hunt.giants(n)) == [0, 1, 1, 2, 3, 4, 4], "none before wave 15, then one, and every second wave one more, four at the most")
+	# their ground
+	var open := Ways.field_at(Vector2(15400, 640))
+	var wide := Ways.wide_spots(open)
+	_check(open > 0 and Ways.field_at(Vector2(14000, -2010)) == open and Ways.fields().size() >= 3 and wide.size() > 1500, "the whole open land hangs together for them (%d places to turn round)" % wide.size())
+	var odd := wide.filter(func(p: Vector2) -> bool: return not (_on_floor(p) or _on_floor(p + Vector2(0.37, 0.21))) or Encounter.VILLAGE.has_point(p))      # (a spot exactly level with a corner of a wall fools the engine's own check)
+	_check(odd.is_empty(), "none of it in the rocks or in the village (%s: %s)" % [odd.slice(0, 6), _world.get_child(0).find_child("Walls", true, false).get_children().filter(func(c: Node) -> bool: return not odd.is_empty() and c is CollisionPolygon2D and Geometry2D.is_point_in_polygon(odd[0], (c as CollisionPolygon2D).polygon)).map(func(c: Node) -> String: return c.name)])
+	_check(Ways.field_at(Vector2(8400, 960)) == 0 and Ways.room_near(Vector2(8400, 960)).is_finite(), "the forest path is too narrow for them")
+	# the first one
+	var at := Vector2(14000, -2010)
+	lofi.global_position = at
+	hunt._gap = 9999.0
+	hunt._line.clear()
+	await _frames(120)
+	_check(hunt.wave() == 14 and hunt.the_giants().is_empty() and hunt._asked, "in wave 14 none is there, but its drawings are on the way")
+	hold[0] = 14.0 * Hunt.WAVE + 0.1
+	await _frames(40)
+	var up := hunt.the_giants()
+	_check(up.size() == 1, "wave 15: the first mammoth")
+	if up.is_empty():
+		return
+	var m: Mammoth = up[0]
+	_check((absf(m.global_position.x - at.x) > 1100.0 or absf(m.global_position.y - at.y) > 800.0) and Ways.field_at(m.global_position) == open and m.get_meta("level") == 15 and hunt.room.hud._feed.any(func(f: Dictionary) -> bool: return str(f["text"]).contains("mammoth")), "out of his sight, on its ground, as strong as the wave, and he is told")
+	# it finds its way to him, wherever he goes
+	var off := 0
+	var ways := []
+	for pair: Array in [[Vector2(12500, -3900), Vector2(14400, -2500)], [Vector2(17600, -4200), Vector2(17300, -2300)], [Vector2(12300, -300), Vector2(17300, 900)], [Vector2(17900, 500), Vector2(14000, -2010)], [Vector2(16700, -2300), Vector2(17500, 900)], [Vector2(13500, -1500), Vector2(12100, -3000)]]:
+		m.global_position = Ways.room_near(pair[0], open)
+		m.hp = m.max_hp
+		m._go(Mammoth.S.STALK)
+		m.face(m.global_position - (pair[1] as Vector2))            # (it looks away from him: it has to turn round)
+		lofi.global_position = Ways.free_near(pair[1])
+		var long: float = hunt.herd.left(m, lofi.global_position)
+		var took := -1.0
+		for i in 60 * 22:
+			hunt._behind.clear()                                     # (it has to come on its own feet)
+			await physics_frame
+			off += int(Ways.field_at(m.global_position) == 0)
+			if m._to().length() < 1100.0 and m._free_way():
+				took = i / 60.0
+				break
+		ways.append([roundi(long), snappedf(took, 0.1)])
+	_check(ways.all(func(w: Array) -> bool: return float(w[1]) >= 0.0), "from anywhere it comes round the rocks to him ([floor px, seconds] %s)" % [ways])
+	var struck := false
+	for i in 60 * 14:
+		await physics_frame
+		off += int(Ways.field_at(m.global_position) == 0)
+		struck = struck or m.state in [Mammoth.S.TUSK, Mammoth.S.CHARGE, Mammoth.S.TOSS, Mammoth.S.STOMP]
+	_check(struck and off == 0, "there it strikes, and it never stands in the rocks (%d steps)" % off)
+	_check(hunt.room.wide < 0.9 and hunt.room.get_node("FoeTags").tag(m)["bar"], "the camera sits further back, and its health stands over it (%s, %s, %s, %s, over %s)" % [hunt.room.wide, hunt.room.get_node("FoeTags").tag(m), m._to().length(), hunt._on, hunt.over])
+	# he gets away
+	var hurt := m.hp - 7
+	m.hp = hurt
+	m._go(Mammoth.S.STALK)
+	lofi.global_position = Vector2(5900, 1560)
+	await _frames(60 * 6)
+	_check(Ways.field_at(m.global_position) == hunt._his_field() and Ways.field_at(m.global_position) != open and m.hp == hurt, "he has got away to the snowfield: it picks up his trail there, as hurt as it was (%s in %d, his %d, state %d, lost %s, spot %s)" % [m.global_position, Ways.field_at(m.global_position), hunt._his_field(), m.state, hunt._behind, hunt.giant_spot()])
+	lofi.global_position = Vector2(8400, 960)
+	await _frames(60 * 3)
+	_check(is_instance_valid(m) and Ways.field_at(m.global_position) > 0, "into the forest it can't follow him")
+	lofi.global_position = Vector2(9065, 875)                        # (still in the forest, not far from where it ends)
+	m.global_position = Ways.room_near(lofi.global_position)
+	await _frames(20)
+	var waits := [Mammoth._floor(m.global_position - lofi.global_position).length(), hunt._giants_near]
+	lofi.global_position = at
+	m.global_position = Ways.room_near(at + Vector2(900, 100))
+	await _frames(20)
+	_check(waits[0] < 2000.0 and waits[1] == 0 and hunt._giants_near == 1, "one that waits at its edge doesn't keep the others away from him, one that can get at him does (%s, %d)" % [waits, hunt._giants_near])
+	# beaten, and more of them
+	lofi.global_position = at
+	await _frames(60 * 4)
+	var before := hunt.kills
+	m._go(Mammoth.S.STALK)
+	m.take_hit(9999, lofi.global_position, Vector2.RIGHT)
+	await _frames(4)
+	_check(hunt.kills == before + 1 and hunt.the_giants().is_empty() and Growth.learned == 0, "beaten it counts like the others")
+	hold[0] = 20.0 * Hunt.WAVE + 0.1
+	var seen := 0
+	var both := 0
+	var struck_at := {}
+	var was_in := {}
+	hunt._giant_t = 0.0
+	for i in 60 * 40:
+		if i % 60 == 0:
+			hunt._giant_t = minf(hunt._giant_t, 1.0)
+		await physics_frame
+		up = hunt.the_giants()
+		seen = maxi(seen, up.size())
+		both = maxi(both, up.filter(func(g: Mammoth) -> bool: return g.state in [Mammoth.S.TUSK, Mammoth.S.CHARGE, Mammoth.S.TOSS] or g.state == Mammoth.S.STOMP and not g._landed).size())
+		for g: Mammoth in up:
+			struck_at[g.state] = int(struck_at.get(g.state, 0)) + int(was_in.get(g, -1) != g.state)
+			was_in[g] = g.state
+	var blows: int = [Mammoth.S.TUSK, Mammoth.S.CHARGE, Mammoth.S.STOMP].reduce(func(n: int, s: int) -> int: return n + int(struck_at.get(s, 0)), 0)
+	_check(seen == 4 and both == 1 and blows >= 12, "wave 21: four of them, one blow at a time, but one after another (%d, %d, %d blows in 40 s)" % [seen, both, blows])
+	_check(up.all(func(g: Mammoth) -> bool: return up.all(func(o: Mammoth) -> bool: return o == g or Mammoth._floor(o.global_position - g.global_position).length() > 500.0)), "none of them stands in another")
+	var close := up.filter(func(g: Mammoth) -> bool: return g._to().length() < 1700.0).size()
+	_check(close >= 3, "they come up from different sides (%d close by)" % close)
+	# the lake: it walks over the ice, and goes in where that breaks under it
+	for g: Mammoth in up.slice(1):
+		hunt.herd.leave(g)
+		g.queue_free()
+	hunt._giant_t = 999.0
+	m = up[0]
+	lofi.global_position = Vector2(14700, 1390)
+	var lake: IcePatch = get_nodes_in_group("ice").filter(func(n: Node) -> bool: return n is IcePatch and (n as IcePatch).box.has_point(Vector2(14700, 900)))[0]
+	for i in 600:
+		if lake.is_ice(Vector2(14731, 892)):                        # (its picture has to come first)
+			break
+		await physics_frame
+	m.global_position = Vector2(14700, 900)
+	m._go(Mammoth.S.OPEN)
+	m._open_for = 30.0
+	await _frames(20)
+	_check(Ways.field_at(Vector2(14700, 900)) > 0, "the ice of the lake is ground for it")
+	before = hunt.kills
+	for i in 60 * 5:
+		if i % 10 == 0:
+			lake.storm(Vector2(14700, 900), 200.0)
+		if not is_instance_valid(m) or m.hp <= 0:
+			break
+		await physics_frame
+	_check(m.hp <= 0 and hunt.kills == before + 1 and lake.gone.size() > 0, "the ice breaks under it, and it goes in and counts as beaten")
+	_check(Ways.field_at(Vector2(14700, 900)) == 0 and Ways.big_way(Ways.room_near(Vector2(12300, -300), open), Ways.room_near(Vector2(17300, 900), open)).size() > 10, "open water is no ground any more, and the others find a way round it")
+	await _frames(60 * 6)
+	_check(not is_instance_valid(m), "and the lake keeps it")
+	physics_frame.disconnect(safe)
+	_world.queue_free()
+	await process_frame
+	await process_frame
+	_world = null
+	_check(Ways.field_at(Vector2(14700, 900)) > 0, "for the next hunt it is frozen over again")
 	Progress.forget()
 
 
@@ -4151,7 +4632,7 @@ func _test_map_and_profile() -> void:
 	Growth.level = 6
 	Progress.owned["vine"] = true
 	story.grow()
-	_check(value.call("Swing") == "15" and value.call("Slam") == "45" and value.call("Health") == "160 of 160" and value.call("Vines") == "3 x 15", "at level 6 all of it has grown")
+	_check(value.call("Swing") == "15" and value.call("Slam") == "45" and value.call("Health") == "160 of 160" and value.call("Vines") == "2 x 15", "at level 6 all of it has grown")
 	menu.close()
 	await _idle(2)
 	_check(not PauseMenu.is_open() and not paused and menu._map == null, "and back to the game")
@@ -4569,6 +5050,311 @@ func _test_saving() -> void:
 	Progress.forget()
 
 
+## A save has to survive every update. tests/old_saves/ holds a real save of every version since
+## 23 Dec, as the game of that day wrote it. Each is opened as it is, and once more with everything in it that a save of that day could hold.
+func _test_old_saves() -> void:
+	print("Saves of older versions")
+	_check(str(ProjectSettings.get_setting("application/config/name")) == "Lofi: Desolation of Snowmother" and not ProjectSettings.get_setting("application/config/use_custom_user_dir", false)
+		and Progress.FILE == "user://progress.json", "the browser's folder is called after the project: with another name every saved game would be gone")
+	_check([Hunt.BEST, FirstSteps.FILE, SurvivalTips.FILE, Music.KEEP, Sound.KEEP, HitNumber.KEEP, TouchLayout.FILE].all(func(f: String) -> bool: return f.trim_prefix("user://") in SaveLink.MORE), "and the smaller files are all among those that go along")
+	var lofi := await _on_road(Vector2(5900, 1560))
+	var story := _story()
+	var full := {"lit": ["snowfield", "camp"], "last_fire": "camp", "level": 7, "learned": 33, "fangs": 120, "owned": ["vine"], "sparred": 2, "opened": ["gate_ice"], "stones": ["village_street", "lake"],
+		"met": ["mammoth"], "done": {"mammoth": [21000.0, -5000.0, 1.0]}, "told": ["begun", "called", "training", "sent", "chief", "child", "merchant", "out"]}
+	var bad := []
+	var files := DirAccess.get_files_at("res://tests/old_saves")
+	for name in files:
+		var raw := FileAccess.get_file_as_string("res://tests/old_saves/" + name)
+		for rich in [false, true]:
+			var was := Progress.read(raw)
+			for k: String in full if rich else {}:
+				if was.has(k):                                    # (only what a save of that day had)
+					was[k] = full[k]
+			var f := FileAccess.open(Progress.file, FileAccess.WRITE)
+			f.store_string(JSON.stringify(was) if rich else raw)
+			f.close()
+			Progress.reset()
+			Growth.level = 1
+			lofi.global_position = Vector2(1500, 1700)
+			SaveLink.meet()
+			if not (Progress.has_save() and Progress.restore()):
+				bad.append(name + ": can't be read")
+				continue
+			story.carry_on()
+			await _frames(2)
+			var h: Dictionary = was["here"] if was.get("here") is Dictionary else {}
+			var spot: Vector2 = Vector2(h["at"][0], h["at"][1]) if h.has("at") else Vector2.INF
+			if spot.is_finite() and story.on_floor(spot) and lofi.global_position.distance_to(spot) > 8.0:
+				bad.append("%s: he stands at %s, not at %s" % [name, lofi.global_position, spot])
+			if not story.on_floor(lofi.global_position):
+				bad.append("%s: he stands in the rocks" % name)
+			for id: String in was["lit"]:
+				if story.fires.has(id) and not story.fires[id].lit:
+					bad.append("%s: the fire %s is out" % [name, id])
+			for who: String in h.get("beaten", {}):
+				for e in story.encounters:
+					if str(e.name) == who and e.beaten.is_empty() and not (h["beaten"][who] as Array).is_empty() and not h.has("hands"):
+						bad.append("%s: %s are back" % [name, who])
+			for e in story.encounters:
+				e.calm()                                          # (some of them were saved beside a wolf, and he can't be saved while it hunts him)
+			story.save_here()
+			var now := Progress.read(Progress.text())
+			if int(now.get("v", 0)) != Progress.VERSION or int(now.get("at", 0)) < 1_700_000_000_000:
+				bad.append("%s: written anew without its moment" % name)
+			for k: String in was:
+				var same := true
+				if k in ["here", "fangs", "v", "at"]:
+					continue
+				if was[k] is Array:
+					same = (was[k] as Array).all(func(x: Variant) -> bool: return (now[k] as Array).has(x))
+				elif was[k] is Dictionary:
+					same = (now[k] as Dictionary).keys() == (was[k] as Dictionary).keys()
+				elif k == "seen":
+					same = str(now[k]).length() >= str(was[k]).length()
+				else:
+					same = str(now[k]).trim_suffix(".0") == str(was[k]).trim_suffix(".0")
+				if not same:
+					bad.append("%s: %s was %s and is %s" % [name, k, str(was[k]).left(60), str(now.get(k)).left(60)])
+	_check(files.size() >= 9 and bad.is_empty(), "%d old saves, as they are and full of everything: all of them go on (%s)" % [files.size(), bad])
+	# after the boss the story goes on
+	_check(Progress.done.has("mammoth") and story.boss.beaten(), "the last of them had beaten the mammoth")
+	var strong := Growth.level
+	story.everyone_back()
+	await _frames(10)
+	var there := story.encounters.filter(func(e: Encounter) -> bool: return not e.cleared()).size()
+	Growth.learned = Growth.needed()
+	_check(there == story.encounters.size() and Growth.level_up() and Growth.level == strong + 1 and story.can_save() and not story.other_fires(story.fires["camp"]).is_empty(), "and he can go on: everyone is back after a rest, he gains levels and travels (%d places)" % there)
+	var odd := Progress.read(Progress.text())
+	odd["something new"] = {"from": "a later version"}
+	odd["here"] = "nonsense"
+	odd["level"] = 99
+	Progress.put(JSON.stringify(odd))
+	_check(Progress.restore() and Growth.level == Growth.TOP and Progress.here == {}, "and one with things in it that this version doesn't know")
+	Progress.forget()
+
+
+## The game saves by itself while he plays, and as he leaves the page.
+func _test_quiet_saves() -> void:
+	print("Quiet saves")
+	var lofi := await _on_road(Vector2(5700, 1500))
+	var story := _story()
+	story.encounters[0].wake = 0.0
+	story._keep_t = 0.0
+	await _frames(20)
+	_check(not Progress.has_save() and not story.keep_quietly(), "the village behind the main menu, or a place that is being tried out, is nobody's game")
+	Story.begin_anew(self)
+	Progress.told["called"] = true
+	story._keep_t = 0.0
+	await _frames(4)
+	_check(Progress.has_save() and story._keep_t > Story.KEEP_EVERY - 1.0, "once he plays it is saved by itself")
+	lofi.global_position = Vector2(6000, 1450)
+	_check(story.keep_quietly() and Progress.restore() and absf(float(Progress.here["at"][0]) - 6000.0) < 1.0, "and as he leaves the page, where he stands just then")
+	var before := Progress.text()
+	story.encounters[0].rouse()
+	story.encounters[0].living[0].global_position = lofi.global_position + Vector2(-500, 0)
+	_check(not story.keep_quietly() and Progress.text() == before, "not while he is hunted: closing the page is no way out of a fight")
+	story.encounters[0].calm()
+	var talk := DialogueBox.open(self, [{"name": "Chief", "text": "Lofi!"}])
+	_check(not story.keep_quietly(), "nor while somebody speaks to him")
+	talk.queue_free()
+	await _idle(3)
+	if story.boss and story.boss.gate:
+		lofi.global_position = story.boss.gate.inside
+		_check(not story.keep_quietly(), "nor in the mammoth's canyon: he would find himself at a fire")
+	lofi.global_position = Vector2(6000, 1450)
+	story.busy = true
+	_check(not story.keep_quietly(), "nor behind the dark")
+	story.busy = false
+	_check(story.keep_quietly(), "afterwards again")
+	Progress.forget()
+
+
+## The page, for the next two tests: it writes down what the game says to it, and answers what it is told to.
+class PretendPage extends RefCounted:
+	var given := []                                    # [everything, begun anew?]
+	var met := {}
+	var better := ""                                   # what meet() answers
+	var state := ""
+	var two := {}
+	var there := ""                                    # what "there" puts into the files
+	var chosen := ""
+	func keep(t: String, anew: bool) -> void:
+		given.append([JSON.parse_string(t), anew])
+	func meet(t: String) -> String:
+		met = JSON.parse_string(t)
+		return better
+	func look() -> String:
+		return state
+	func offer() -> String:
+		return JSON.stringify(two)
+	func choose(which: String) -> String:
+		chosen = which
+		state = ""
+		return there if which == "there" else ""
+	func server() -> String:
+		return "yes"
+	func whose() -> String:
+		return ""
+
+
+func _own_files(page: PretendPage) -> void:
+	Progress.file = "user://test_progress_%d.json" % OS.get_process_id()
+	SaveLink.folder = "user://test_copies_%d/" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(SaveLink.folder)
+	SaveLink.pretend = page
+	Progress.forget()
+
+
+func _no_own_files() -> void:
+	Progress.forget()
+	SaveLink.pretend = null
+	for n in DirAccess.get_files_at(SaveLink.folder):
+		DirAccess.remove_absolute(SaveLink.folder + n)
+	DirAccess.remove_absolute(SaveLink.folder)
+	SaveLink.folder = "user://"
+
+
+## The copies of the saved game in the browser and on the server (scripts/net/save_link.gd). What the page makes of them: web/tests/page_save.test.js.
+func _test_save_copies() -> void:
+	print("The saved game's copies")
+	var page := PretendPage.new()
+	_own_files(page)
+	var write := func(n: String, t: String) -> void:
+		var f := FileAccess.open(n, FileAccess.WRITE)
+		f.store_string(t)
+		f.close()
+	write.call(SaveLink.folder + "hunt.json", '{"time_ms":90000}')
+	Growth.level = 4
+	Progress.save()
+	Progress.save()
+	var texts := page.given.map(func(g: Array) -> Dictionary: return Progress.read(g[0]["game"]))
+	_check(page.given.size() == 2 and int(texts[0]["level"]) == 4 and page.given[0][0]["more"] == {"hunt.json": '{"time_ms":90000}'}, "every save is handed on, with the hunt and the rest")
+	_check(page.given[0][1] == true and page.given[1][1] == false, "the first one of a new game says so, the next ones don't")
+	_check(int(texts[1]["at"]) > int(texts[0]["at"]), "each is later than the one before, even within the same moment")
+	Progress.forget()
+	write.call(Progress.file, JSON.stringify(texts[1]))
+	_check(Progress.restore(), "whoever changes his mind and continues")
+	Progress.save()
+	_check(page.given[2][1] == false, "goes on with the old game")
+	# a file from before 25 Dec
+	write.call(Progress.file, '{"lit":["camp"],"last_fire":"camp","level":9.0,"learned":40.0}')
+	SaveLink.meet()
+	var now := Progress.read(Progress.text())
+	_check(int(now["at"]) > 1_700_000_000_000 and int(now["level"]) == 9 and now["lit"] == ["camp"] and Progress.read(page.met["game"]) == now, "an older save gets the moment of its file, and the page hears of it")
+	# a broken one, and one that is gone
+	write.call(Progress.file, '{"lit":["camp"],"level":')
+	_check(not Progress.has_save() and not Progress.restore(), "half a file is no saved game")
+	page.better = JSON.stringify({"game": '{"at":1766700000000,"level":6,"lit":["snowfield"],"last_fire":"snowfield"}', "more": {"hunt.json": '{"time_ms":120000}', "tips.json": '["roll"]', "other.exe": "x"}})
+	SaveLink.meet()
+	_check(Progress.restore() and Growth.level == 6 and Progress.last_fire == "snowfield", "the copy takes its place")
+	_check(FileAccess.get_file_as_string(SaveLink.folder + "hunt.json") == '{"time_ms":120000}' and FileAccess.file_exists(SaveLink.folder + "tips.json") and not FileAccess.file_exists(SaveLink.folder + "other.exe"), "with the rest, and nothing that isn't ours")
+	page.better = ""
+	SaveLink.off = true
+	Progress.save()
+	SaveLink.off = false
+	_check(page.given.size() == 3, "a place that is only tried out is never handed on")
+	Growth.level = 1
+	_no_own_files()
+
+
+## He has played on another device: the main menu.
+func _test_two_games() -> void:
+	print("A game from another device")
+	var page := PretendPage.new()
+	_own_files(page)
+	_release_all()
+	InputSetup.ensure()
+	InputDevice.reset()
+	if _world:
+		_world.queue_free()
+		await process_frame
+	_world = Node2D.new()
+	root.add_child(_world)
+	var words := func(t: TitleScreen) -> Array: return t.rows.map(func(r: Dictionary) -> String: return r["id"])
+	var game := func(level: int, mork: int) -> String: return JSON.stringify({"at": 1766700000000 + level, "level": level, "learned": mork, "last_fire": "camp", "lit": ["camp"]})
+	page.state = "take"
+	page.there = JSON.stringify({"game": game.call(12, 40), "more": {}})
+	var t := TitleScreen.open(self)
+	await process_frame
+	_check(words.call(t)[0] == "continue" and page.chosen == "there", "on a new device Continue is there from the start")
+	t.queue_free()
+	await _idle(2)
+	Progress.forget()
+	t = TitleScreen.open(self)
+	await _idle(2)
+	t._go_to(2)
+	page.state = "take"
+	await create_timer(0.5, true, false, true).timeout
+	_check(words.call(t)[0] == "continue" and t.focus == 0, "or a moment later, when he has signed in, and then it is the chosen one")
+	t._go_to(3)
+	page.state = "take"
+	await create_timer(0.5, true, false, true).timeout
+	_check(t.rows[t.focus]["id"] == "board", "a newer one for a game that was there already: what he had chosen stays chosen (%s)" % t.rows[t.focus]["id"])
+	# two games
+	page.two = {"here": {"all": {"game": game.call(3, 25), "more": {}}, "ago": 3.0 * 24 * 3600000}, "there": {"all": {"game": game.call(12, 340), "more": {}}, "ago": 40.0 * 60000}, "profile": true}
+	page.state = "ask"
+	await create_timer(0.5, true, false, true).timeout
+	var p := PauseMenu.trading as SavesPage
+	var list := p.items()
+	_check(PauseMenu.is_open() and t._busy() and list.map(func(r: Dictionary) -> String: return r["do"]) == ["there", "here", "later"], "two different games: he is asked, the one he played last stands first")
+	_check(list[0]["name"] == "Your profile" and list[0]["keys"] == ["~Level 12"] and str(list[0]["text"]).contains("340 mork. Played 40 minutes ago") and str(list[1]["text"]).contains("3 days ago"), "with their levels and when he played them (%s)" % list[0]["text"])
+	page.chosen = ""
+	await _pad(JOY_BUTTON_A)
+	_check(page.chosen == "" and str(p.items()[0]["name"]).begins_with("This one?"), "A asks once more")
+	await _pad(JOY_BUTTON_A)
+	await _idle(3)
+	_check(page.chosen == "there" and not PauseMenu.is_open() and paused and int(Progress.read(Progress.text())["level"]) == 12, "and takes it")
+	page.state = "ask"
+	await create_timer(0.6, true, false, true).timeout
+	_check(not PauseMenu.is_open(), "he is not asked twice in the same menu")
+	t.queue_free()
+	await _idle(2)
+	t = TitleScreen.open(self)
+	await _idle(4)
+	p = PauseMenu.trading as SavesPage
+	_check(PauseMenu.is_open() and p != null, "only when it opens again")
+	page.chosen = ""
+	p.focus = 2
+	p.activate()
+	await _idle(3)
+	_check(page.chosen == "" and not PauseMenu.is_open() and page.state == "ask", "Decide later leaves both as they are")
+	t.choose("continue")
+	_check(t.leaving and Growth.level == 12, "and he can play on with the one on this device")
+	# the page was left open and he has played on elsewhere
+	PauseMenu.ensure(self)
+	await _idle(2)
+	var pm := PauseMenu.instance()
+	var said := func() -> Array: return pm.items().map(func(r: Dictionary) -> String: return r["do"])
+	await create_timer(1.3, true, false, true).timeout
+	await _on_road(Vector2(6100, 1400))
+	Progress.file = "user://test_progress_%d.json" % OS.get_process_id()
+	page.state = ""
+	PauseMenu.open(self)
+	_check(not said.call().has("newer"), "nothing newer elsewhere, and the pause menu is as always")
+	page.state = "take"
+	var before := page.given.size()
+	_check(said.call().slice(0, 3) == ["resume", "newer", "save"], "a newer game from another device has a line of its own there (%s)" % [said.call()])
+	pm.focus = 1
+	pm.activate()
+	await _idle(2)
+	_check(TitleScreen.is_open(self) and page.given.size() == before, "it leads to the main menu, and nothing is saved on the way")
+	for n in root.get_children():
+		if n is TitleScreen:
+			for i in 600:
+				if not (n as TitleScreen).coming:
+					break
+				await process_frame
+			await _idle(3)
+			n.queue_free()
+	if current_scene:
+		current_scene.queue_free()
+	await _idle(2)
+	_check([SavesPage.ago(1000), SavesPage.ago(61.0 * 60000), SavesPage.ago(5.0 * 3600000), SavesPage.ago(30.0 * 3600000), SavesPage.ago(9e15)] == ["just now", "an hour ago", "5 hours ago", "yesterday", "some time ago"], "the times read well")
+	paused = false
+	Growth.level = 1
+	_no_own_files()
+
+
 func _test_fall() -> void:
 	print("Falling in the story")
 	var lofi := await _on_road(Vector2(8300, 700))
@@ -4649,6 +5435,29 @@ func _test_title() -> void:
 	await process_frame
 	var ids := t.rows.map(func(r: Dictionary) -> String: return r["id"])
 	_check(paused and ids == ["new", "survival", "board", "account", "settings"], "without a saved game it starts with New Game (%s)" % [ids])
+	# survival only after the story
+	_check(not Progress.finished() and t.rows[1]["shut"], "survival is shut until the story is finished")
+	t._go_to(1)
+	t.choose("survival")
+	_check(t.rows.size() == 5 and t.rows[0]["id"] == "new", "choosing it leads nowhere yet")
+	t._go_to(0)
+	Progress.done = {"mammoth": [22962.0, -4459.0, 2.85]}
+	Progress.save()
+	Progress.done = {}
+	t.fill()
+	_check(Progress.finished() and not t.rows.filter(func(r: Dictionary) -> bool: return r["id"] == "survival")[0]["shut"], "the mammoth is beaten: it opens")
+	Progress.forget()
+	t.fill()
+	_check(Progress.finished() and not t.rows[1]["shut"], "and stays open when he begins a new game")
+	t._go_to(1)
+	t.choose("survival")
+	_check(t.rows.map(func(r: Dictionary) -> String: return r["id"]) == ["canyon", "hunt", "back"], "with both kinds of it")
+	t.choose("back")
+	DirAccess.remove_absolute(FirstSteps.file)
+	Progress.open_to_all = true
+	_check(Progress.finished(), "whoever judges the game gets in with a link of their own")
+	Progress.open_to_all = false
+	t.fill()
 	Growth.level = 3
 	Progress.last_fire = "camp"
 	Progress.save()
@@ -4827,7 +5636,7 @@ func _test_vines() -> void:
 	_check(show.call() == 1 and world.get_children().filter(func(n: Node) -> bool: return n.get_script() == Vines.SHOW)[0].wraps.size() == 2, "and one can see them, tied round both")
 	await _frames(200)
 	_check(show.call() == 0, "after about three seconds they let go")
-	_check(wolf.state != DireWolf.S.HELD and yeti.state != YetiMob.S.HELD and wolf.hp == 5 and yeti.hp == 6 and not out.call(), "then the vines wither; each of them has taken three blows (wolf %d, yeti %d)" % [wolf.hp, yeti.hp])
+	_check(wolf.state != DireWolf.S.HELD and yeti.state != YetiMob.S.HELD and wolf.hp == 6 and yeti.hp == 7 and not out.call(), "then the vines wither; each of them has taken two blows (wolf %d, yeti %d)" % [wolf.hp, yeti.hp])
 	for i in 200:
 		if lofi.state != Lofi.State.VINE:
 			break
@@ -5014,24 +5823,25 @@ func _test_first_steps() -> void:
 	_check(way.size() > 5 and way[-1].distance_to(FirstSteps.DUMMY) < 160.0 and steps.ahead(way, Vector2(1700, 1420)).y < 1300.0, "the way leads up over the bridge to the dummy")
 	await _frames(50)                                 # (he comes to a stop)
 	lofi.global_position = Vector2(1700, 1420)
-	for i in 240:                                     # (what flies already set out from where he was before)
-		if not steps._light.shining():
-			break
-		await physics_frame
-	var most := 0.0
-	var seen_it := false
-	for i in 900:                                     # one whole flight
+	await _frames(90)
+	var dark := 0
+	var gap := 0.0
+	for i in 600:                                     # ten seconds: the old light went out after two and came back after six
 		await _frames(1)
-		if seen_it and not steps._light.shining():
-			break
-		for l: Dictionary in steps._light._lights:
-			if l["a"] > 0.3:
-				seen_it = true
-				most = maxf(most, (l["node"] as Node2D).global_position.distance_to(lofi.global_position))
-	_check(seen_it and most > 180.0 and most < 420.0, "a blue light goes a little ahead of him (%.0f px at most)" % most)
+		dark += 0 if steps._light.shining() else 1
+		var lies: PackedVector2Array = steps._light.spots()
+		for k in range(1, lies.size()):
+			gap = maxf(gap, lies[k].distance_to(lies[k - 1]))
+	var lies: PackedVector2Array = steps._light.spots()
+	_check(dark == 0 and gap < 40.0 and lies[0].distance_to(lofi.global_position) < 60.0, "a blue light lies on the way from his feet on, without a gap, and never goes out (%d frames without it, %.0f px apart)" % [dark, gap])
+	_check(lies.size() > 60 and lies[-1].y < 700.0, "it goes on past the edge of the screen (to %s)" % lies[-1])
+	lofi.global_position = Vector2(2900, 560)
+	await _frames(30)
+	lies = steps._light.spots()
+	_check(lies[-1].distance_to(FirstSteps.DUMMY) < 130.0 and steps._light._goal.distance_to(FirstSteps.DUMMY) < 40.0, "and it ends at what he is looking for (%s)" % lies[-1])
 	lofi.global_position = Vector2(3380, 200)
 	await _frames(130)
-	_check(steps.now == "attack" and steps._light.shining(), "there it asks for the five blows, and the light circles the dummy (%s)" % steps.now)
+	_check(steps.now == "attack" and steps._light.shining(), "there it asks for the five blows, and the dummy stands in the light (%s)" % steps.now)
 	(_story().world.find_child("TrainingDummy", true, false) as Node2D).call("take_hit", 3, lofi.global_position, Vector2.RIGHT)
 	await _frames(130)
 	_check(steps.now == "roll", "the dummy is down: the roll (%s)" % steps.now)
@@ -5347,6 +6157,9 @@ func _test_mammoth() -> void:
 	Growth.reset()
 	var lofi := await _on_road(Vector2(17900, -4420))
 	var story := _story()
+	Growth.level = 15                                 # (as strong as it is: at level 1 its first blow would be the end)
+	story.grow()
+	lofi.hp = lofi.max_hp
 	var fight := story.boss
 	_check(fight != null and fight.gate != null and not story.encounters.any(func(e: Encounter) -> bool: return e.name == "TheEndOfTheTrail"), "it waits behind the end of the trail, and the two yetis make room for it")
 	if fight == null or fight.gate == null:
@@ -5496,6 +6309,7 @@ func _test_mammoth() -> void:
 	stand.call(Vector2(-1500, 0))
 	m.hp = m.max_hp
 	m._pain = 0
+	Growth.level = 1                                              # (what they take from it goes by his level)
 	var patch := Vines.new()
 	patch.position = m.global_position + Vector2(-560, 60)        # (its middle is out of reach there, its front legs aren't)
 	story.world.add_child(patch)
@@ -6101,4 +6915,280 @@ func _test_village_path() -> void:
 	_check(off < 60.0, "(and the way up to the gate can be run as the light shows it: %.0f px)" % off)
 	FirstSteps.live = false
 	DirAccess.remove_absolute(FirstSteps.file)
+	Progress.forget()
+
+
+## Over every enemy stands its level, and its health while it fights him.
+func _test_foe_tags() -> void:
+	print("Levels and health bars over the enemies")
+	var lofi := await _on_road(Vector2(5600, 1650))
+	lofi.invincible = true
+	var story := _story()
+	var tags := story.room.get_node_or_null("FoeTags") as FoeTags
+	_check(tags != null and tags.layer < 20 and tags.layer > 4, "one painter for all of them, over the night and under the HUD")
+	var woods: Encounter = story.encounters[0]
+	lofi.global_position = woods.global_position + Vector2(-900, 0)
+	for i in 240:
+		await physics_frame
+		if not woods.living.is_empty():
+			break
+	var wolf: DireWolf = woods.living[0]
+	wolf.set("target", null)
+	var t := tags.tag(wolf)
+	_check(t["level"] == 1 and not t["bar"] and not t["red"], "a wolf that has not seen him: only its level (%s)" % [t])
+	lofi.global_position = wolf.global_position + Vector2(-330, 40)
+	for i in 300:
+		await physics_frame
+		if woods.awake:
+			break
+	await _frames(20)
+	t = tags.tag(wolf)
+	_check(woods.awake and t["bar"] and t["health"] == 1.0 and float(tags._know[wolf.get_instance_id()]["bar"]) > 0.9, "it is after him: its health bar is there")
+	wolf.take_hit(1, lofi.global_position, Vector2.RIGHT)
+	await _frames(3)
+	t = tags.tag(wolf)
+	_check(t["health"] < 0.95 and t["health"] > 0.2 and float(tags._know[wolf.get_instance_id()]["lag"]) > t["health"], "a blow takes its share of it (%.2f left), and one sees what it took" % t["health"])
+	lofi.global_position = Vector2(5600, 1650)
+	woods.calm()
+	await _frames(40)
+	_check(woods.living.is_empty() or not tags.tag(woods.living[0]).get("bar", false), "it lets him be: only the level again")
+	Growth.level = 1
+	var strong := Encounter.enemy("yeti", 7)
+	strong.position = lofi.global_position + Vector2(500, 0)
+	story.world.add_child(strong)
+	await _frames(3)
+	t = tags.tag(strong)
+	_check(t["level"] == 7 and t["red"], "far stronger than he is: in red, as on the map")
+	Growth.level = 6
+	_check(not tags.tag(strong)["red"], "until he has caught up")
+	Growth.level = 1
+	strong.call("take_hit", 99, lofi.global_position, Vector2.RIGHT)
+	await _frames(2)
+	_check(tags.tag(strong).is_empty(), "nothing stands over the dead")
+	if LateArt.PACKS.has("yeti_shield") and LateArt.has("yeti_shield") and LateArt.has("yeti_dagger"):
+		var guard := Encounter.enemy("shield", 4)
+		guard.position = lofi.global_position + Vector2(420, 60)
+		story.world.add_child(guard)
+		await _frames(4)
+		guard.call("take_hit", 1, lofi.global_position, Vector2.RIGHT)
+		await _frames(2)
+		t = tags.tag(guard)
+		_check(t["shield"] > 0.3 and t["shield"] < 1.0 and t["health"] == 1.0, "his shield has a bar of its own, and it goes first (%.2f)" % t["shield"])
+		guard.queue_free()
+		var assassin := Encounter.enemy("dagger", 5)
+		assassin.position = lofi.global_position + Vector2(420, -60)
+		story.world.add_child(assassin)
+		await _frames(4)
+		_check(tags.tag(assassin)["level"] == 5, "the assassin has one too")
+		(assassin.get("view") as CanvasItem).visible = false
+		_check(tags.tag(assassin).is_empty(), "but between two portals nothing gives him away")
+		assassin.queue_free()
+	for f in get_nodes_in_group("foxes"):
+		_check(tags.tag(f).is_empty(), "a fox is nobody's enemy")
+		break
+	_check(story.boss == null or story.boss.level == 15, "the story's mammoth is level 15")
+	_check([1, 2, 10, 20, 30].all(func(n: int) -> bool: return Survival.foe_level(n) == n), "in survival they are as strong as the wave's number")
+	lofi.invincible = false
+	Progress.forget()
+
+
+## Whom his blows are for, without a button and without holding on to anybody.
+func _test_soft_target() -> void:
+	print("Whom Lofi means")
+	var lofi := await _setup()
+	lofi.mouse_enabled = false
+	lofi.tuning = lofi.tuning.duplicate()
+	lofi.tuning.hitstop_time = 0.0
+	var wolf := func(who: Lofi, at: Vector2) -> DireWolf:                     # it only stands there, seen from him
+		var w := DireWolf.new()
+		w.max_hp = 60
+		w.target = who
+		w.position = who.global_position + at
+		who.get_parent().add_child(w)
+		w.set_physics_process(false)
+		w.state = DireWolf.S.CHASE
+		return w
+	var look := func(push: Vector2) -> Node2D:                                # (as if he had meant nobody before)
+		lofi.meant._foe = null
+		return lofi.meant.look(push)
+	var a: DireWolf = wolf.call(lofi, Vector2(260, 0))
+	var b: DireWolf = wolf.call(lofi, Vector2(-150, 0))
+	await _frames(2)
+	_check(look.call(Vector2.RIGHT) == a and look.call(Vector2(-0.9, 0.4)) == b, "the stick pushed: whoever stands that way, near or not")
+	_check(look.call(Vector2.UP) == null and look.call(Vector2(0.4, -0.9)) == null, "pushed away from everybody: nobody")
+	_check(look.call(Vector2.ZERO) == a and lofi.aim.x > 0.9, "let go: rather somebody in front of him")
+	a.position = Vector2(540, 0)
+	_check(look.call(Vector2.ZERO) == b, "but one behind him that he can reach before one far ahead")
+	b.position = Vector2(-450, 0)
+	_check(look.call(Vector2.ZERO) == a and look.call(Vector2.LEFT) == b, "out of reach only somebody straight ahead, or where he pushes")
+	a.position = Vector2(700, 0)
+	_check(look.call(Vector2.RIGHT) == null, "nobody seven hundred away")
+	var fox: Node2D = load("res://scripts/world/fox.gd").new()
+	fox.position = Vector2(170, 0)
+	_world.add_child(fox)
+	fox.set_physics_process(false)
+	_check(look.call(Vector2.RIGHT) == null and lofi._seek(Vector2.RIGHT, false).x > 0.9, "a fox is nobody's enemy (his blade finds it all the same)")
+	fox.free()
+	# two of them side by side, never quite still
+	a.position = Vector2(230, -40)
+	b.position = Vector2(230, 40)
+	var one: Node2D = look.call(Vector2.RIGHT)
+	var changes := 0
+	for i in 40:
+		a.position.x = 230 + 25 * sin(i * 1.3)
+		b.position.x = 230 + 25 * sin(i * 1.3 + 2.4)
+		if lofi.meant.look(Vector2.RIGHT.rotated(0.09 * sin(i * 2.1)) if i < 20 else Vector2.ZERO) != one:
+			changes += 1
+			one = lofi.meant.foe()
+	_check(one != null and changes == 0, "two wolves side by side: it stays with the one (%d changes in four seconds)" % changes)
+	var other := a if one == b else b
+	_check(lofi.meant.look(Vector2(1.0, 0.5 * signf(other.position.y))) == other, "until he pushes at the other: at once")
+	a.position = Vector2(110, 0)
+	b.position = Vector2(0, -80)
+	_check(look.call(Vector2.ZERO) == a and lofi.meant.look(Vector2.UP) == b and lofi.meant.look(Vector2.ZERO) == b, "a flick at the other is enough: with the stick let go again he still means that one")
+	a.position = Vector2(230, -40)
+	b.position = Vector2(230, 40)
+	for w: DireWolf in [a, b]:
+		w.state = DireWolf.S.WINDUP
+		_check(look.call(Vector2.RIGHT) == w, "of two alike the one that is about to leap")
+		w.state = DireWolf.S.CHASE
+	# the right stick
+	b.position = Vector2(420, 0)
+	a.position = Vector2(150, 75)
+	Input.action_press("aim_right")
+	await _frames(1)
+	_check(look.call(Vector2.LEFT) == b, "the right stick chooses by its own way, whoever stands nearer and wherever he runs")
+	Input.action_release("aim_right")
+	Input.action_press("aim_up")
+	await _frames(1)
+	_check(look.call(Vector2.RIGHT) == null, "and never somebody it doesn't point at")
+	Input.action_release("aim_up")
+	# behind things, and off the screen
+	var block := func(at: Vector2, size: Vector2) -> StaticBody2D:
+		var s := StaticBody2D.new()
+		var c := CollisionShape2D.new()
+		c.shape = RectangleShape2D.new()
+		(c.shape as RectangleShape2D).size = size
+		s.position = at
+		s.add_child(c)
+		_world.add_child(s)
+		return s
+	a.position = Vector2(230, 0)
+	b.position = Vector2(-300, 0)
+	var crate: StaticBody2D = block.call(Vector2(120, 0), Vector2(40, 20))
+	await _frames(2)
+	_check(look.call(Vector2.RIGHT) == a, "a crate doesn't hide anybody")
+	crate.free()
+	var rock: StaticBody2D = block.call(Vector2(130, 0), Vector2(60, 150))
+	await _frames(2)
+	_check(look.call(Vector2.RIGHT) == null and look.call(Vector2.ZERO) == b, "a rock does")
+	rock.free()
+	a.position = Vector2(500, 0)
+	lofi.camera.offset.x = -1400.0
+	await _frames(3)
+	_check(look.call(Vector2.RIGHT) == null and look.call(Vector2.LEFT) == b, "nobody far off whom one doesn't see on the screen")
+	lofi.camera.offset.x = 0.0
+	await _frames(3)
+	_check(look.call(Vector2.RIGHT) == a, "back on the screen he counts again")
+	# his strikes
+	b.position = Vector2(-140, 0)
+	lofi.face_toward(Vector2.RIGHT)
+	await _press_for("attack", 2)
+	_check(lofi.state == Lofi.State.ATTACK and lofi.aim.x < -0.99, "the stick let go, a strike turns round to the one within reach")
+	await _frames(20)
+	_check(b.hp < 60 and a.hp == 60, "and hits it")
+	b.hp = 1
+	a.position = lofi.global_position + Vector2(40, -120)
+	for i in 60:
+		if i % 12 == 0:
+			Input.action_press("attack")
+		elif i % 12 == 2:
+			Input.action_release("attack")
+		await physics_frame
+		if a.hp < 60:
+			break
+	_release_all()
+	_check(b.state == DireWolf.S.DEAD and lofi.meant.foe() == a and a.hp < 60, "it falls, and the next strike of the chain goes to the next one")
+	await _frames(60)
+	a.position = lofi.global_position + Vector2(150, 0)
+	Input.action_press("move_up")
+	Input.action_press("attack")
+	await _frames(2)
+	_check(lofi.state == Lofi.State.ATTACK and lofi.aim.y < -0.99, "pushed away from everybody, he strikes where he is pushed")
+	_release_all()
+	await _frames(60)
+	a.position = lofi.global_position + Vector2(400, 150)
+	Input.action_press("move_right")
+	await _frames(14)
+	_check(lofi.meant.foe() == a and absf(lofi.velocity.y) < 1.0 and lofi.aim.x > 0.999, "running he means it already, but his way isn't bent towards it")
+	_release_all()
+	await _frames(60)
+	var from := lofi.global_position
+	a.position = from + Vector2(330, 0)
+	a.hp = 60
+	lofi.face_toward(Vector2.LEFT)
+	await _press_for("attack", 2)
+	await _frames(22)
+	var went := lofi.global_position.distance_to(from)
+	_check(a.hp < 60 and went > 85.0 and went < 81.5 * lofi.tuning.target_lunge, "one at the end of his reach: his lunge gets a little longer (%d px), and he hits it" % went)
+	await _frames(60)
+	# with the mouse, and switched off
+	lofi.global_position = Vector2.ZERO
+	a.position = Vector2(200, 0)
+	b = wolf.call(lofi, Vector2(-90, -190))
+	var cursor := func(at: Vector2) -> void:
+		for i in 8:
+			lofi.mouse_aim = true
+			lofi.fake_cursor = at
+			await physics_frame
+	await cursor.call(Vector2(-90, -220))
+	_check(lofi.meant.foe() == b, "with the mouse it is the one under the cursor")
+	await cursor.call(Vector2(-60, 200))
+	_check(lofi.meant.foe() == null, "and nobody when nobody is there")
+	Input.action_press("attack_mouse")
+	await cursor.call(Vector2(-60, 200))
+	Input.action_release("attack_mouse")
+	_check(lofi.state == Lofi.State.ATTACK and lofi.aim.distance_to(Vector2(-60, 200).normalized()) < 0.03, "his strikes go where it points, as before")
+	lofi.mouse_aim = false
+	lofi.fake_cursor = Vector2.INF
+	await _frames(60)
+	lofi.tuning.target_range = 0.0
+	lofi.global_position = Vector2.ZERO
+	lofi.face_toward(Vector2.LEFT)
+	await _frames(10)
+	await _press_for("attack", 2)
+	_check(lofi.meant.foe() == null and lofi.aim.x < -0.99, "switched off, nobody is meant and a strike goes straight ahead")
+	# in the story: the gold corners, and his vines
+	lofi = await _on_road(Vector2(5600, 1650))
+	for e in _story().encounters:
+		e.set_physics_process(false)
+	lofi.face_toward(Vector2.RIGHT)
+	await _frames(40)
+	a = wolf.call(lofi, Vector2(220, 0))
+	b = wolf.call(lofi, Vector2(-300, 30))
+	var tags := _story().room.get_node("FoeTags") as FoeTags
+	var corners := func() -> Array: return [a, b].map(func(w: DireWolf) -> float: return float(tags._know.get(w.get_instance_id(), {}).get("meant", 0.0)))
+	await _idle(24)
+	_check(corners.call() == [1.0, 0.0], "gold corners close in round the level of the one he means (%s)" % [corners.call()])
+	Input.action_press("move_left")
+	await _frames(8)
+	await _idle(12)
+	_release_all()
+	_check(corners.call() == [0.0, 1.0], "a push at the other one, and they are round that (%s)" % [corners.call()])
+	await _frames(40)
+	Vines.live = true
+	Progress.owned["vine"] = true
+	a.position = lofi.global_position + Vector2(700, 0)
+	b.position = lofi.global_position + Vector2(-440, 60)
+	lofi.face_toward(Vector2.RIGHT)
+	await _frames(8)
+	_check(lofi.meant.foe() == null and lofi.knows_vines(), "nobody near or straight ahead: nobody is marked ...")
+	await _press_for("vine", 2)
+	_check(lofi.state == Lofi.State.VINE and lofi.aim.x < -0.9 and lofi.meant.foe() == b, "... but his vines look round for somebody before they are wasted")
+	await _frames(130)
+	b.free()
+	a.position = lofi.global_position + Vector2(800, 0)
+	await _idle(20)
+	_check(lofi.meant.foe() == null and tags._know.values().all(func(k: Dictionary) -> bool: return k["meant"] == 0.0), "nobody there any more: no corners anywhere")
+	_release_all()
 	Progress.forget()

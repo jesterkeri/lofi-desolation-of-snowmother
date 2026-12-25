@@ -32,6 +32,7 @@ var wake := 560.0                              ## screen px from one of them: he
 var says := ""                                 ## what they say to him before they go for him, the first time he comes (data/dialogue/*.json)
 var leash := 0.0                               ## px from their place that they follow him at least; how far they do: follows()
 var place_level := 1
+var foe := 1                                   ## how strong they are: the place, or he himself if he has outgrown it (Growth.foe_level)
 var pack := "wolves"                           ## wolves only, or yetis too
 
 var awake := false
@@ -381,17 +382,12 @@ func _hunt(whom: Node2D) -> void:
 		e.set("target", whom)
 
 
-## One of these, as strong as this level makes them (Growth). Also for the hunt.
-static func enemy(kind: String, foe: int) -> Node2D:
-	if YetiMob.KINDS.has(kind):
-		var y := YetiMob.make(kind)
-		y.strengthen(foe)
-		return y
-	var d := DireWolf.new()
-	d.bite_damage = Growth.foe_blow(d.bite_damage, foe)
-	d.max_hp = Growth.foe_health(d.max_hp, foe)
-	d.nerve = Growth.nerve(foe)
-	return d
+## One of these, as strong as this level makes them (Growth). Also for the hunt and survival.
+static func enemy(kind: String, of_level: int) -> Node2D:
+	var e: Node2D = YetiMob.make(kind) if YetiMob.KINDS.has(kind) else DireWolf.new()
+	e.call("strengthen", of_level)
+	FoeTags.mark(e, of_level)
+	return e
 
 
 func _appear() -> void:
@@ -399,21 +395,12 @@ func _appear() -> void:
 	awake = false
 	_calm_t = 0.0
 	var all := members()
-	var foe := Growth.foe_level(place_level)
+	foe = Growth.foe_level(place_level)
 	for i in all.size():
 		if beaten.has(i):
 			continue
 		var w: Dictionary = all[i]
 		var e := enemy(w["kind"], foe)
-		var too := Growth.ahead(place_level)              # he is still too weak for this place
-		if e is DireWolf:
-			(e as DireWolf).grit = 0 if foe < 4 else 3 if foe < 7 else 2      # the stronger ones don't flinch for ever: hammering one button beat everybody
-			(e as DireWolf).max_hp = roundi((e as DireWolf).max_hp * too.x)
-			(e as DireWolf).bite_damage = roundi((e as DireWolf).bite_damage * too.y)
-		else:
-			(e as YetiMob).grit = 2 if foe < 7 else 1
-			if too != Vector2.ONE:
-				(e as YetiMob).toughen(too.x, too.y)
 		e.set("coat", int(w.get("coat", -1)))
 		e.set("stays", true)
 		e.position = w["at"]
@@ -421,7 +408,7 @@ func _appear() -> void:
 		e.connect("died", func(who_fell: Node2D, _by_slam: bool) -> void:
 			beaten[i] = true
 			fallen[i] = who_fell
-			Growth.learn(kind)
+			Growth.learn(kind, foe)
 			fell.emit(kind))
 		_world.add_child(e)
 		e.set_meta("whole", _life(e))

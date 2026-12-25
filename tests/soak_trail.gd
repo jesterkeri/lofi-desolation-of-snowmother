@@ -1,6 +1,6 @@
 extends SceneTree
 ## A robot that can fall goes from place to place along the trail and fights whoever stands there: how hard is it, and does it get harder?
-##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_trail.gd -- --seed=1 [--skill=0.7] [--level=1] [--grow] [--vines] [--ahead=0.07,0.11]
+##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_trail.gd -- --seed=1 [--skill=0.7] [--level=1] [--grow] [--vines] [--gap=1.15,1.33]
 ## skill = how often it sees a blow coming in time. Between two places he is well again (he heals on the way); his flasks are only filled at a fire that lies on the way
 ## and after a fall. --grow = he spends his mork on levels at those fires, as a player would. Whoever is beaten stays beaten when he falls, as in the game.
 
@@ -41,8 +41,8 @@ func _run() -> void:
 		await physics_frame
 	story = village.get_node("Story") as Story
 	Growth.level = int(_arg("level", "1"))
-	if _arg("ahead", "") != "":
-		Growth.AHEAD = Vector2(float(_arg("ahead", "").get_slice(",", 0)), float(_arg("ahead", "").get_slice(",", 1)))
+	if _arg("gap", "") != "":
+		Growth.GAP = Vector2(float(_arg("gap", "").get_slice(",", 0)), float(_arg("gap", "").get_slice(",", 1)))
 	if "--vines" in OS.get_cmdline_user_args():
 		Progress.owned["vine"] = true
 	story.grow()
@@ -72,6 +72,7 @@ func _run() -> void:
 			lofi.hp = lofi.max_hp
 			await physics_frame
 			while e.beaten.size() < e.who.size() and lofi.state != Lofi.State.DEAD and in_time:
+				robot.mine = e.living                      # (not the sleeping ones of the next place)
 				robot.play(e.global_position)
 				await physics_frame
 				in_time = Engine.get_physics_frames() - began < 60.0 * PATIENCE * (fell + 1)
@@ -105,12 +106,12 @@ func _fire_on_the_way(a: Vector2, b: Vector2) -> String:
 	return ""
 
 
-## Where he comes from: open ground some 700 px before the place.
+## Where he comes from: open ground some 700 px before the place, and not among the ones of the next (the tents would wake).
 func _before(e: Encounter, was: Vector2) -> Vector2:
 	var best := e.global_position + (was - e.global_position).normalized() * 600.0
 	var near := INF
 	for p in Ways.round_about(e.global_position, 8, 11):
-		if Ways.roomy(p) and p.distance_to(was) < near:
+		if Ways.roomy(p) and p.distance_to(was) < near and story.encounters.all(func(o: Encounter) -> bool: return o == e or o.members().all(func(w: Dictionary) -> bool: return p.distance_to(w["at"]) > 800.0)):
 			near = p.distance_to(was)
 			best = p
 	return best

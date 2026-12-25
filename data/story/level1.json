@@ -212,7 +212,7 @@
    23200,
    -4600
   ],
-  "level": 10,
+  "level": 15,
   "wake": 1200,
   "arena": [
    21172,
@@ -304,7 +304,7 @@
   },
   {
    "name": "at the lake",
-   "level": 5,
+   "level": 4,
    "who": [
     {
      "kind": "wolf",
@@ -334,7 +334,7 @@
   },
   {
    "name": "the west side",
-   "level": 6,
+   "level": 5,
    "who": [
     {
      "kind": "wolf",
@@ -349,7 +349,7 @@
   },
   {
    "name": "the first yeti",
-   "level": 7,
+   "level": 6,
    "who": [
     {
      "kind": "yeti",
@@ -610,6 +610,12 @@
     "name": "Vines",
     "price": 150,
     "text": "Plant your sword, and vines burst out of the ground in front of you. They hold wolves, yetis and humans for a moment. Big animals tear themselves free, but the thorns go on hurting them."
+   },
+   {
+    "id": "tornado",
+    "name": "Tornado",
+    "price": 750,
+    "text": "Spin, and a tornado goes after your enemies and breaks the ice in its way. It picks them up and hurts them while they spin, and it runs after big animals it can't lift."
    }
   ]
  }

@@ -4,7 +4,7 @@ extends CanvasLayer
 ## wants the opening: run, up to the training yard, the straw dummy that only falls to all five blows, then the roll, the flash step,
 ## the gate that Ullr froze shut behind him, and off after him. Later, once each: what a growl means, and what a fire is for.
 ## One line at a time, low in the middle where no thumb and no HUD piece is, with the button of whatever he plays with; it goes when he
-## has done it. Up to the yard and to the gate a soft blue light goes a little ahead of him (way_light.gd; the ways: data/story/routes.json,
+## has done it. Wherever he is to go inside the village a dim blue light lies on the whole way there (way_light.gd; the ways: data/story/routes.json,
 ## tools/make_routes.gd). Once he is on the road out of the village nothing shows him the way any more: there are the map and the tracks.
 ## What was learned never comes again (kept like the save). What the story asks of him in the village does, in every new game: up to the training
 ## ground, back to the chief, to the sick child, to the merchant and out after Ullr (village_path.gd); it stands among the lessons, with a line and the light.
@@ -36,7 +36,7 @@ const WORDS := {
 	"gate": ["attack", "Ullr froze the village gate shut behind him. Smash the ice", "Ullr froze the village gate shut behind him. Smash the ice"],
 	"road": ["", "The way is open. Follow Ullr's tracks", "The way is open. Follow Ullr's tracks"],
 	"growl": ["roll", "When a wolf growls it is about to leap. Roll away, then strike", "When a wolf growls it is about to leap. Roll away, then strike"],
-	"flask": ["flask", "You are hurt. Step away and drink from your flask", "You are hurt. Step away and drink from your flask"],
+	"flask": ["flask", "You are hurt. Drink from your flask, you can run while you do it", "You are hurt. Drink from your flask, you can run while you do it"],
 	"level": ["", "You have enough mork to level up. Go back to a fire", "You have enough mork to level up. Go back to a fire"],
 	"fire": ["talk", "Light the fire and rest. It heals you and saves the game", "Light the fire and rest. It heals you and saves the game"],
 }
@@ -68,16 +68,14 @@ static func over() -> bool:
 
 func _init() -> void:
 	name = "FirstSteps"
+	add_to_group("first_steps")
 	layer = 19                                     # over the world and the night, under the HUD
 
 
 func setup(story: Story) -> void:
 	_story = story
 	_lofi = story.lofi
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
-	if d is Array:
-		for id: Variant in d:
-			seen[str(id)] = true
+	read()
 	if FileAccess.file_exists(ROUTES):
 		var r: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROUTES))
 		for k: String in r:
@@ -102,6 +100,14 @@ func setup(story: Story) -> void:
 		dummy.connect("toppled", func() -> void: _did["toppled"] = 1)
 	if _out() or Progress.lit.has("snowfield"):       # a game that goes on: he is past the village
 		_past_the_village()
+
+
+## What he has learned already.
+func read() -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	if d is Array:
+		for id: Variant in d:
+			seen[str(id)] = true
 
 
 func _out() -> bool:
@@ -256,6 +262,24 @@ func _learn(id: String) -> void:
 	_keep()
 
 
+## Something else that is kept for good, also through a new game ("finished": Progress.finished).
+static func remember(id: String) -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	var all: Array = d if d is Array else []
+	if not id in all:
+		all.append(id)
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(all))
+	for n in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("first_steps"):
+		(n as FirstSteps).seen[id] = true
+
+
+static func remembers(id: String) -> bool:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	return d is Array and id in d
+
+
 func _keep() -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	if f:
@@ -296,18 +320,22 @@ func _draw_all() -> void:
 	_line(_last[0], _last[1])
 
 
-## The blue light: a little ahead of him on the way to the yard and to the gate, and round what he is to strike once he is there.
+## The blue light: along the whole way to where he is to go, and round what waits there. It stays while he runs; only while somebody speaks it is gone.
 func _show_the_way(on: bool) -> void:
 	if not on or not is_instance_valid(_light):
 		return
-	if now == "attack":
-		_light.circle(DUMMY + Vector2(0, 26), Vector2(74, 27))
-	elif now == "gate" and _lofi.global_position.distance_to(BEFORE_IT) < 260.0:
-		_light.circle(BEFORE_IT + Vector2(30, -14), Vector2(170, 24))
-	elif now in PATH and _at_whom() != null and _lofi.global_position.distance_to(_at_whom().global_position) < 330.0:
-		_light.circle(_at_whom().global_position + Vector2(0, 6), Vector2(78, 28))
-	elif WAYS.has(now):
-		_light.lead(_point_ahead.bind(_nearest(WAYS[now])))
+	var to := now
+	if to == "attack" or to == "run" and VillagePath.step() == "training":      # (the first lesson is said, but he may as well see where it leads)
+		to = "yard"
+	if not WAYS.has(to):
+		return
+	match to:
+		"yard":
+			_light.lead(_nearest(WAYS[to]), DUMMY + Vector2(0, 26), Vector2(74, 27))
+		"gate":
+			_light.lead(_nearest(WAYS[to]), BEFORE_IT + Vector2(30, -14), Vector2(150, 26))
+		_:
+			_light.lead(_nearest(WAYS[to]), _at_whom().global_position + Vector2(0, 6) if _at_whom() else Vector2.INF, Vector2(78, 28))
 
 
 ## Of these ways the one that begins or passes nearest to him.

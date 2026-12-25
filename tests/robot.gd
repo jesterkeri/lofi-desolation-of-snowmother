@@ -1,12 +1,13 @@
 extends RefCounted
 ## The hands of a robot that plays like a person and can fall (tests/soak_trail.gd, tests/soak_waves.gd): it runs at whoever is nearest, strikes, rolls out of the way
-## of the blows it sees coming in time (skill = how often), and drinks when it is hurt.
+## of the blows it sees coming in time (skill = how often), and drinks when it is hurt. What he owns it uses: the vines on two, the tornado on three or on a mammoth.
 
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
-const TAPS := ["attack", "roll", "flask", "vine"]
+const TAPS := ["attack", "roll", "flask", "vine", "tornado"]
 
 var lofi: Lofi
 var skill := 0.7
+var mine: Array = []                        ## whom it goes for; everybody else only when they are after it (empty: everybody)
 var _tapped := {}
 var _sees := {}
 
@@ -14,6 +15,8 @@ var _sees := {}
 func _init(who: Lofi, how_good: float) -> void:
 	lofi = who
 	skill = how_good
+	if "--no-aim" in OS.get_cmdline_user_args():      # without the soft aim (soft_target.gd), to see what it is worth
+		lofi.tuning.target_range = 0.0
 
 
 func steer(v: Vector2) -> void:
@@ -63,10 +66,10 @@ func play(toward: Vector2) -> void:
 	if DialogueBox.active:                                    # a talk: on with it
 		tap("attack")
 		return
-	if lofi.state in [Lofi.State.ROLL, Lofi.State.FLASH_STEP, Lofi.State.DRINK]:
+	if lofi.state in [Lofi.State.ROLL, Lofi.State.FLASH_STEP, Lofi.State.TORNADO]:
 		return
 	var here := lofi.global_position
-	var foes: Array = lofi.get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e is Node2D and int(e.get("hp")) > 0 and (e as Node2D).global_position.distance_to(here) < 1200.0)
+	var foes: Array = lofi.get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e is Node2D and int(e.get("hp")) > 0 and (e as Node2D).global_position.distance_to(here) < 1200.0 and (mine.is_empty() or e in mine or e.get("target") == lofi))
 	foes.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.distance_to(here) < b.global_position.distance_to(here))
 	var near: float = foes[0].global_position.distance_to(here) if foes else INF
 	for e: Node2D in foes.slice(0, 4):
@@ -75,9 +78,7 @@ func play(toward: Vector2) -> void:
 			tap("roll")
 			return
 	if lofi.flasks > 0 and lofi.hp < lofi.max_hp * 0.42 and (near > 380.0 or lofi.hp < lofi.max_hp * 0.22):
-		steer(Vector2.ZERO)
-		tap("flask")
-		return
+		tap("flask")                                               # (and on it goes: he can run and turn while he drinks)
 	var giants := foes.filter(func(e: Node2D) -> bool: return e is Mammoth)
 	if not giants.is_empty():
 		var small := foes.filter(func(e: Node2D) -> bool: return not e is Mammoth and e.global_position.distance_to(here) < 230.0)
@@ -88,6 +89,10 @@ func play(toward: Vector2) -> void:
 		near = foes[0].global_position.distance_to(here)
 	if near < 420.0:
 		var to: Vector2 = foes[0].global_position - here
+		if foes.size() > 2 and lofi.knows_tornado() and lofi.tornado_ready() >= 1.0:
+			steer(to.normalized())
+			tap("tornado")
+			return
 		steer(Vector2(to.x, to.y * 1.5).normalized() * (0.5 if near < 90.0 else 1.0))
 		if near < 210.0:
 			tap("vine" if lofi.knows_vines() and lofi.vines_ready() >= 1.0 and foes.size() > 1 else "attack")
@@ -102,6 +107,10 @@ func _against(m: Mammoth) -> void:
 	var d := Mammoth._floor(m.near_point(lofi.global_position) - lofi.global_position)
 	var front := m._floor_dir()
 	var side := front.orthogonal() * (1.0 if front.orthogonal().dot(-to) >= 0.0 else -1.0)
+	if lofi.knows_tornado() and lofi.tornado_ready() >= 1.0 and to.length() < 900.0 and m.state in [Mammoth.S.OPEN, Mammoth.S.FLINCH, Mammoth.S.STALK, Mammoth.S.SKID]:
+		steer(Mammoth._screen(to.normalized()).normalized())
+		tap("tornado")
+		return
 	for ice: Node in lofi.get_tree().get_nodes_in_group("ice_fall"):
 		if ice is IceFall and not (ice as IceFall).landed and (ice as IceFall)._t > 0.25:
 			var off := Mammoth._floor(lofi.global_position - (ice as IceFall).global_position)

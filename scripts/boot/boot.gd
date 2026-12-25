@@ -22,6 +22,10 @@ func _ready() -> void:
 		add_child(load("res://tests/soak_player.gd").new())
 	if not OS.has_feature("web"):
 		return
+	SaveLink.on_leave(func() -> void:                # he closes the page or goes somewhere else: his game is kept as it is now
+		var story := get_tree().get_first_node_in_group("story") as Story
+		if story:
+			story.keep_quietly())
 	var warm := warm_up()
 	add_child(warm)
 	for i in 3:
@@ -34,10 +38,21 @@ func _ready() -> void:
 func _jump(room: Room) -> bool:
 	if not OS.has_feature("web"):
 		return false
-	Survival.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)      # ?wave=6: survival's yard begins there
+	# <site>/?survival=open: for whoever judges the game. This browser remembers it. (And whoever tries a wave or a place out on this computer needs no story either.)
+	Progress.open_to_all = str(JavaScriptBridge.eval("(() => { const q = new URLSearchParams(location.search); try { if (q.get('survival') === 'open') localStorage.setItem('lofi-survival', 'open'); if (localStorage.getItem('lofi-survival') === 'open') return 'yes'; } catch {} return q.get('survival') === 'open' || (['localhost', '127.0.0.1'].includes(location.hostname) && (q.has('wave') || q.has('level'))) ? 'yes' : ''; })()", true)) == "yes"
+	Hunt.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)
+	Survival.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)      # ?wave=6: survival begins there, in the canyon and in the hunt
+	Growth.first = clampi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('level') || '') : ''", true))), 1, Growth.TOP)      # ?level=9: Lofi's
+	Growth.level = Growth.first
+	for id in str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('own') || '') : ''", true)).split(",", false):      # &own=vine,tornado
+		Progress.given[id] = true
+		Progress.owned[id] = true
 	var at := str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('at') || '') : ''", true))
 	if at.count(",") != 1:
 		return false
+	SaveLink.off = true                              # trying a place out must not touch his game
+	Progress.file = "user://try.json"
+	Progress.forget()
 	(room.find_child("Lofi", true, false) as Node2D).global_position = Vector2(float(at.get_slice(",", 0)), float(at.get_slice(",", 1)))
 	var hour := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('hour') || ''", true))     # &hour=22: by night
 	if hour.is_valid_float():

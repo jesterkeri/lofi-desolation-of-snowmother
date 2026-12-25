@@ -6,6 +6,9 @@ extends Node2D
 ##   bank: every move of the combo carries him forward, the slam over 200 px, and he would go in with the ones he has trapped.
 ## - "Break the ice": on the bank, after he has crossed it or while a hunter is on it, one press of the talk button does the slam at once.
 ##   His other strikes don't break it.
+## - His tornado breaks the pieces it passes over. Whom it carries is in the air and doesn't fall in; whoever comes
+##   down over open water does. It never works against him: the piece he stands on and those next to it wait until he is off them, his own weight still
+##   breaks the one under him a second after he has stepped on it, and if he goes in because it has cut him off, that costs him nothing.
 ## - Whoever is on a piece as it goes drowns, and counts as beaten. Lofi himself loses a little health and is back on the bank.
 ## - What is broken is shut for everybody until he rests at a fire: walls, and the enemies' net leads round it (Ways).
 ## Its pictures are only there while he is near. While the open water isn't painted yet (no "water" in the file) the ice is firm ground.
@@ -55,6 +58,9 @@ var _slides := 0.26                               ## (his own wall_min_slide_ang
 var _coming := false
 var _ear := Node2D.new()                          ## where a sound comes from
 var _heard := {}
+var _his_piece := -1                              ## the piece under his feet, and how long he has been on it
+var _his_time := 0.0
+var _cut_off := false                             ## his tornado has broken ice while he was on it himself
 
 
 func _ready() -> void:
@@ -116,9 +122,12 @@ func _physics_process(delta: float) -> void:
 	_blow(lofi)
 	_offer(lofi, delta)
 	var i := _piece(lofi.global_position)
+	_his_time = _his_time + delta if i == _his_piece else 0.0
+	_his_piece = i
 	if i < 0:
 		if _his.is_empty():
 			_firm = lofi.global_position
+			_cut_off = false
 	elif _stands(lofi):
 		if not gone.has(i):
 			sheet.step_on(lofi.global_position, UNDER_FOOT)
@@ -155,6 +164,53 @@ func _look_after(lofi: Lofi) -> void:
 
 
 # --- breaking ---------------------------------------------------------------------------------------------------------
+
+## His tornado stands here and is so wide (floor px): the ice under it breaks, piece by piece.
+func storm(at: Vector2, wide: float) -> void:
+	if sheet == null or not box.grow(wide).has_point(at):
+		return
+	for i in sheet.slabs.size():
+		if gone.has(i) or _spared(i) or not sheet.slabs[i]["state"] in [SHEET.WHOLE, SHEET.LOOSE]:
+			continue
+		if _off_piece(sheet.slabs[i]["outline"], at) < wide:
+			sheet.storm(i, at, _spared)
+			_cut_off = _cut_off or _his_piece >= 0
+
+
+## Not under him, as long as the ice would hold him anyway, and not beside him: he can always get away.
+func _spared(i: int) -> bool:
+	return _his_piece >= 0 and (_his_time < UNDER_FOOT if i == _his_piece else _his_piece in sheet.slabs[i]["near"])
+
+
+## Floor px from a spot to the nearest point of a piece.
+static func _off_piece(p: PackedVector2Array, at: Vector2) -> float:
+	if Geometry2D.is_point_in_polygon(at, p):
+		return 0.0
+	var best := INF
+	var on_floor := Vector2(1.0, 1.0 / Lofi.ISO_Y)
+	for i in p.size():
+		best = minf(best, Geometry2D.get_closest_point_to_segment(at * on_floor, p[i] * on_floor, p[(i + 1) % p.size()] * on_floor).distance_to(at * on_floor))
+	return best
+
+
+## Is there open water here, or ice? (for what stands or falls on it: Tornado)
+func is_water(p: Vector2) -> bool:
+	return sheet != null and gone.has(_piece(p))
+
+
+func is_ice(p: Vector2) -> bool:
+	return sheet != null and _on_it(p, 0.0)
+
+
+## Somebody whom the tornado has let go of comes down here.
+func comes_down(who: Node2D) -> void:
+	if not is_water(who.global_position):
+		return
+	if int(who.get("hp")) > 0:
+		_drown(who)
+	elif who is DireWolf or who is YetiMob:
+		_wash_away(who)
+
 
 ## The piece under these feet, -1 = none.
 func _piece(p: Vector2) -> int:
@@ -323,12 +379,12 @@ func _on_closed(i: int) -> void:
 		return
 	gone[i] = true
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e is Node2D and _piece((e as Node2D).global_position) == i:
+		if e is Node2D and _piece((e as Node2D).global_position) == i and not e.has_node("Whirled"):
 			_drown(e)
 	var lofi := get_tree().get_first_node_in_group("player") as Lofi
 	if lofi:
 		for c in lofi.get_parent().get_children():        # and whoever lies there beaten
-			if (c is DireWolf or c is YetiMob) and int(c.get("hp")) <= 0 and _piece((c as Node2D).global_position) == i:
+			if (c is DireWolf or c is YetiMob) and int(c.get("hp")) <= 0 and _piece((c as Node2D).global_position) == i and not c.has_node("Whirled"):
 				_wash_away(c)
 		if _stands(lofi) and _piece(lofi.global_position) == i:
 			_he_falls(lofi)
@@ -362,6 +418,7 @@ func _shut_net(i: int) -> void:
 		free[k >> 3] = free[k >> 3] & ~(1 << (7 - (k & 7)))
 	Ways._free = free
 	Ways._goal = -1                                 # what it knows about distances is no longer true
+	Ways.shut_big(_net)
 
 
 func _open_net() -> void:
@@ -372,12 +429,14 @@ func _open_net() -> void:
 		free[k >> 3] = free[k >> 3] | (1 << (7 - (k & 7)))
 	Ways._free = free
 	Ways._goal = -1
+	Ways.open_big()
 	_net.clear()
 
 
 ## Frozen over again: he has rested at a fire (Story.things_again()), or a new game begins.
 func again() -> void:
 	gone.clear()
+	_cut_off = false
 	_crossed = false
 	_struck = false
 	if _walls:
@@ -404,7 +463,13 @@ func _drown(e: Node2D) -> void:
 		e.queue_free()
 		return
 	var ahead := (e.get("velocity") as Vector2).limit_length(480.0) * 0.145
+	var giant := e is Mammoth                       # (one of the hunt's: the ice breaks under it as under anybody, and it goes in with a great splash)
+	if giant:
+		for side in [-1.0, -0.5, 0.5, 1.0]:
+			sheet.plunge(at + Mammoth._screen((e as Mammoth)._floor_dir() * Mammoth.LONG * side), 1.6)
+		_say("in", at)
 	e.set("stays", true)                            # it doesn't fade away by itself: the water takes it
+	e.set_meta("in_water", true)
 	e.set("hp", 0)
 	e.call("_die")
 	_no_body(e)
@@ -412,9 +477,9 @@ func _drown(e: Node2D) -> void:
 	e.set("velocity", Vector2.ZERO)
 	var view := e.get("view") as BeastView
 	if view:
-		view.play("run", 0.0, true)
-		wet(view.get_node("Body") as Sprite2D, int(e.get("coat")))
-	_drowning.append({"who": e, "view": view, "at": at, "on": ahead, "tall": 1.6 if e is YetiMob else 1.0, "s": 0.0, "lies": false})
+		view.play("charge" if giant else "run", 0.0, true)
+		wet(view.get_node("Body") as Sprite2D, int(e.get("coat")) if e.get("coat") != null else -1)
+	_drowning.append({"who": e, "view": view, "at": at, "on": ahead, "tall": 3.4 if giant else (1.6 if e is YetiMob else 1.0), "s": 0.0, "lies": false})
 
 
 ## The place it kept doesn't look for its body any more (or a saved game would lay it onto the lake again).
@@ -464,7 +529,10 @@ func _under(delta: float) -> void:
 			w["s"] = 99.0
 			continue
 		var who: Node2D = w["who"]
-		var look: Node2D = who.get("look")
+		var look: Node2D = who.get("look") if "look" in who else w["view"]
+		if look == null:
+			w["s"] = 99.0
+			continue
 		var was := float(w["s"])
 		var s := was + delta
 		w["s"] = s
@@ -616,9 +684,10 @@ func _he_is_out(lofi: Lofi, pays: bool) -> void:
 	lofi.resting = false
 	lofi.set("_anim_name", "")
 	lofi.call("_play", "idle")
-	if lofi.hp > 1:
+	if lofi.hp > 1 and not _cut_off:
 		lofi.set("_invuln", 0.0)
 		lofi.take_hit(mini(ceili(lofi.max_hp * COST), lofi.hp - 1), _edge(lofi.global_position), Vector2.ZERO)
+	_cut_off = false
 	lofi.set("_invuln", maxf(float(lofi.get("_invuln")), 1.2))      # a moment to find his feet
 
 
