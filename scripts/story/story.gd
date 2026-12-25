@@ -18,6 +18,7 @@ var fires := {}                                ## id -> SaveFire
 var stones := {}                               ## id -> RuneStone
 var encounters: Array[Encounter] = []
 var boss: BossFight                            ## at the end of the trail; null while it isn't drawn yet
+var path: VillagePath                          ## what the village asks of him at the beginning; null in a hunt
 var busy := false                              ## the screen is dark: resting, or waking after a fall
 var _places: Array = []
 var _place := ""
@@ -109,9 +110,14 @@ func _begin() -> void:
 				if room.hud:
 					room.hud.pickup(text), func(won: bool) -> void:
 				if won:
+					if path:                                  # whoever beats him has trained enough
+						path.did("training")
 					save_here())
-	if Vines.live and d.has("trade"):
-		_open_shop(d["trade"])
+	var shop: TalkSpot = _open_shop(d["trade"]) if Vines.live and d.has("trade") else null
+	if not hunting and not data_path.is_empty():
+		path = VillagePath.new()
+		add_child(path)
+		path.setup(self, shop)
 	for land: Outland in get_tree().get_nodes_in_group("outland"):
 		if room.is_ancestor_of(land):
 			land.broke.connect(_on_broke)
@@ -153,21 +159,22 @@ func _add_person(p: Dictionary) -> void:
 		v.add_child(spot)
 
 
-## The round yeti at his workshop trades: walk up to him and press.
-func _open_shop(t: Dictionary) -> void:
+## The merchant at his workshop trades: walk up to him and press.
+func _open_shop(t: Dictionary) -> TalkSpot:
 	var who := world.find_child(str(t["who"]), true, false) as Node2D
 	if who == null:
-		return
+		return null
 	var spot := TalkSpot.new()
 	spot.name = "Trade"
 	spot.word = "Trade"
 	spot.radius = float(t.get("near", 190.0))
 	spot.prompt_offset = Vector2(0, -250)
 	spot.used.connect(func() -> void:
-		if not busy and not hunted():
+		if not busy and not hunted() and not (path and path.at_the_merchant(who)):
 			lofi.face_toward(who.global_position - lofi.global_position)
 			TradePage.trade(get_tree(), t["goods"]))
 	who.add_child(spot)
+	return spot
 
 
 ## Someone he has beaten gives him mork: the green lights carry it to him.
@@ -185,6 +192,7 @@ static func _v(a: Array) -> Vector2:
 ## it is long gone when the opening has been told.)
 static func begin_anew(tree: SceneTree) -> void:
 	var story := tree.get_first_node_in_group("story") as Story
+	VillagePath.begin()
 	if story:
 		story.grow()
 		story.things_again()
@@ -215,8 +223,17 @@ func _process(delta: float) -> void:
 				_place = p["name"]
 				Weather.kind = p.get("weather", "snow")
 				room.hud.set_area(_place)
-				if p.has("objective"):
-					room.hud.set_objective(p["objective"])
+				show_objective()
+			return
+
+
+## What the HUD's plate says he is after: in the village what it asks of him, elsewhere what belongs to the place.
+func show_objective() -> void:
+	if room == null or room.hud == null:
+		return
+	for p: Dictionary in _places:
+		if p["name"] == _place and p.has("objective"):
+			room.hud.set_objective(VillagePath.PLATE.get(VillagePath.step(), p["objective"]) if _place in ["Snowmother Village", "The Glacier Pass"] else p["objective"])
 			return
 
 

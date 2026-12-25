@@ -44,6 +44,11 @@ func _jump(room: Room) -> bool:
 		DayNight.hour = float(hour)
 	BossFight.weak = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('weak') || ''", true)) == "1"      # &weak=1: one blow beats the mammoth, to see the end
 	Weather.forced = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('weather') || ''", true))     # &weather=rain
+	var told := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('told') || ''", true))     # &told=called,training: as far as that in what the village asks of him (VillagePath)
+	if told != "":
+		VillagePath.begin()
+		for id in told.split(","):
+			Progress.told[id] = true
 	return true
 
 

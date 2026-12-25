@@ -59,8 +59,13 @@ func take_hit(damage: int, from_position: Vector2, direction: Vector2) -> void:
 	if is_broken:
 		return
 	var push := direction.normalized() if direction != Vector2.ZERO else (global_position - from_position).normalized()
-	if not (Story.hunting and name == &"GateIce"):      # (in a hunt the village stays shut)
-		hp -= maxi(damage, 1)
+	if name == &"GateIce" and (Story.hunting or VillagePath.holds()):      # in a hunt the village stays shut, and nobody leaves before the chief has spoken
+		_shake(push)
+		if _ice:
+			_ice.call("shrug", from_position)
+		Sound.at("ice_hit", self, 0.8)
+		return
+	hp -= maxi(damage, 1)
 	_from = from_position
 	_shake(push)
 	if _ice and hp > 0:

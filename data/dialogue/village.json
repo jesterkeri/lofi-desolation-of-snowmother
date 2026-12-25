@@ -1,0 +1,57 @@
+{
+ "wakes": [
+  {"name": "Chief", "portrait": "elder", "text": "Lofi! You are awake at last. Ullr is gone. He froze the village gate shut behind him."},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "Then I'm going after him."},
+  {"name": "Chief", "portrait": "elder", "text": "Not yet. You have slept all winter. Go up to the training ground first and see if your arms remember the sword. Then come and talk to me."}
+ ],
+ "not_yet": [
+  {"name": "Chief", "portrait": "elder", "text": "The training ground first, Lofi. Over the bridge and up the path."}
+ ],
+ "trained": [
+  {"name": "Hunter", "portrait": "hunter", "text": "So you have not forgotten it. Good."},
+  {"name": "Hunter", "portrait": "hunter", "text": "Now go down to the chief. He knows more about Ullr than any of us. And if you want someone who hits back, come and spar with me."}
+ ],
+ "chief": [
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "My arms remember. Now tell me what Ullr is after."},
+  {"name": "Chief", "portrait": "elder", "text": "The Ice Gem. It lies high in the mountains, and whoever holds it commands the cold."},
+  {"name": "Chief", "portrait": "elder", "text": "Hear this, Lofi. He does not need to freeze the whole world to save us. With the gem he could keep the winter here, where the yetis live, and leave the rest alone."},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "Then why doesn't he?"},
+  {"name": "Chief", "portrait": "elder", "text": "Because he believes yetis stand above every other creature. Why should birds and humans have a world, he says, when it could all be ours?"},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "So everything else would die for his pride."},
+  {"name": "Chief", "portrait": "elder", "text": "Yes. And you are the only one he ever listened to. Find him before he finds the gem. Talk to him if you can. Stop him if you must."},
+  {"name": "Chief", "portrait": "elder", "text": "But before you leave, look in on the sick little one beside my hut. Then see the merchant, down the street. He has something for you."}
+ ],
+ "chief_again": [
+  {"name": "Chief", "portrait": "elder", "text": "Find him before he finds the gem, Lofi. The road out begins at the end of the street."}
+ ],
+ "child_before": [
+  {"name": "Mother", "portrait": "mother", "text": "Not now, Lofi. The little one has only just fallen asleep."}
+ ],
+ "child": [
+  {"name": "Child", "small": true, "portrait": "child", "text": "Lofi? When does the snow come back?"},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "I don't know, small one. But I'm going to find Ullr, and then we will find a way."},
+  {"name": "Child", "small": true, "portrait": "child", "text": "He always let me ride on his shoulders. Is he angry with us?"},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "No. He is sad. Sometimes that looks the same."},
+  {"name": "Mother", "portrait": "mother", "text": "Some of us say we should let him do it, because then our children would live. But I can't want that, not if everything else has to die for it. Bring him home, Lofi."}
+ ],
+ "child_again": [
+  {"name": "Child", "small": true, "portrait": "child", "text": "Did you find him yet?"}
+ ],
+ "merchant_before": [
+  {"name": "Merchant", "portrait": "merchant", "text": "The chief is asking for you. Go to him first. My workshop isn't going anywhere."}
+ ],
+ "merchant": [
+  {"name": "Merchant", "portrait": "merchant", "text": "There he is! Off to catch Ullr with nothing but that toothpick on your back?"},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "The chief says you have something for me."},
+  {"name": "Merchant", "portrait": "merchant", "text": "Vines. Stab your sword into the ground, and they shoot up and hold whoever stands in front of you. Wolves, yetis, all of them. A mammoth only gets angry."},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "I'll take them."},
+  {"name": "Merchant", "portrait": "merchant", "text": "For 150 mork you will. Every beast you beat leaves some behind. Come back when you have enough."},
+  {"name": "Merchant", "portrait": "merchant", "text": "Take the road at the end of the street. Or smash the gate behind the training ground, if you feel like hitting something. You will find Ullr's tracks either way."}
+ ],
+ "hold_training": [
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "Not yet. The chief sent me to the training ground first."}
+ ],
+ "hold_chief": [
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "Not yet. The chief is waiting by his fire, and he knows something about Ullr."}
+ ]
+}

@@ -6,7 +6,8 @@ extends CanvasLayer
 ## One line at a time, low in the middle where no thumb and no HUD piece is, with the button of whatever he plays with; it goes when he
 ## has done it. Up to the yard and to the gate a soft blue light goes a little ahead of him (way_light.gd; the ways: data/story/routes.json,
 ## tools/make_routes.gd). Once he is on the road out of the village nothing shows him the way any more: there are the map and the tracks.
-## Nothing holds him: walk off to the road and the village's lessons are over. What was learned never comes again (kept like the save).
+## What was learned never comes again (kept like the save). What the story asks of him in the village does, in every new game: up to the training
+## ground, back to the chief, to the sick child, to the merchant and out after Ullr (village_path.gd); it stands among the lessons, with a line and the light.
 
 const FILE := "user://first_steps.json"
 const ROUTES := "res://data/story/routes.json"
@@ -17,10 +18,18 @@ const STREET := Vector2(2950, 1350)                ## ... and right of this and 
 const ICE := Vector2(4885, -2120)                  ## over the frozen gate
 const BEFORE_IT := Vector2(4870, -1690)            ## where he stands to smash it
 const YARD := ["run", "yard", "attack", "roll", "flash", "gate", "road"]      ## one after another
+const PATH := ["chief", "child", "merchant", "leave"]      ## where the story sends him (VillagePath)
+const WHO := {"chief": VillagePath.ELDER, "child": VillagePath.CHILD, "merchant": VillagePath.MERCHANT}
+## the ways there; of two, the one he is nearer to
+const WAYS := {"yard": ["to_the_yard"], "chief": ["to_the_chief"], "child": ["to_the_child"], "merchant": ["to_the_merchant"], "gate": ["to_the_gate"], "leave": ["from_the_merchant", "to_the_road"]}
 ## id -> [the button, words with a button, words on a phone (its buttons show pictures)]
 const WORDS := {
 	"run": ["move", "Run", "Put your left thumb down and run"],
-	"yard": ["", "Follow the blue light up to the training yard", "Follow the blue light up to the training yard"],
+	"yard": ["", "Follow the blue light up to the training ground", "Follow the blue light up to the training ground"],
+	"chief": ["", "Go back down to the chief. He waits by his fire", "Go back down to the chief. He waits by his fire"],
+	"child": ["", "Look in on the sick little one beside the chief's hut", "Look in on the sick little one beside the chief's hut"],
+	"merchant": ["", "The merchant has something for you. Follow the light down the street", "The merchant has something for you. Follow the light down the street"],
+	"leave": ["", "The road out is at the end of the street. Follow Ullr's tracks", "The road out is at the end of the street. Follow Ullr's tracks"],
 	"attack": ["attack", "Strike the straw dummy. Keep pressing for all five blows", "Tap the big button to strike the dummy. Keep tapping for all five blows"],
 	"roll": ["roll", "Roll away from a blow", "Roll away from a blow"],
 	"flash": ["flash", "Flash step, right through an enemy", "Flash step, right through an enemy"],
@@ -134,7 +143,7 @@ func _process(delta: float) -> void:
 		if now != "" and _t >= LEAST and _done(now):
 			_learn(now)
 			now = ""
-		if now == "" or now in YARD:
+		if now == "" or now in YARD or now in PATH:
 			var next := _next()
 			if next != now:
 				now = next
@@ -166,6 +175,9 @@ func _next() -> String:
 	if _out() and not seen.has("road"):
 		_past_the_village()
 		_keep()
+	var step := VillagePath.step()
+	if step != "" and _story.path != null:
+		return _for_the_story(step)
 	if _gate() != null and _gate().gone.has("gate_ice") and not seen.has("gate"):
 		_learn("gate")
 	if _at_the_gate():                                # walked past the dummy? What stands in front of him goes first
@@ -176,6 +188,31 @@ func _next() -> String:
 		if not seen.has(id) and not (id == "roll" and not InputDevice.has_roll()) and not (id == "gate" and (_gate() == null or _gate().gone.has("gate_ice"))):
 			return id
 	return ""
+
+
+## The line for what the village asks of him. The lessons he hasn't had yet stand among it, where they belong.
+func _for_the_story(step: String) -> String:
+	var far := _lofi.global_position.distance_to(DUMMY)
+	if step == "training":
+		if not Progress.told.has("called"):           # the chief is about to call him
+			return ""
+		if not seen.has("run"):
+			return "run"
+		return "attack" if far < 420.0 else "yard"
+	if step == "chief" and far < 1100.0:
+		if not seen.has("roll") and InputDevice.has_roll():
+			return "roll"
+		if not seen.has("flash"):
+			return "flash"
+	if step == "leave" and _up_there():               # he takes the gate: that is as good a way
+		return "gate" if _gate() != null and not _gate().gone.has("gate_ice") else ""
+	return step
+
+
+## On the path from the training ground up to the gate, or behind it.
+func _up_there() -> bool:
+	var at := _lofi.global_position
+	return at.y < -260.0 and at.x > 3900.0 or at.x > 4990.0 and at.y < ROAD.y
 
 
 func _done(id: String) -> bool:
@@ -192,6 +229,8 @@ func _done(id: String) -> bool:
 			return _gate() == null or _gate().gone.has("gate_ice")
 		"road":
 			return _out() or _t > 8.0
+		"chief", "child", "merchant", "leave":
+			return VillagePath.step() != id
 		"flask":
 			return _lofi.flasks < Lofi.flasks_full or _lofi.hp > _lofi.max_hp * 0.8 or _t > 12.0
 		"level":
@@ -204,9 +243,13 @@ func _done(id: String) -> bool:
 
 
 func _learn(id: String) -> void:
+	if id in PATH:
+		return
 	seen[id] = true
 	if id == "attack":
 		Sound.play("save", 0.8)
+		if _story.path:
+			_story.path.did("training")
 	if id == "gate":                                  # whoever broke through knows how to run and strike: nobody is sent back to the dummy
 		for before in ["run", "yard", "attack"]:
 			seen[before] = true
@@ -261,8 +304,25 @@ func _show_the_way(on: bool) -> void:
 		_light.circle(DUMMY + Vector2(0, 26), Vector2(74, 27))
 	elif now == "gate" and _lofi.global_position.distance_to(BEFORE_IT) < 260.0:
 		_light.circle(BEFORE_IT + Vector2(30, -14), Vector2(170, 24))
-	elif now == "yard" or now == "gate":
-		_light.lead(_point_ahead.bind(_routes.get("to_the_yard" if now == "yard" else "to_the_gate", PackedVector2Array())))
+	elif now in PATH and _at_whom() != null and _lofi.global_position.distance_to(_at_whom().global_position) < 330.0:
+		_light.circle(_at_whom().global_position + Vector2(0, 6), Vector2(78, 28))
+	elif WAYS.has(now):
+		_light.lead(_point_ahead.bind(_nearest(WAYS[now])))
+
+
+## Of these ways the one that begins or passes nearest to him.
+func _nearest(ways: Array) -> PackedVector2Array:
+	var here := _lofi.global_position
+	var best := PackedVector2Array()
+	for w: String in ways:
+		var route: PackedVector2Array = _routes.get(w, PackedVector2Array())
+		if best.is_empty() or here.distance_to(ahead(route, here, 0.0)) < here.distance_to(ahead(best, here, 0.0)):
+			best = route
+	return best
+
+
+func _at_whom() -> Node2D:
+	return _story.world.get_node_or_null(str(WHO.get(now, ""))) as Node2D
 
 
 ## So many px ahead of him along the way. Is he off it, it leads back to it first.

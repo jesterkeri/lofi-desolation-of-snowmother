@@ -141,6 +141,20 @@ def check(B, a, offset, out_path, walk_world=None):
     sheet.save(out_path)
 
 
+def calm(png, box=(560, 1100, 1120, 1420), usual=182.0, keep=0.12):
+    """24 Dec: beside the way to the footbridge the patch had taken up too much light (a pale yellow spot in the snow, 235 where the snow around has 175). Takes it back
+    to the light of the snow around it; box in tile px of the street's ground. (cut_street.py does it at the end.)"""
+    im = Image.open(png); a = np.asarray(im).astype(float); x0, y0, x1, y1 = box; part = a[y0:y1, x0:x1]; rgb = part[..., :3]; K = [.299, .587, .114]
+    lum = rgb @ K; snow = ((lum > 135) & (part[..., 3] > 230)).astype(float); L = _soft_blur(rgb, snow, 20.0); l = L @ K
+    usually = np.median(rgb[(snow > 0) & (l < np.percentile(l[snow > 0], 60))], axis=0)
+    t = np.clip((l - usual) / 24.0, 0, 1); w = t * t * (3 - 2 * t) * ndimage.gaussian_filter(snow, 2.0)
+    yy, xx = np.mgrid[0:y1 - y0, 0:x1 - x0]; edge = np.minimum.reduce([xx, yy, x1 - x0 - 1 - xx, y1 - y0 - 1 - yy]); w *= np.clip(edge / 40.0, 0, 1)
+    want = usually * ((usual + np.maximum(l - usual, 0) * keep) / (usually @ K))[..., None]
+    part[..., :3] = np.clip(rgb * (1 + w[..., None] * (want / np.maximum(L, 1.0) - 1)), 0, 255); a[y0:y1, x0:x1] = part
+    print('changed', int((w > .02).sum()), 'px, brightest light', round(float(l.max())), '->', round(float((_soft_blur(part[..., :3], snow, 20.0) @ K).max())))
+    return Image.fromarray(a.round().astype('uint8'), im.mode)
+
+
 if __name__ == '__main__':
     import json
     import cut_street as cs

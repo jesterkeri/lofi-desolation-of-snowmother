@@ -4,6 +4,8 @@
 //        menu the living main menu: how long each frame takes
 //        pause New Game, Esc, Save, Main menu, Continue; full screen; coming back from another tab
 //        talk the hunter in his camp, from the first line to the last: by touch with --phone
+//        village what the village asks of him at the beginning of a game, every line of it with a picture: by touch with --phone, by controller
+//                alone with --pad. --talks=chief,child: only these (their names in data/dialogue/village.json)
 //        hunt Survival, The hunt: he runs and strikes for --for=40 seconds, then the map
 //        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend; ?wave=6: it begins with the sixth)
 //        again Survival, Start again, a strike; back to the main menu, New Game, a strike: is he drawn the second time too?
@@ -35,7 +37,7 @@
 // The profile is thrown away afterwards, and what earlier runs left behind when the next one starts. It stops itself after --most seconds: don't cut it off from outside, or its browser stays open.
 // Three at a time are plenty for one machine. Needs the localhost server (.claude/launch.json, lofi-game-web).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -46,6 +48,7 @@ const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${o
 const IPAD = args.includes('--ipad');
 const IPHONE = args.includes('--iphone');
 const PHONE = IPAD || IPHONE || args.includes('--phone');
+const BYPAD = args.includes('--pad');
 const SLOW = Number(opt('slow', 1));
 const URL_ = opt('url', 'http://localhost:4341/');
 const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
@@ -53,6 +56,7 @@ const TAG = `web_${what}${PHONE ? '_phone' : ''}`;
 const W = IPAD ? 1180 : PHONE ? 844 : 1600;
 const H = IPAD ? 820 : PHONE ? 390 : 900;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const VILLAGE = JSON.parse(readFileSync(new URL('../data/dialogue/village.json', import.meta.url), 'utf8'));
 
 mkdirSync(OUT, { recursive: true });
 sweep();
@@ -195,7 +199,7 @@ if (what === 'memory') {
 				return { textures: t, n: tex.size, render: sum(rb), buffers: sum(buf), audio: M.audio.reduce((n, [r, b]) => n + (r.deref() ? b : 0), 0), wasm: M.wasm?.buffer.byteLength || 0, asked: M.asked && { initial: M.asked.initial, maximum: M.asked.maximum }, files: M.files, js: performance.memory?.usedJSHeapSize || 0, by, big: big.slice(0, 14).map((x) => [x.w + 'x' + x.h, '0x' + x.f.toString(16), x.m, Math.round(x.b / 1e5) / 10]), canvas: [...document.querySelectorAll('canvas')].map((c) => c.width + 'x' + c.height), err: M.err }; };
 		})();` });
 }
-if (['pad', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
+if (BYPAD || ['pad', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 		window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
 		navigator.getGamepads = () => [window.__pad, null, null, null];` });
@@ -308,7 +312,28 @@ function word(i, rows) {
 	const step = Math.min(PHONE ? 58 : 50, (vh - 34 - top) / rows);
 	return [((vw - 1536 * k) / 2 + 740 * k) * (W / vw), (top + step * i) * (H / vh)];
 }
-/** New Game. The old yeti's story comes first (since 24 Dec): it is skipped, with Esc, or on a phone with the word "Skip" in the corner. */
+/** How many lines have been spoken so far. "Talk" and "on" by whatever the player has in his hands. */
+const lines = async () => {
+	const h = JSON.parse(await js('LofiSound.state()', false)).heard || {};
+	return (h.talk_deep || 0) + (h.talk_small || 0);
+};
+const ask = async () => (BYPAD ? hit(3) : PHONE ? press(W - 424 * (H / 720), H - 218 * (H / 720)) : key('e', 'KeyE', 69));
+const on = async () => (BYPAD ? hit(0) : PHONE ? press(W * 0.6, H * 0.5) : key('e', 'KeyE', 69));
+/** Hears one of the village's talks out: a press shows the whole line (a short one is there by itself), the next one goes on. Waits for its first line.
+ *  How many there were. */
+const hearOut = async (about, was, name = '') => {
+	for (let i = 0; i < 30 && (await lines()) === was; i += 1) await wait(150);
+	if ((await lines()) === was) return 0;
+	await wait(350);
+	for (const [i, line] of VILLAGE[about].entries()) {
+		if (line.text.length > 60) await on();
+		else await wait((line.text.length / 45) * 1000);           // 45 letters a second (dialogue_box.gd)
+		if (name) await picture(`${name}_${i + 1}`);
+		await on();
+	}
+	return (await lines()) - was;
+};
+/** New Game. The old yeti's story comes first (since 24 Dec): it is skipped, with Esc, or on a phone with the word "Skip" in the corner. Then the chief calls him. */
 const newGame = async (rows = 4) => {
 	await press(...word(0, rows));
 	for (let i = 0; i < 12; i++) {
@@ -317,9 +342,10 @@ const newGame = async (rows = 4) => {
 		await wait(2600);
 		if (PHONE) await press(W - 60 * (H / 720), 48 * (H / 720));
 		else await key('Escape', 'Escape', 27);
-		await wait(1500);
 		break;
 	}
+	await hearOut('wakes', await lines(), args.includes('--chief') ? 'chief_calls' : '');
+	await wait(500);
 };
 // a row of the pause menu (pause_menu.gd): one block, centred on the height
 const row = (i, rows) => [200 * (H / 720), ((720 - (96 + (rows - 1) * 47)) / 2 + 78 + 47 * i) * (H / 720)];
@@ -502,6 +528,28 @@ try {
 		await picture('3_after');
 		console.log(first === 0 ? 'NOBODY SPOKE' : `lines spoken after the first press ${first}, after forty more ${last}${last <= first ? ': STUCK' : ''}`);
 	}
+	if (what === 'village') {                                // straight to where each of them speaks (?at= and ?told=, only on this computer)
+		const WHERE = { not_yet: ['1400,1530', 'called'], child_before: ['1070,1500', 'called'], merchant_before: ['3640,2470', 'called'], trained: ['3560,120', 'called,training'], chief: ['1400,1530', 'called,training,sent'],
+			child: ['1070,1500', 'called,training,sent,chief'], merchant: ['3640,2470', 'called,training,sent,chief,child'], chief_again: ['1400,1530', 'called,training,sent,chief,child,merchant'], hold_training: ['4900,1610', 'called'] };
+		for (const about of opt('talks', 'trained,chief,child,merchant').split(',')) {
+			await start(`${URL_}${URL_.includes('?') ? '&' : '?'}at=${WHERE[about][0]}&told=${WHERE[about][1]}&hour=12`, BYPAD);
+			if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+			await wait(900);
+			const was = await lines();
+			await picture(`${about}_0`);
+			if (about === 'trained') {                           // the lessons first: the roll and the flash step
+				for (const [k, code, vk, b] of [[' ', 'Space', 32, 1], ['q', 'KeyQ', 81, 0]]) {
+					if (BYPAD) await hit(b);
+					else await key(k, code, vk);
+					await wait(2300);
+				}
+			} else if (!about.startsWith('hold')) await ask();
+			const said = await hearOut(about, was, about);
+			console.log(`${about}: ${said} of ${VILLAGE[about].length} lines${said === VILLAGE[about].length ? '' : '  !!'}`);
+			await wait(1200);
+			await picture(`${about}_after`);
+		}
+	}
 	const survival = async (which = 0) => {                  // Survival, and there the yard (0) or the hunt (1)
 		await press(...word(1, 4));
 		await wait(350);
@@ -621,8 +669,16 @@ try {
 			await hit(A);
 			await wait(1500);
 			await ears('A: the next picture');
+			const was = await lines();
 			await hit(B);
-			await wait(3000);
+			for (let i = 0; i < 30 && (await lines()) === was; i += 1) await wait(150);
+			if ((await lines()) > was) {                         // the chief calls him: A goes through it
+				await wait(300);
+				await picture('2_the_chief_calls');
+				for (let i = 0; i < 2 * VILLAGE.wakes.length; i += 1) await hit(A);
+				console.log(`the chief: ${(await lines()) - was} of ${VILLAGE.wakes.length} lines`);
+			}
+			await wait(700);
 		}
 		await ears('in the village');
 		await picture('2_new_game_by_A');
@@ -950,7 +1006,7 @@ try {
 		await run('d', 'KeyD', 68, 1700);
 		await wait(900);
 		await picture('2_the_way');
-		await start(`${URL_}?at=3380,190`);
+		await start(`${URL_}?at=3380,190&told=called`);
 		await run('d', 'KeyD', 68, 120);
 		await wait(1500);
 		await picture('3_the_dummy');

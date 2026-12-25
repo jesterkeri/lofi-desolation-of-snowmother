@@ -212,7 +212,7 @@ func _lofi_rows() -> Array:
 	if Lofi.flasks_full > 0:
 		add.call("icon_flask", "Flask", "%d of %d" % [lofi.flasks, Lofi.flasks_full], "One drink gives you %d health. A rest at a fire fills them." % roundi(lofi.max_hp * lofi.tuning.flask_heal))
 	if story:
-		add.call("", "Mork", str(Growth.learned), "Everyone you beat gives you some. Spend it on a level at a fire, or at the round yeti's workshop.")
+		add.call("", "Mork", str(Growth.learned), "Everyone you beat gives you some. Spend it on a level at a fire, or at the merchant's workshop in the village.")
 	return out
 
 

@@ -16,6 +16,7 @@ static var sparred := 0                        ## training plans he has beaten t
 static var opened := {}                        ## what he has broken open for good: "gate_ice" -> true
 static var met := {}                           ## bosses whose scene he has seen: "mammoth" -> true (then the fight begins at once)
 static var done := {}                          ## bosses he has beaten for good: "mammoth" -> [x, y, which way it lies]
+static var told := {}                          ## what the village has said to him and what he has done for it: "begun", "training", "chief" ... (VillagePath)
 static var here := {}                          ## {"at": [x, y], "hp": n, "beaten": {encounter: [who]}}; empty = he is at last_fire
 
 
@@ -29,6 +30,7 @@ static func reset() -> void:
 	opened = {}
 	met = {}
 	done = {}
+	told = {}
 	Seen.reset()
 	Growth.reset()
 
@@ -53,7 +55,7 @@ static func save() -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lit": lit.keys(), "stones": stones.keys(), "last_fire": last_fire, "level": Growth.level, "learned": Growth.learned,
-			"owned": owned.keys(), "sparred": sparred, "opened": opened.keys(), "met": met.keys(), "done": done, "seen": Seen.text(), "here": here}))
+			"owned": owned.keys(), "sparred": sparred, "opened": opened.keys(), "met": met.keys(), "told": told.keys(), "done": done, "seen": Seen.text(), "here": here}))
 
 
 ## Reads the save. False when there is none, or it makes no sense.
@@ -76,6 +78,8 @@ static func restore() -> bool:
 		opened[str(id)] = true
 	for id in d.get("met", []):
 		met[str(id)] = true
+	for id in d.get("told", []):
+		told[str(id)] = true
 	if d.get("done") is Dictionary:
 		done = d["done"]
 	Seen.from_text(str(d.get("seen", "")))

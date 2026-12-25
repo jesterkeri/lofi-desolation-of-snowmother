@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_grit, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -94,6 +94,51 @@ func _press_for(action: String, frames: int) -> void:
 	Input.action_press(action)
 	await _frames(frames)
 	Input.action_release(action)
+
+
+## Waits until somebody speaks, then presses through it to the end. All that was said ("" = nobody spoke).
+func _listen(wait := 0) -> String:
+	for i in wait:
+		if DialogueBox.active:
+			break
+		await physics_frame
+	var said := ""
+	for i in 80:
+		if not DialogueBox.active:
+			break
+		for n in root.get_children():
+			if n is DialogueBox and not said.contains((n as DialogueBox)._text.text):
+				said += "%s: %s\n" % [(n as DialogueBox)._name.text, (n as DialogueBox)._text.text]
+		await _press_for("interact", 2)
+		await _frames(12)
+	return said
+
+
+## Does the blue light show something? (It rests between two flights.)
+func _light_shows(steps: FirstSteps) -> bool:
+	for i in 480:
+		if steps._light.shining():
+			return true
+		await physics_frame
+	return false
+
+
+## Runs along one of the ways the blue light shows, as somebody does who follows it. How far he is from its end when he stops.
+func _run_along(lofi: Lofi, steps: FirstSteps, way: PackedVector2Array) -> float:
+	for i in 1500:
+		if lofi.global_position.distance_to(way[-1]) < 40.0 or DialogueBox.active:
+			break
+		var to := steps._point_ahead(70.0, way) - lofi.global_position
+		to = Vector2(to.x, to.y / lofi.tuning.vertical_speed_scale).normalized()
+		for a: Array in [["move_right", to.x], ["move_left", -to.x], ["move_down", to.y], ["move_up", -to.y]]:
+			if a[1] > 0.05:
+				Input.action_press(a[0], a[1])
+			else:
+				Input.action_release(a[0])
+		await physics_frame
+	_release_all()
+	await _frames(12)
+	return lofi.global_position.distance_to(way[-1])
 
 
 ## Presses through whatever is being said, to the end. How many presses it took.
@@ -4967,11 +5012,18 @@ func _test_first_steps() -> void:
 	_check(steps.now == "yard" and steps.seen.has("run"), "he has run: on to the training yard (%s)" % steps.now)
 	var way: PackedVector2Array = steps._routes["to_the_yard"]
 	_check(way.size() > 5 and way[-1].distance_to(FirstSteps.DUMMY) < 160.0 and steps.ahead(way, Vector2(1700, 1420)).y < 1300.0, "the way leads up over the bridge to the dummy")
+	await _frames(50)                                 # (he comes to a stop)
 	lofi.global_position = Vector2(1700, 1420)
+	for i in 240:                                     # (what flies already set out from where he was before)
+		if not steps._light.shining():
+			break
+		await physics_frame
 	var most := 0.0
 	var seen_it := false
-	for i in 150:
+	for i in 900:                                     # one whole flight
 		await _frames(1)
+		if seen_it and not steps._light.shining():
+			break
 		for l: Dictionary in steps._light._lights:
 			if l["a"] > 0.3:
 				seen_it = true
@@ -5913,4 +5965,140 @@ func _test_village_gate() -> void:
 	_story().carry_on()
 	await _frames(2)
 	_check(not there.call("GateIce") and Progress.opened.has("gate_ice"), "and a game that goes on finds it open")
+	Progress.forget()
+
+
+## What sets Lofi on his way: the training ground first, then the chief, the sick child, the merchant, and out after Ullr. Played by
+## somebody who follows the blue light and speaks to whom it shows him; before that by somebody who doesn't.
+func _test_village_path() -> void:
+	print("The village sends him on his way")
+	DirAccess.remove_absolute(FirstSteps.file)
+	FirstSteps.live = true
+	var lofi := await _on_road(Vector2(1300, 1840))
+	var story := _story()
+	var world := story.world
+	var steps := story.get_node("FirstSteps") as FirstSteps
+	var hud := story.room.hud
+	var gate := _world.get_child(0).get_node("VillageGate") as Outland
+	var wall := story.path._wall
+	await _frames(20)
+	_check(VillagePath.step() == "" and not VillagePath.holds() and hud.objective == "Find Ullr's trail" and wall.collision_layer == 0, "a game from before this asks nothing of him, and nothing holds him")
+	var bad := []
+	var box := DialogueBox.open(self, [{"name": "Lofi", "portrait": "lofi_standin", "text": "..."}])
+	await _idle(2)
+	for f in DirAccess.get_files_at("res://data/dialogue"):
+		var talks: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue/" + f))
+		for lines: Array in ((talks as Dictionary).values() if talks is Dictionary else [talks]):
+			for l: Dictionary in lines:
+				box._text.text = l["text"]
+				if not ResourceLoader.exists("res://art/ui/portraits/%s.png" % l["portrait"]) or str(l["text"]).contains("\u2014") or box._text.get_line_count() > 3:
+					bad.append(l["text"])
+	_check(bad.is_empty() and box._text.get_line_count() == box._text.get_visible_line_count(), "everybody who speaks has a face, and what they say fits into the box %s" % [bad])
+	box.free()
+	DialogueBox.active = false
+	Story.begin_anew(self)
+	await _frames(40)
+	_check(VillagePath.step() == "training" and VillagePath.holds() and hud.objective == "Go to the training ground" and steps.now == "" and not DialogueBox.active, "a new game: he has just woken up (%s)" % hud.objective)
+	var said := await _listen(120)
+	_check(said.begins_with("Chief: Lofi!") and said.contains("training ground first") and Progress.told.has("called") and Progress.has_save(), "the chief calls him and sends him to the training ground first")
+	await _frames(20)
+	_check(steps.now == "run", "then come the first lessons (%s)" % steps.now)
+	# somebody who goes his own way
+	lofi.global_position = Vector2(4760, 1640)
+	Input.action_press("move_right")
+	said = await _listen(200)
+	_check(said.contains("training ground first"), "at the end of the street he remembers what the chief said")
+	await _frames(120)
+	lofi._start_flash_step(Vector2.RIGHT)
+	await _frames(60)
+	_release_all()
+	_check(lofi.global_position.x < VillagePath.ROAD.position.x + 2.0 and not DialogueBox.active, "and doesn't leave, whatever he presses (x %.0f)" % lofi.global_position.x)
+	lofi.global_position = Vector2(3000, 1000)
+	await _frames(5)
+	lofi.global_position = VillagePath.GATE + Vector2(0, 60)
+	gate.look(lofi.global_position, true)
+	said = await _listen(60)
+	var ice := (gate.tiles[0]["standing"] as Node2D).get_node("GateIce") as Breakable
+	for i in 8:
+		ice.take_hit(1, lofi.global_position, Vector2.UP)
+	_check(said.contains("training ground first") and not ice.is_broken and ice.hp == ice.max_hp and ice._ice._whole and steps.now != "gate", "nor through the gate: the ice holds, and not a crystal falls")
+	var meet := func(who: String) -> String:
+		lofi.global_position = (world.get_node(who) as Node2D).global_position + Vector2(50, 70)
+		await _frames(35)
+		await _press_for("interact", 2)
+		return await _listen(10)
+	_check((await meet.call("Elder")).contains("The training ground first") and (await meet.call("SleepyChild")).begins_with("Mother:"), "the chief sends him up again, and the child is asleep")
+	said = await meet.call("RoundOne")
+	_check(said.begins_with("Merchant: The chief") and PauseMenu.trading == null, "the merchant sends him to the chief, and sells nothing yet")
+	# and somebody who follows the light
+	lofi.global_position = Vector2(1300, 1840)
+	await _frames(5)
+	Input.action_press("move_right")
+	await _frames(130)
+	_release_all()
+	var off := await _run_along(lofi, steps, steps._routes["to_the_yard"])
+	_check(off < 60.0 and steps.now == "attack", "the light leads him up to the dummy (%.0f px from it; %s)" % [off, steps.now])
+	(world.find_child("TrainingDummy", true, false) as Node2D).call("take_hit", 3, lofi.global_position, Vector2.RIGHT)
+	await _frames(130)
+	_check(VillagePath.step() == "chief" and hud.objective == "Speak to the chief" and steps.now == "roll" and not DialogueBox.active, "the dummy is down: he has trained, and the roll and the flash step come first (%s, %s)" % [hud.objective, steps.now])
+	lofi._start_roll(Vector2.LEFT)
+	await _frames(130)
+	lofi._start_flash_step(Vector2.RIGHT)
+	said = await _listen(300)
+	_check(said.begins_with("Hunter:") and said.contains("go down to the chief"), "then the hunter sends him down to the chief")
+	await _frames(100)
+	_check(steps.now == "chief" and await _light_shows(steps), "the light leads there (%s)" % steps.now)
+	off = await _run_along(lofi, steps, steps._routes["to_the_chief"])
+	_check(off < 60.0 and (world.get_node("Elder/Talk") as TalkSpot).near, "he comes to the chief's hut (%.0f px)" % off)
+	await _press_for("interact", 2)
+	said = await _listen(10)
+	_check(said.contains("does not need to freeze the whole world") and said.contains("yetis stand above every other creature") and said.contains("the merchant"), "the chief tells him what the gem could do, and why Ullr wants more")
+	Progress.reset()
+	_check(Progress.restore() and Progress.told.has("chief") and VillagePath.step() == "child" and not VillagePath.holds(), "that is kept, and he may go")
+	await _frames(5)
+	_check(wall.collision_layer == 0 and hud.objective == "See the sick child" and steps.now == "child", "the road is open; the sick child is next (%s, %s)" % [hud.objective, steps.now])
+	off = await _run_along(lofi, steps, steps._routes["to_the_child"])
+	await _press_for("interact", 2)
+	said = await _listen(10)
+	_check(off < 60.0 and said.begins_with("Child: Lofi?") and said.contains("Mother:") and VillagePath.step() == "merchant", "he looks in on the sick child (%.0f px)" % off)
+	await _frames(20)
+	off = await _run_along(lofi, steps, steps._routes["to_the_merchant"])
+	var shop := world.get_node("RoundOne/Trade") as TalkSpot
+	_check(off < 60.0 and shop.near and shop.word == "Talk" and hud.objective == "Visit the merchant", "down the stairs and over the footbridge to the merchant (%.0f px)" % off)
+	await _press_for("interact", 2)
+	said = await _listen(10)
+	await _idle(3)
+	_check(said.contains("150 mork") and VillagePath.step() == "leave" and shop.word == "Trade" and PauseMenu.trading == null, "he hears about the vines")
+	await _press_for("interact", 2)
+	await _idle(3)
+	_check(PauseMenu.trading == null and not DialogueBox.active, "one press too many at the end of a talk starts nothing")
+	await _frames(35)
+	await _press_for("interact", 2)
+	await _idle(3)
+	_check(PauseMenu.trading != null and paused, "and from now on they trade")
+	(PauseMenu.trading as TradePage).close()
+	await _idle(3)
+	await _frames(20)
+	_check(steps.now == "leave" and await _light_shows(steps) and hud.objective == "Follow Ullr's trail", "then off after Ullr (%s)" % steps.now)
+	off = await _run_along(lofi, steps, steps._routes["from_the_merchant"])
+	await _frames(20)
+	_check(off < 60.0 and Progress.told.has("out") and VillagePath.step() == "" and not steps.now in FirstSteps.PATH, "out onto the snowfield, and the village asks nothing more (%.0f px, %s)" % [off, steps.now])
+	_check((await meet.call("Elder")).contains("Find him before he finds the gem") and (await meet.call("SleepyChild")).contains("Did you find him"), "whoever comes back is known")
+	# the other way out
+	Progress.told.erase("out")
+	Progress.told.erase("sent")
+	lofi.global_position = VillagePath.GATE + Vector2(0, 50)
+	gate.look(lofi.global_position, true)
+	ice = (gate.tiles[0]["standing"] as Node2D).get_node("GateIce") as Breakable
+	await _frames(100)
+	_check(steps.now == "gate" and await _light_shows(steps) and not DialogueBox.active, "up at the gate it speaks of the ice (%s)" % steps.now)
+	ice.take_hit(6, lofi.global_position, Vector2.UP)
+	await _frames(130)
+	_check(ice.is_broken and steps.now == "", "which breaks now, and behind it there are only the tracks (%s)" % steps.now)
+	lofi.global_position = steps._routes["to_the_gate"][0]
+	await _frames(5)
+	off = await _run_along(lofi, steps, steps._routes["to_the_gate"])
+	_check(off < 60.0, "(and the way up to the gate can be run as the light shows it: %.0f px)" % off)
+	FirstSteps.live = false
+	DirAccess.remove_absolute(FirstSteps.file)
 	Progress.forget()

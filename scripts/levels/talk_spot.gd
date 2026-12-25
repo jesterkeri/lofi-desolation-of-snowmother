@@ -11,10 +11,13 @@ extends Node2D
 
 signal used                                    ## pressed while he is near
 
+const BREATH := 0.45                           ## seconds after a talk in which a press starts nothing: whoever hammers through one would begin it again
+
 var near := false                              ## Lofi is close enough to talk (the phone's Talk button shows)
 var _lofi: Node2D
 var _prompt: PanelContainer
 var _label: Label
+var _breath := 0.0
 
 
 func _ready() -> void:
@@ -38,7 +41,8 @@ func _ready() -> void:
 	add_child(_prompt)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_breath = BREATH if DialogueBox.active else maxf(_breath - delta, 0.0)
 	if _lofi == null or not is_instance_valid(_lofi):
 		_lofi = get_tree().root.find_child("Lofi", true, false) as Node2D
 		if _lofi == null:
@@ -57,7 +61,7 @@ func _process(_delta: float) -> void:
 				near = false
 	_prompt.visible = near and not DialogueBox.active
 	_label.text = word if TouchControls.active else InputDevice.key_name("talk") + "  " + word   # phone: the Talk button
-	var pressed := InputMap.has_action("interact") and Input.is_action_just_pressed("interact")
+	var pressed := _breath <= 0.0 and InputMap.has_action("interact") and Input.is_action_just_pressed("interact")
 	if near and not DialogueBox.active and pressed:
 		used.emit()
 	if near and not DialogueBox.active and pressed and dialogue != "":

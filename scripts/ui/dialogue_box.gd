@@ -91,7 +91,7 @@ func _build() -> void:
 	_splat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_splat.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_splat.offset_left = -230; _splat.offset_right = -40
-	_splat.offset_top = -250; _splat.offset_bottom = -60
+	_splat.offset_top = -268; _splat.offset_bottom = -78
 	_root.add_child(_splat)
 	# the bar
 	var bar := Panel.new()
@@ -100,7 +100,7 @@ func _build() -> void:
 	sb.border_width_top = 2
 	sb.border_color = Color(1, 1, 1, 0.12)
 	bar.add_theme_stylebox_override("panel", sb)
-	_bottom(bar, 330, -40, -150, -24, true)
+	_bottom(bar, 330, -40, -168, -24, true)                 # three lines of text fit into it
 	_root.add_child(bar)
 	# portrait: flat 2D drawing in front of the bar, standing on the bottom edge and running off it
 	_portrait = TextureRect.new()
@@ -115,7 +115,7 @@ func _build() -> void:
 	_brush = TextureRect.new()
 	_brush.texture = BRUSH
 	_brush.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bottom(_brush, 318, 318 + 400, -212, -132)
+	_bottom(_brush, 318, 318 + 400, -230, -150)
 	_brush.pivot_offset = Vector2(200, 40)
 	_brush.rotation = -0.05
 	_root.add_child(_brush)
@@ -126,7 +126,7 @@ func _build() -> void:
 	tb.skew = Vector2(0.35, 0)
 	_tab_style_margins(tb)
 	_tab.add_theme_stylebox_override("panel", tb)
-	_bottom(_tab, 356, 356 + 210, -190, -150)
+	_bottom(_tab, 356, 356 + 210, -208, -168)
 	_root.add_child(_tab)
 	_name = Label.new()
 	_name.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -141,7 +141,7 @@ func _build() -> void:
 	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_text.add_theme_color_override("font_color", Color(0.95, 0.95, 0.93))
 	_text.add_theme_font_size_override("font_size", 25)
-	_bottom(_text, 372, -96, -130, -34, true)
+	_bottom(_text, 386, -92, -152, -36, true)
 	_root.add_child(_text)
 	# bobbing arrow once the line is done
 	_arrow = Polygon2D.new()

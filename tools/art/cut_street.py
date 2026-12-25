@@ -70,6 +70,7 @@ def main():
     alpha = (alpha * 255).astype(np.uint8)
     ground = Image.fromarray(BG).convert('RGBA'); ground.putalpha(Image.fromarray(alpha))
     ground.save(os.path.join(OUT, 'ground.png'))
+    snow_path.calm(os.path.join(OUT, 'ground.png')).save(os.path.join(OUT, 'ground.png'))
 
     # ---- the floor: the 3D's walkable, in the street and the square's corner corridor ----
     walk = g[..., 0] > 127

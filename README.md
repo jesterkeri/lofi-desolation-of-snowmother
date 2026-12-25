@@ -33,7 +33,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 59 server tests, 845 game tests, 145 tests of survival and the leaderboard |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 59 server tests, 874 game tests, 145 tests of survival and the leaderboard |
 | **Size** | About 42,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game](https://lofi-snowmother.vercel.app), choose **Survival**, then **The yard**, defeat one wolf, fall, sign in with Google and look for your name |
 
@@ -197,11 +197,13 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 
 **New Game opens with the old yeti's story** ([`picture_story.gd`](scripts/story/picture_story.gd)): seven paintings and 72 seconds about why the ice is melting, what Ullr wants to do about it, and why Lofi has to stop him. The words appear as they are spoken, the music steps back while he talks and follows along when a player goes on early, and any player can skip it.
 
+**Then the village sends him on his way** ([`village_path.gd`](scripts/story/village_path.gd), the words in [`village.json`](data/dialogue/village.json)). The chief calls him and sends him up to the training ground first. When the straw dummy lies in the snow he comes back, and the chief tells him what Ullr is after: with the Ice Gem he could keep the winter only where the yetis live, but he believes that yetis stand above every other creature and wants the whole world. A sick child and the merchant are still waiting for a word, then the road is his. A line, a soft blue light and the HUD say what comes next ([`first_steps.gd`](scripts/story/first_steps.gd)). Until the chief has spoken the gate and the road stay shut, after that nobody has to do anything in order.
+
 Places, fires, fights and people are listed in [`level1.json`](data/story/level1.json) and run by [`story.gd`](scripts/story/story.gd).
 
 | Place | What is there |
 |---|---|
-| **Snowmother village** | The square with the elder's fire, the training yard with a dummy and things to break, a street over a footbridge, seven villagers who stand, walk or follow each other, and a gate that Ullr froze shut |
+| **Snowmother village** | The square with the chief's fire, the training yard with a dummy, a hunter to spar with and things to break, a street over a footbridge with the merchant's workshop, seven villagers who stand, walk or follow each other, and a gate that Ullr froze shut |
 | **The snowfield** | An old fire ring to light |
 | **The snow forest** | The first fights, always with wolves, one at a time |
 | **The hunter's camp** | A yeti hunter who has heard Ullr pass, and a fire |
@@ -211,7 +213,7 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 
 - **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
 - **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
-- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 15 for a wolf to 200 for the mammoth. He spends it on levels at a fire, up to level 30, or on what the round yeti sells at the workshop: vines that hold small enemies for a moment, for 150 mork. Points only exist in survival.
+- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 15 for a wolf to 200 for the mammoth. He spends it on levels at a fire, up to level 30, or on what the merchant sells at his workshop: vines that hold small enemies for a moment, for 150 mork. Points only exist in survival.
 - **The trail climbs** from level 1 at the edge of the forest to level 12 at its end, and enemies grow with Lofi too ([`growth.gd`](scripts/story/growth.gd)). Early ones warn longer and come one at a time. Later ones are quicker, attack together, and answer after a few strikes instead of flinching for ever. A place far above Lofi's level hits harder still until he has caught up; the map shows it in red. Robots that can fall [measure how hard it is](DEVLOG.md).
 - **Nobody stands where they stood before.** After every rest, journey or new level the enemies in the open land are dealt anew ([`shuffle.gd`](scripts/story/shuffle.gd)). Only the forest always belongs to the wolves. One or two wait at a place. A crowd only stands where one can see it coming: at the followers' tents, and under the last spire.
 - **Fourteen arctic foxes** live alone, each on ground of its own, from the pond outside the village to the far end of the open land ([`fox.gd`](scripts/world/fox.gd), [`wildlife.gd`](scripts/world/wildlife.gd)). They never bite, they only run. Whoever catches one gets more mork than for a wolf, and a hunter in the village tells Lofi where to look.
@@ -397,7 +399,7 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count | 59 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening | 845 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village | 874 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboard side of the game, with a stand-in wallet | 145 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).

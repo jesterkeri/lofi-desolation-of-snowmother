@@ -161,6 +161,11 @@ func hit(left: int, most: int, from: Vector2) -> void:
 	_chips(at, 9 + 3 * _step)
 
 
+## A blow that does nothing to it: a few chips.
+func shrug(from: Vector2) -> void:
+	_chips(_struck(from), 6)
+
+
 func burst(from: Vector2) -> void:
 	_take_apart()
 	var at := _struck(from)
