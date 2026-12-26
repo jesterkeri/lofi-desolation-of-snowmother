@@ -1,0 +1,3880 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/lofi.gd" id="1_2kh8a"]
+[ext_resource type="Resource" path="res://data/tuning/player_tuning.tres" id="2_d8amw"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_mvbv4"]
+radius = 12.0
+height = 44.0
+
+[sub_resource type="Animation" id="Animation_7r7wn"]
+length = 0.32
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, -0.06, 0.1, 0.03]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.12, -0.28, 0.12]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [-0.12, 2.6, -1.35, -0.6]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, -0.5, 0.0, -0.2]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -49), Vector2(0, -52)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_3ugie"]
+length = 0.14
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.82, 0.82]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-0.82, -0.82]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, -47), Vector2(0, -47)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 0.85)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 0.85)]
+}
+
+[sub_resource type="Animation" id="Animation_53uwg"]
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.12]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.12, -0.16999999999999998, -0.12]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -50), Vector2(0, -52)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_joco6"]
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.05, -0.05, 0.05]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.18, 0.42, -0.18]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.18, -0.42, 0.18]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -56), Vector2(0, -52), Vector2(0, -56), Vector2(0, -52)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 0.75), Vector2(1, 1), Vector2(1, 0.75)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1, 0.75), Vector2(1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_qqfff"]
+_data = {
+&"attack": SubResource("Animation_7r7wn"),
+&"flash_step": SubResource("Animation_3ugie"),
+&"idle": SubResource("Animation_53uwg"),
+&"run": SubResource("Animation_joco6")
+}
+
+[sub_resource type="Animation" id="Animation_0chcr"]
+length = 0.32
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, -0.096, 0.22400000000000003, 0.064]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.1, 0.5, 0.25]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.15, 0.7, 0.3]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [-0.3, 2.6, -1.35, -0.6]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [-0.3, -0.6, 0.0, -0.2]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.05, 0.32000000000000006, 0.16000000000000003]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.05, -0.36000000000000004, -0.2]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, -52)]
+}
+
+[sub_resource type="Animation" id="Animation_krb3b"]
+length = 0.14
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.32000000000000006, 0.32000000000000006]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.04, 1.04]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.3, 1.3]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.1, 1.1]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.6400000000000001, 0.6400000000000001]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.6, 0.6]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-0.2, -0.2]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.5, 0.5]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, -48), Vector2(0, -48)]
+}
+
+[sub_resource type="Animation" id="Animation_irojh"]
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.03, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.08, 0.16, 0.08]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.15]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.3, -0.36, -0.3]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.05]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.05]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -50), Vector2(0, -52)]
+}
+
+[sub_resource type="Animation" id="Animation_ytjkl"]
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.08000000000000002, 0.08000000000000002]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.36000000000000004, 0.52, 0.36000000000000004]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.48, 0.4, -0.48]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.32000000000000006, -0.5599999999999999, 0.32000000000000006]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.4, -0.48, 0.4]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.5599999999999999, 0.4, 0.15, 0.2, 0.5599999999999999]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.48, 0.4, -0.48]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.15, 0.2, 0.5599999999999999, 0.4, 0.15]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -56), Vector2(0, -52), Vector2(0, -56), Vector2(0, -52)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_6jlgm"]
+_data = {
+&"attack": SubResource("Animation_0chcr"),
+&"flash_step": SubResource("Animation_krb3b"),
+&"idle": SubResource("Animation_irojh"),
+&"run": SubResource("Animation_ytjkl")
+}
+
+[sub_resource type="Animation" id="Animation_6tr14"]
+length = 0.32
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, -0.12, 0.28, 0.08]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.1, 0.5, 0.25]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.15, 0.7, 0.3]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [-0.3, 2.6, -1.35, -0.6]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [-0.3, -0.6, 0.0, -0.2]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.05, 0.4, 0.2]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.05, -0.45, -0.25]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, -52)]
+}
+
+[sub_resource type="Animation" id="Animation_v8vx5"]
+length = 0.14
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.4, 0.4]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.3, 1.3]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.3, 1.3]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.1, 1.1]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.8, 0.8]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.6, 0.6]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-0.2, -0.2]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.5, 0.5]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, -48), Vector2(0, -48)]
+}
+
+[sub_resource type="Animation" id="Animation_ohhvv"]
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.03, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.08, 0.16, 0.08]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.15]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.3, -0.36, -0.3]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.05]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.05]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -50), Vector2(0, -52)]
+}
+
+[sub_resource type="Animation" id="Animation_mgpt0"]
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.1, 0.1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.45, 0.65, 0.45]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.6, 0.5, -0.6]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.4, -0.7, 0.4]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.5, -0.6, 0.5]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.7, 0.4, 0.15, 0.2, 0.7]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.6, 0.5, -0.6]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.15, 0.2, 0.7, 0.4, 0.15]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -56), Vector2(0, -52), Vector2(0, -56), Vector2(0, -52)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_uxpgi"]
+_data = {
+&"attack": SubResource("Animation_6tr14"),
+&"flash_step": SubResource("Animation_v8vx5"),
+&"idle": SubResource("Animation_ohhvv"),
+&"run": SubResource("Animation_mgpt0")
+}
+
+[sub_resource type="Animation" id="Animation_widgr"]
+length = 0.32
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, -0.096, 0.22400000000000003, 0.064]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.1, 0.5, 0.25]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.15, -0.7, -0.3]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.3, -2.6, 1.35, 0.6]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.3, 0.6, 0.0, 0.2]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.05, 0.32000000000000006, 0.16000000000000003]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.05, -0.36000000000000004, -0.2]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, -52)]
+}
+
+[sub_resource type="Animation" id="Animation_d8ugw"]
+length = 0.14
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.32000000000000006, 0.32000000000000006]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.04, 1.04]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-1.3, -1.3]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-1.1, -1.1]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.6400000000000001, 0.6400000000000001]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.6, 0.6]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-0.2, -0.2]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.5, 0.5]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, -48), Vector2(0, -48)]
+}
+
+[sub_resource type="Animation" id="Animation_amgwb"]
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.03, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.08, 0.16, 0.08]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.15]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.3, 0.36, 0.3]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.05]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.05]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -50), Vector2(0, -52)]
+}
+
+[sub_resource type="Animation" id="Animation_317cl"]
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.08000000000000002, 0.08000000000000002]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.36000000000000004, 0.52, 0.36000000000000004]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.48, -0.4, 0.48]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.2]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.32000000000000006, 0.5599999999999999, -0.32000000000000006]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.3]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.4, -0.48, 0.4]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.5599999999999999, 0.4, 0.15, 0.2, 0.5599999999999999]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.48, 0.4, -0.48]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.15, 0.2, 0.5599999999999999, 0.4, 0.15]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -56), Vector2(0, -52), Vector2(0, -56), Vector2(0, -52)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_f1n5g"]
+_data = {
+&"attack": SubResource("Animation_widgr"),
+&"flash_step": SubResource("Animation_d8ugw"),
+&"idle": SubResource("Animation_amgwb"),
+&"run": SubResource("Animation_317cl")
+}
+
+[sub_resource type="Animation" id="Animation_l14xn"]
+length = 0.32
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.06, -0.1, -0.03]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.12, 0.28, -0.12]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.12, -2.6, 1.35, 0.6]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.5, 0.0, 0.2]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.32),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -49), Vector2(0, -52)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_hqwir"]
+length = 0.14
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-0.82, -0.82]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.82, 0.82]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, -47), Vector2(0, -47)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 0.85)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 0.85)]
+}
+
+[sub_resource type="Animation" id="Animation_b784k"]
+length = 1.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-0.12]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.12, 0.16999999999999998, 0.12]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -50), Vector2(0, -52)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_q4ka6"]
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Pelvis/Torso:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Pelvis/Torso/Head:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Pelvis/Torso/Cape:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.05, -0.05, 0.05]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Pelvis/Torso/ArmBack:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-0.42, 0.18, -0.42]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Pelvis/Torso/ArmBack/ForearmBack:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Pelvis/Torso/ArmFront:rotation")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.42, -0.18, 0.42]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Pelvis/Torso/ArmFront/ForearmFront:rotation")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Pelvis/LegBack:rotation")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Pelvis/LegBack/ShinBack:rotation")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Pelvis/LegFront:rotation")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Pelvis/LegFront/ShinFront:rotation")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Pelvis:position")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, -52), Vector2(0, -56), Vector2(0, -52), Vector2(0, -56), Vector2(0, -52)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Pelvis/LegFront:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 0.75), Vector2(1, 1), Vector2(1, 0.75)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Pelvis/LegBack:scale")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1, 0.75), Vector2(1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_m8y6i"]
+_data = {
+&"attack": SubResource("Animation_l14xn"),
+&"flash_step": SubResource("Animation_hqwir"),
+&"idle": SubResource("Animation_b784k"),
+&"run": SubResource("Animation_q4ka6")
+}
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sxy42"]
+size = Vector2(44, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_12xuk"]
+size = Vector2(96, 60)
+
+[node name="Lofi" type="CharacterBody2D" unique_id=1185733542]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_2kh8a")
+tuning = ExtResource("2_d8amw")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=309935446]
+position = Vector2(0, -4)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_mvbv4")
+
+[node name="Shadow" type="Polygon2D" parent="." unique_id=236531905]
+color = Color(0.02, 0.03, 0.08, 0.45)
+polygon = PackedVector2Array(32, 0, 29.564144, 4.9748845, 22.627417, 9.192389, 12.24587, 12.010434, 1.9593702e-15, 13, -12.24587, 12.010434, -22.627417, 9.192389, -29.564144, 4.9748845, -32, 1.5919883e-15, -29.564144, -4.9748845, -22.627417, -9.192389, -12.24587, -12.010434, -5.8781105e-15, -13, 12.24587, -12.010434, 22.627417, -9.192389, 29.564144, -4.9748845)
+
+[node name="Rig" type="Node2D" parent="." unique_id=2111124984]
+
+[node name="S" type="Node2D" parent="Rig" unique_id=441754861]
+visible = false
+
+[node name="Pelvis" type="Node2D" parent="Rig/S" unique_id=1144436894]
+position = Vector2(0, -52)
+
+[node name="Torso" type="Node2D" parent="Rig/S/Pelvis" unique_id=1477174563]
+position = Vector2(0, -2)
+
+[node name="Cape" type="Node2D" parent="Rig/S/Pelvis/Torso" unique_id=495783016]
+position = Vector2(0, -42)
+
+[node name="ClothL" type="Polygon2D" parent="Rig/S/Pelvis/Torso/Cape" unique_id=1252765849]
+color = Color(0.14117648, 0.34901962, 0.6901961, 1)
+polygon = PackedVector2Array(-26, 0, -15.6, 0, -21.84, 64, -36.4, 60)
+
+[node name="ClothR" type="Polygon2D" parent="Rig/S/Pelvis/Torso/Cape" unique_id=1248394327]
+color = Color(0.14117648, 0.34901962, 0.6901961, 1)
+polygon = PackedVector2Array(15.6, 0, 26, 0, 36.4, 60, 21.84, 64)
+
+[node name="Chest" type="Polygon2D" parent="Rig/S/Pelvis/Torso" unique_id=2007752076]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-26, -46, 26, -46, 26, 2, -26, 2)
+
+[node name="Head" type="Node2D" parent="Rig/S/Pelvis/Torso" unique_id=1091047647]
+position = Vector2(0, -46)
+
+[node name="Skull" type="Polygon2D" parent="Rig/S/Pelvis/Torso/Head" unique_id=1272375386]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(23, -18, 19.918585, -7.5, 11.5, 0.18653348, 1.4082973e-15, 3, -11.5, 0.18653348, -19.918585, -7.5, -23, -18, -19.918585, -28.5, -11.5, -36.186535, -4.224892e-15, -39, 11.5, -36.186535, 19.918585, -28.5)
+
+[node name="Face" type="Polygon2D" parent="Rig/S/Pelvis/Torso/Head" unique_id=716063398]
+color = Color(0.62352943, 0.7058824, 0.8, 1)
+polygon = PackedVector2Array(-12, -26, 12, -26, 12, -8, -12, -8)
+
+[node name="EyeL" type="Polygon2D" parent="Rig/S/Pelvis/Torso/Head" unique_id=1496706554]
+color = Color(0.105882354, 0.12941177, 0.1882353, 1)
+polygon = PackedVector2Array(-7, -22, -3, -22, -3, -17, -7, -17)
+
+[node name="EyeR" type="Polygon2D" parent="Rig/S/Pelvis/Torso/Head" unique_id=1509444161]
+color = Color(0.105882354, 0.12941177, 0.1882353, 1)
+polygon = PackedVector2Array(3, -22, 7, -22, 7, -17, 3, -17)
+
+[node name="ArmBack" type="Node2D" parent="Rig/S/Pelvis/Torso" unique_id=2044230775]
+position = Vector2(-30, -38)
+rotation = 0.12
+
+[node name="Upper" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmBack" unique_id=1395482037]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmBack" type="Node2D" parent="Rig/S/Pelvis/Torso/ArmBack" unique_id=540919283]
+position = Vector2(0, 22)
+
+[node name="Fore" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmBack/ForearmBack" unique_id=711017493]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="ArmFront" type="Node2D" parent="Rig/S/Pelvis/Torso" unique_id=1161559028]
+position = Vector2(30, -38)
+rotation = -0.12
+
+[node name="Upper" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmFront" unique_id=1026674532]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmFront" type="Node2D" parent="Rig/S/Pelvis/Torso/ArmFront" unique_id=1800561874]
+position = Vector2(0, 22)
+
+[node name="Fore" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmFront/ForearmFront" unique_id=1136495244]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Sword" type="Node2D" parent="Rig/S/Pelvis/Torso/ArmFront/ForearmFront" unique_id=191534942]
+position = Vector2(0, 22)
+
+[node name="Hilt" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1025483764]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-3, -6, 3, -6, 3, 10, -3, 10)
+
+[node name="Guard" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1678026691]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-9, 8, 9, 8, 9, 12, -9, 12)
+
+[node name="Blade" type="Polygon2D" parent="Rig/S/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=185183554]
+color = Color(0.23921569, 0.8627451, 0.5176471, 1)
+polygon = PackedVector2Array(-4, 12, 4, 12, 3, 54, 0, 61, -3, 54)
+
+[node name="LegBack" type="Node2D" parent="Rig/S/Pelvis" unique_id=619856664]
+position = Vector2(-11, 6)
+
+[node name="Thigh" type="Polygon2D" parent="Rig/S/Pelvis/LegBack" unique_id=1013324812]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinBack" type="Node2D" parent="Rig/S/Pelvis/LegBack" unique_id=929531316]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/S/Pelvis/LegBack/ShinBack" unique_id=830818861]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/S/Pelvis/LegBack/ShinBack" unique_id=97382047]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-10, 18, 10, 18, 10, 26, -10, 26)
+
+[node name="Hips" type="Polygon2D" parent="Rig/S/Pelvis" unique_id=2099579255]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-21.84, -6, 21.84, -6, 21.84, 10, -21.84, 10)
+
+[node name="LegFront" type="Node2D" parent="Rig/S/Pelvis" unique_id=488820719]
+position = Vector2(11, 6)
+
+[node name="Thigh" type="Polygon2D" parent="Rig/S/Pelvis/LegFront" unique_id=1020884999]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinFront" type="Node2D" parent="Rig/S/Pelvis/LegFront" unique_id=343243757]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/S/Pelvis/LegFront/ShinFront" unique_id=169646678]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/S/Pelvis/LegFront/ShinFront" unique_id=1305812674]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-10, 18, 10, 18, 10, 26, -10, 26)
+
+[node name="Anim" type="AnimationPlayer" parent="Rig/S" unique_id=985604164]
+libraries/ = SubResource("AnimationLibrary_qqfff")
+
+[node name="SE" type="Node2D" parent="Rig" unique_id=759475202]
+visible = false
+
+[node name="Pelvis" type="Node2D" parent="Rig/SE" unique_id=911137940]
+position = Vector2(0, -52)
+
+[node name="Torso" type="Node2D" parent="Rig/SE/Pelvis" unique_id=727758326]
+position = Vector2(0, -2)
+
+[node name="Cape" type="Node2D" parent="Rig/SE/Pelvis/Torso" unique_id=102147665]
+position = Vector2(-9.6, -42)
+rotation = 0.1
+
+[node name="Cloth" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/Cape" unique_id=1002250095]
+color = Color(0.18039216, 0.43529412, 0.84705883, 1)
+polygon = PackedVector2Array(-6, 0, 10, 0, 6, 62, -22, 58)
+
+[node name="ArmBack" type="Node2D" parent="Rig/SE/Pelvis/Torso" unique_id=87520508]
+position = Vector2(-22, -38)
+rotation = 0.15
+
+[node name="Upper" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmBack" unique_id=1804211770]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmBack" type="Node2D" parent="Rig/SE/Pelvis/Torso/ArmBack" unique_id=291820440]
+position = Vector2(0, 22)
+rotation = -0.2
+
+[node name="Fore" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmBack/ForearmBack" unique_id=1189306164]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Chest" type="Polygon2D" parent="Rig/SE/Pelvis/Torso" unique_id=1391965498]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-24, -46, 24, -46, 24, 2, -24, 2)
+
+[node name="Head" type="Node2D" parent="Rig/SE/Pelvis/Torso" unique_id=1536222428]
+position = Vector2(0, -46)
+
+[node name="Skull" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/Head" unique_id=388759801]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(23, -18, 19.918585, -7.5, 11.5, 0.18653348, 1.4082973e-15, 3, -11.5, 0.18653348, -19.918585, -7.5, -23, -18, -19.918585, -28.5, -11.5, -36.186535, -4.224892e-15, -39, 11.5, -36.186535, 19.918585, -28.5)
+
+[node name="Face" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/Head" unique_id=1146334924]
+color = Color(0.62352943, 0.7058824, 0.8, 1)
+polygon = PackedVector2Array(-2, -26, 20, -26, 20, -8, -2, -8)
+
+[node name="EyeL" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/Head" unique_id=1229549053]
+color = Color(0.105882354, 0.12941177, 0.1882353, 1)
+polygon = PackedVector2Array(3, -22, 7, -22, 7, -17, 3, -17)
+
+[node name="EyeR" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/Head" unique_id=669447382]
+color = Color(0.105882354, 0.12941177, 0.1882353, 1)
+polygon = PackedVector2Array(12, -22, 16, -22, 16, -17, 12, -17)
+
+[node name="ArmFront" type="Node2D" parent="Rig/SE/Pelvis/Torso" unique_id=715020140]
+position = Vector2(24, -38)
+rotation = -0.3
+
+[node name="Upper" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmFront" unique_id=157419997]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmFront" type="Node2D" parent="Rig/SE/Pelvis/Torso/ArmFront" unique_id=1423274500]
+position = Vector2(0, 22)
+rotation = -0.3
+
+[node name="Fore" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmFront/ForearmFront" unique_id=761357591]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Sword" type="Node2D" parent="Rig/SE/Pelvis/Torso/ArmFront/ForearmFront" unique_id=1883419745]
+position = Vector2(0, 22)
+
+[node name="Hilt" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=724451789]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-3, -6, 3, -6, 3, 10, -3, 10)
+
+[node name="Guard" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=849861587]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-9, 8, 9, 8, 9, 12, -9, 12)
+
+[node name="Blade" type="Polygon2D" parent="Rig/SE/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=181566727]
+color = Color(0.23921569, 0.8627451, 0.5176471, 1)
+polygon = PackedVector2Array(-4, 12, 4, 12, 3, 54, 0, 61, -3, 54)
+
+[node name="LegBack" type="Node2D" parent="Rig/SE/Pelvis" unique_id=1930147626]
+position = Vector2(-6, 6)
+rotation = 0.05
+
+[node name="Thigh" type="Polygon2D" parent="Rig/SE/Pelvis/LegBack" unique_id=1421194022]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinBack" type="Node2D" parent="Rig/SE/Pelvis/LegBack" unique_id=342751575]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/SE/Pelvis/LegBack/ShinBack" unique_id=80237621]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/SE/Pelvis/LegBack/ShinBack" unique_id=1306547905]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-9, 18, 13, 18, 13, 26, -9, 26)
+
+[node name="Hips" type="Polygon2D" parent="Rig/SE/Pelvis" unique_id=1514881072]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-20.16, -6, 20.16, -6, 20.16, 10, -20.16, 10)
+
+[node name="LegFront" type="Node2D" parent="Rig/SE/Pelvis" unique_id=891927726]
+position = Vector2(9, 6)
+rotation = -0.05
+
+[node name="Thigh" type="Polygon2D" parent="Rig/SE/Pelvis/LegFront" unique_id=1604844915]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinFront" type="Node2D" parent="Rig/SE/Pelvis/LegFront" unique_id=1243955282]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/SE/Pelvis/LegFront/ShinFront" unique_id=495855091]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/SE/Pelvis/LegFront/ShinFront" unique_id=723020960]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 18, 13, 18, 13, 26, -9, 26)
+
+[node name="Anim" type="AnimationPlayer" parent="Rig/SE" unique_id=729607981]
+libraries/ = SubResource("AnimationLibrary_6jlgm")
+
+[node name="E" type="Node2D" parent="Rig" unique_id=1439324204]
+
+[node name="Pelvis" type="Node2D" parent="Rig/E" unique_id=376059889]
+position = Vector2(0, -52)
+
+[node name="Torso" type="Node2D" parent="Rig/E/Pelvis" unique_id=1381112539]
+position = Vector2(0, -2)
+
+[node name="Cape" type="Node2D" parent="Rig/E/Pelvis/Torso" unique_id=626999302]
+position = Vector2(-8.8, -42)
+rotation = 0.1
+
+[node name="Cloth" type="Polygon2D" parent="Rig/E/Pelvis/Torso/Cape" unique_id=961548492]
+color = Color(0.18039216, 0.43529412, 0.84705883, 1)
+polygon = PackedVector2Array(-6, 0, 10, 0, 6, 62, -22, 58)
+
+[node name="ArmBack" type="Node2D" parent="Rig/E/Pelvis/Torso" unique_id=1676467050]
+position = Vector2(-12, -38)
+rotation = 0.15
+
+[node name="Upper" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmBack" unique_id=1880413818]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmBack" type="Node2D" parent="Rig/E/Pelvis/Torso/ArmBack" unique_id=1296765865]
+position = Vector2(0, 22)
+rotation = -0.2
+
+[node name="Fore" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmBack/ForearmBack" unique_id=685845660]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Chest" type="Polygon2D" parent="Rig/E/Pelvis/Torso" unique_id=5073993]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-22, -46, 22, -46, 22, 2, -22, 2)
+
+[node name="Head" type="Node2D" parent="Rig/E/Pelvis/Torso" unique_id=645174318]
+position = Vector2(0, -46)
+
+[node name="Skull" type="Polygon2D" parent="Rig/E/Pelvis/Torso/Head" unique_id=1463512489]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(23, -18, 19.918585, -7.5, 11.5, 0.18653348, 1.4082973e-15, 3, -11.5, 0.18653348, -19.918585, -7.5, -23, -18, -19.918585, -28.5, -11.5, -36.186535, -4.224892e-15, -39, 11.5, -36.186535, 19.918585, -28.5)
+
+[node name="Face" type="Polygon2D" parent="Rig/E/Pelvis/Torso/Head" unique_id=1630191150]
+color = Color(0.62352943, 0.7058824, 0.8, 1)
+polygon = PackedVector2Array(6, -26, 24, -26, 24, -8, 6, -8)
+
+[node name="Eye" type="Polygon2D" parent="Rig/E/Pelvis/Torso/Head" unique_id=1386727320]
+color = Color(0.105882354, 0.12941177, 0.1882353, 1)
+polygon = PackedVector2Array(16, -22, 20, -22, 20, -17, 16, -17)
+
+[node name="ArmFront" type="Node2D" parent="Rig/E/Pelvis/Torso" unique_id=754276298]
+position = Vector2(13, -38)
+rotation = -0.3
+
+[node name="Upper" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmFront" unique_id=1536449678]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmFront" type="Node2D" parent="Rig/E/Pelvis/Torso/ArmFront" unique_id=866326538]
+position = Vector2(0, 22)
+rotation = -0.3
+
+[node name="Fore" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmFront/ForearmFront" unique_id=307770896]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Sword" type="Node2D" parent="Rig/E/Pelvis/Torso/ArmFront/ForearmFront" unique_id=153513570]
+position = Vector2(0, 22)
+
+[node name="Hilt" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1574365573]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-3, -6, 3, -6, 3, 10, -3, 10)
+
+[node name="Guard" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=727351752]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-9, 8, 9, 8, 9, 12, -9, 12)
+
+[node name="Blade" type="Polygon2D" parent="Rig/E/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1295882642]
+color = Color(0.23921569, 0.8627451, 0.5176471, 1)
+polygon = PackedVector2Array(-4, 12, 4, 12, 3, 54, 0, 61, -3, 54)
+
+[node name="LegBack" type="Node2D" parent="Rig/E/Pelvis" unique_id=722221169]
+position = Vector2(-7, 6)
+rotation = 0.05
+
+[node name="Thigh" type="Polygon2D" parent="Rig/E/Pelvis/LegBack" unique_id=1425471343]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinBack" type="Node2D" parent="Rig/E/Pelvis/LegBack" unique_id=1003012436]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/E/Pelvis/LegBack/ShinBack" unique_id=133700567]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/E/Pelvis/LegBack/ShinBack" unique_id=103570394]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-9, 18, 13, 18, 13, 26, -9, 26)
+
+[node name="Hips" type="Polygon2D" parent="Rig/E/Pelvis" unique_id=1115289759]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-18.48, -6, 18.48, -6, 18.48, 10, -18.48, 10)
+
+[node name="LegFront" type="Node2D" parent="Rig/E/Pelvis" unique_id=956566339]
+position = Vector2(7, 6)
+rotation = -0.05
+
+[node name="Thigh" type="Polygon2D" parent="Rig/E/Pelvis/LegFront" unique_id=449022359]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinFront" type="Node2D" parent="Rig/E/Pelvis/LegFront" unique_id=880779429]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/E/Pelvis/LegFront/ShinFront" unique_id=1619664545]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/E/Pelvis/LegFront/ShinFront" unique_id=653223852]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 18, 13, 18, 13, 26, -9, 26)
+
+[node name="Anim" type="AnimationPlayer" parent="Rig/E" unique_id=165598815]
+libraries/ = SubResource("AnimationLibrary_uxpgi")
+
+[node name="NE" type="Node2D" parent="Rig" unique_id=1806241200]
+visible = false
+
+[node name="Pelvis" type="Node2D" parent="Rig/NE" unique_id=1234821131]
+position = Vector2(0, -52)
+
+[node name="LegBack" type="Node2D" parent="Rig/NE/Pelvis" unique_id=860665099]
+position = Vector2(9, 6)
+rotation = 0.05
+
+[node name="Thigh" type="Polygon2D" parent="Rig/NE/Pelvis/LegBack" unique_id=656116443]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinBack" type="Node2D" parent="Rig/NE/Pelvis/LegBack" unique_id=407728058]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/NE/Pelvis/LegBack/ShinBack" unique_id=273104135]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/NE/Pelvis/LegBack/ShinBack" unique_id=899285302]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-9, 18, 13, 18, 13, 26, -9, 26)
+
+[node name="LegFront" type="Node2D" parent="Rig/NE/Pelvis" unique_id=780658334]
+position = Vector2(-6, 6)
+rotation = -0.05
+
+[node name="Thigh" type="Polygon2D" parent="Rig/NE/Pelvis/LegFront" unique_id=1188362641]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinFront" type="Node2D" parent="Rig/NE/Pelvis/LegFront" unique_id=653060744]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/NE/Pelvis/LegFront/ShinFront" unique_id=56031695]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/NE/Pelvis/LegFront/ShinFront" unique_id=38113468]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 18, 13, 18, 13, 26, -9, 26)
+
+[node name="Hips" type="Polygon2D" parent="Rig/NE/Pelvis" unique_id=1146818708]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-20.16, -6, 20.16, -6, 20.16, 10, -20.16, 10)
+
+[node name="Torso" type="Node2D" parent="Rig/NE/Pelvis" unique_id=1903728543]
+position = Vector2(0, -2)
+
+[node name="ArmFront" type="Node2D" parent="Rig/NE/Pelvis/Torso" unique_id=41367690]
+position = Vector2(-20, -38)
+rotation = 0.3
+
+[node name="Upper" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmFront" unique_id=1681220971]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmFront" type="Node2D" parent="Rig/NE/Pelvis/Torso/ArmFront" unique_id=1724558777]
+position = Vector2(0, 22)
+rotation = 0.3
+
+[node name="Fore" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmFront/ForearmFront" unique_id=1388805359]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Sword" type="Node2D" parent="Rig/NE/Pelvis/Torso/ArmFront/ForearmFront" unique_id=1988208008]
+position = Vector2(0, 22)
+
+[node name="Hilt" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=510937141]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-3, -6, 3, -6, 3, 10, -3, 10)
+
+[node name="Guard" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=819938483]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-9, 8, 9, 8, 9, 12, -9, 12)
+
+[node name="Blade" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1516291200]
+color = Color(0.23921569, 0.8627451, 0.5176471, 1)
+polygon = PackedVector2Array(-4, 12, 4, 12, 3, 54, 0, 61, -3, 54)
+
+[node name="Chest" type="Polygon2D" parent="Rig/NE/Pelvis/Torso" unique_id=373502500]
+color = Color(0.8392157, 0.87058824, 0.9137255, 1)
+polygon = PackedVector2Array(-24, -46, 24, -46, 24, 2, -24, 2)
+
+[node name="Head" type="Node2D" parent="Rig/NE/Pelvis/Torso" unique_id=1194436971]
+position = Vector2(0, -46)
+
+[node name="Skull" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/Head" unique_id=1375570382]
+color = Color(0.8392157, 0.87058824, 0.9137255, 1)
+polygon = PackedVector2Array(23, -18, 19.918585, -7.5, 11.5, 0.18653348, 1.4082973e-15, 3, -11.5, 0.18653348, -19.918585, -7.5, -23, -18, -19.918585, -28.5, -11.5, -36.186535, -4.224892e-15, -39, 11.5, -36.186535, 19.918585, -28.5)
+
+[node name="Cape" type="Node2D" parent="Rig/NE/Pelvis/Torso" unique_id=1651162458]
+position = Vector2(0, -42)
+rotation = 0.1
+
+[node name="Cloth" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/Cape" unique_id=1981978862]
+color = Color(0.18039216, 0.43529412, 0.84705883, 1)
+polygon = PackedVector2Array(-21.6, 0, 21.6, 0, 26.4, 66, -26.4, 66)
+
+[node name="Fold" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/Cape" unique_id=218303169]
+color = Color(0.14117648, 0.34901962, 0.6901961, 1)
+polygon = PackedVector2Array(-3, 4, 3, 4, 3, 62, -3, 62)
+
+[node name="ArmBack" type="Node2D" parent="Rig/NE/Pelvis/Torso" unique_id=129210751]
+position = Vector2(22, -38)
+rotation = -0.15
+
+[node name="Upper" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmBack" unique_id=226698474]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmBack" type="Node2D" parent="Rig/NE/Pelvis/Torso/ArmBack" unique_id=1518510520]
+position = Vector2(0, 22)
+rotation = 0.2
+
+[node name="Fore" type="Polygon2D" parent="Rig/NE/Pelvis/Torso/ArmBack/ForearmBack" unique_id=1419096752]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Anim" type="AnimationPlayer" parent="Rig/NE" unique_id=361052249]
+libraries/ = SubResource("AnimationLibrary_f1n5g")
+
+[node name="N" type="Node2D" parent="Rig" unique_id=1309326645]
+visible = false
+
+[node name="Pelvis" type="Node2D" parent="Rig/N" unique_id=1401433970]
+position = Vector2(0, -52)
+
+[node name="LegBack" type="Node2D" parent="Rig/N/Pelvis" unique_id=1463727487]
+position = Vector2(11, 6)
+
+[node name="Thigh" type="Polygon2D" parent="Rig/N/Pelvis/LegBack" unique_id=215392540]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinBack" type="Node2D" parent="Rig/N/Pelvis/LegBack" unique_id=1966577565]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/N/Pelvis/LegBack/ShinBack" unique_id=1536859187]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/N/Pelvis/LegBack/ShinBack" unique_id=37024154]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-10, 18, 10, 18, 10, 26, -10, 26)
+
+[node name="LegFront" type="Node2D" parent="Rig/N/Pelvis" unique_id=13927529]
+position = Vector2(-11, 6)
+
+[node name="Thigh" type="Polygon2D" parent="Rig/N/Pelvis/LegFront" unique_id=2135495551]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-9, 0, 9, 0, 9, 26, -9, 26)
+
+[node name="ShinFront" type="Node2D" parent="Rig/N/Pelvis/LegFront" unique_id=1500264113]
+position = Vector2(0, 24)
+
+[node name="Shin" type="Polygon2D" parent="Rig/N/Pelvis/LegFront/ShinFront" unique_id=1152022111]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-8, 0, 8, 0, 8, 22, -8, 22)
+
+[node name="Foot" type="Polygon2D" parent="Rig/N/Pelvis/LegFront/ShinFront" unique_id=374987179]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-10, 18, 10, 18, 10, 26, -10, 26)
+
+[node name="Hips" type="Polygon2D" parent="Rig/N/Pelvis" unique_id=1890353446]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-21.84, -6, 21.84, -6, 21.84, 10, -21.84, 10)
+
+[node name="Torso" type="Node2D" parent="Rig/N/Pelvis" unique_id=1180532754]
+position = Vector2(0, -2)
+
+[node name="ArmFront" type="Node2D" parent="Rig/N/Pelvis/Torso" unique_id=425980768]
+position = Vector2(-30, -38)
+rotation = 0.12
+
+[node name="Upper" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmFront" unique_id=1249992627]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmFront" type="Node2D" parent="Rig/N/Pelvis/Torso/ArmFront" unique_id=266035611]
+position = Vector2(0, 22)
+
+[node name="Fore" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmFront/ForearmFront" unique_id=668683116]
+color = Color(0.7647059, 0.80784315, 0.8627451, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Sword" type="Node2D" parent="Rig/N/Pelvis/Torso/ArmFront/ForearmFront" unique_id=441041115]
+position = Vector2(0, 22)
+
+[node name="Hilt" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1236477218]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-3, -6, 3, -6, 3, 10, -3, 10)
+
+[node name="Guard" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=54183325]
+color = Color(0.2901961, 0.23137255, 0.16470589, 1)
+polygon = PackedVector2Array(-9, 8, 9, 8, 9, 12, -9, 12)
+
+[node name="Blade" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmFront/ForearmFront/Sword" unique_id=1790846276]
+color = Color(0.23921569, 0.8627451, 0.5176471, 1)
+polygon = PackedVector2Array(-4, 12, 4, 12, 3, 54, 0, 61, -3, 54)
+
+[node name="ArmBack" type="Node2D" parent="Rig/N/Pelvis/Torso" unique_id=416407835]
+position = Vector2(30, -38)
+rotation = -0.12
+
+[node name="Upper" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmBack" unique_id=680465588]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-7, 0, 7, 0, 7, 24, -7, 24)
+
+[node name="ForearmBack" type="Node2D" parent="Rig/N/Pelvis/Torso/ArmBack" unique_id=958451370]
+position = Vector2(0, 22)
+
+[node name="Fore" type="Polygon2D" parent="Rig/N/Pelvis/Torso/ArmBack/ForearmBack" unique_id=1386994287]
+color = Color(0.9137255, 0.93333334, 0.9607843, 1)
+polygon = PackedVector2Array(-6, 0, 6, 0, 6, 22, -6, 22)
+
+[node name="Chest" type="Polygon2D" parent="Rig/N/Pelvis/Torso" unique_id=1839023924]
+color = Color(0.8392157, 0.87058824, 0.9137255, 1)
+polygon = PackedVector2Array(-26, -46, 26, -46, 26, 2, -26, 2)
+
+[node name="Head" type="Node2D" parent="Rig/N/Pelvis/Torso" unique_id=486361311]
+position = Vector2(0, -46)
+
+[node name="Skull" type="Polygon2D" parent="Rig/N/Pelvis/Torso/Head" unique_id=245230483]
+color = Color(0.8392157, 0.87058824, 0.9137255, 1)
+polygon = PackedVector2Array(23, -18, 19.918585, -7.5, 11.5, 0.18653348, 1.4082973e-15, 3, -11.5, 0.18653348, -19.918585, -7.5, -23, -18, -19.918585, -28.5, -11.5, -36.186535, -4.224892e-15, -39, 11.5, -36.186535, 19.918585, -28.5)
+
+[node name="Cape" type="Node2D" parent="Rig/N/Pelvis/Torso" unique_id=2024766184]
+position = Vector2(0, -42)
+
+[node name="Cloth" type="Polygon2D" parent="Rig/N/Pelvis/Torso/Cape" unique_id=14744823]
+color = Color(0.18039216, 0.43529412, 0.84705883, 1)
+polygon = PackedVector2Array(-23.4, 0, 23.4, 0, 28.6, 66, -28.6, 66)
+
+[node name="Fold" type="Polygon2D" parent="Rig/N/Pelvis/Torso/Cape" unique_id=979519304]
+color = Color(0.14117648, 0.34901962, 0.6901961, 1)
+polygon = PackedVector2Array(-3, 4, 3, 4, 3, 62, -3, 62)
+
+[node name="Anim" type="AnimationPlayer" parent="Rig/N" unique_id=1738139635]
+libraries/ = SubResource("AnimationLibrary_m8y6i")
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1366030379]
+position = Vector2(0, -20)
+collision_layer = 32
+collision_mask = 0
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1852387530]
+shape = SubResource("RectangleShape2D_sxy42")
+
+[node name="Aim" type="Node2D" parent="." unique_id=730808159]
+position = Vector2(0, -20)
+
+[node name="Hitbox" type="Area2D" parent="Aim" unique_id=1275483886]
+position = Vector2(60, 0)
+collision_layer = 8
+collision_mask = 64
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Aim/Hitbox" unique_id=632452979]
+shape = SubResource("RectangleShape2D_12xuk")
+disabled = true
+
+[node name="SlashGround" type="Node2D" parent="Aim" unique_id=1472300141]
+scale = Vector2(1, 0.5)
+
+[node name="Slash" type="Polygon2D" parent="Aim/SlashGround" unique_id=151535991]
+color = Color(0.75, 1, 0.85, 0.9)
+polygon = PackedVector2Array(49.895573, -98.03281, 64.62262, -89.01639, 77.75715, -77.80633, 88.97552, -64.67888, 98.00124, -49.957546, 104.611916, -34.005096, 108.64463, -17.21466, 110, 0, 108.64463, 17.21466, 104.611916, 34.005096, 98.00124, 49.957546, 88.97552, 64.67888, 77.75715, 77.80633, 64.62262, 89.01639, 49.895573, 98.03281, 15.422268, 30.30105, 19.974264, 27.514158, 24.034029, 24.04923, 27.501524, 19.991653, 30.291294, 15.441423, 32.334595, 10.510667, 33.581066, 5.320895, 34, 0, 33.581066, -5.320895, 32.334595, -10.510667, 30.291294, -15.441423, 27.501524, -19.991653, 24.034029, -24.04923, 19.974264, -27.514158, 15.422268, -30.30105)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1724303772]
+position = Vector2(0, -60)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0

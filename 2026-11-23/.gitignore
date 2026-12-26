@@ -1,0 +1,19 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Build output
+build/
+
+# Secrets and local tooling
+.env
+.env.*
+.vercel/
+.sui/
+*.keystore
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
