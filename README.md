@@ -33,8 +33,8 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 132 server tests, 1,043 game tests, 196 tests of survival and the leaderboard, 88 of the tornado |
-| **Size** | About 57,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 149 server tests, 1,043 game tests, 232 tests of survival and the leaderboard, 88 of the tornado |
+| **Size** | About 58,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon**, defeat one wolf, fall, sign in with Google and look for your name |
 
 ### Reviewing? Two minutes are enough
@@ -279,7 +279,7 @@ Phones also have a **Full screen** button in every menu. iPhones give no page th
 The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and checks every answer. If the bridge is missing, sign-in switches off and everything else plays.
 
 - **Sign in** from the main menu, the leaderboard or the card after a run, with Google or a Sui wallet that supports testnet. A Google sign-in is remembered after a refresh until it runs out ([`session.js`](web/session.js)).
-- **Profile:** a name of 3 to 16 letters or digits and one of 15 faces from the game's own cast. Players on a controller can take a made-up name such as "Snow Tusk".
+- **Profile:** a name of 3 to 16 letters or digits and one of 15 faces from the game's own cast. Whoever holds a Mystic Yeti, one of Lofi's own NFTs, can show that one instead: the game finds it on Sui mainnet ([how](web/README.md#mystic-yetis-as-pictures)). Players on a controller can take a made-up name such as "Snow Tusk".
 - **Your game goes with you:** sign in on another device and **Continue** is there. Played on both? The main menu asks which game you want, and the other one is put aside ([`saves_page.gd`](scripts/ui/saves_page.gd)).
 - **Leaderboard:** two tabs. **The canyon** has place, face, name, the wave the player fell in, and score, and it is on Sui. **The hunt** has how long the player held out, the wave, and Lofi's level, and it is on our own server. Guests can read both. Players without a profile show their short address.
 - **Browsers don't open Google's window for a controller button.** The game says so and opens it at the next click or Enter.
@@ -436,9 +436,9 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 | Suite | Passing on 25 Dec 2026 | Command |
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
-| Server, signatures, names, player count, saved games on several devices, the hunt's ranking | 132 | `npm test` in [`web/`](web) |
+| Server, signatures, names, player count, saved games on several devices, the hunt's ranking, Mystic Yetis | 149 | `npm test` in [`web/`](web) |
 | The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions | 1,043 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Survival and the leaderboard side of the game, with a stand-in wallet | 196 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| Survival and the leaderboard side of the game, with a stand-in wallet | 232 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
@@ -451,12 +451,12 @@ move/                     the contract
   tests/leaderboard_tests.move
 web/                      everything about Sui that is not Godot
   sui_bridge.js           puts window.LofiSui on the page: sign in, send, read, profile
-  api/                    the Vercel functions: sponsor, execute, profile, save (and the hunt's ranking), play, stats
+  api/                    the Vercel functions: sponsor, execute, profile, yetis, save (and the hunt's ranking), play, stats
   lib/                    their rules, without framework code, so plain Node can test them
   public/                 privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 115 GDScript files
+scripts/                  the game, 116 GDScript files
   player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, drawings, tuning
   enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the canyon: waves and score

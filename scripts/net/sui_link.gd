@@ -14,7 +14,10 @@ const NAME_MIN := 3                                ## as in web/lib/profiles.js,
 const NAME_MAX := 16
 const FACES := 15                                  ## the pictures in art/ui/faces/faces.png
 
-static var me := {}                                ## the signed-in player's profile once the page told us: {"of", "name", "face"}; name "" = none yet
+const YETIS := 5555                                ## Mystic Yetis, Lofi's own NFTs (web/lib/yetis.js)
+
+static var me := {}                                ## the signed-in player's profile once the page told us: {"of", "name", "face", "yeti"}; name "" = none yet
+static var _yetis := {}                            ## what yetis() has found, and for whom: {"of", "keys", "frozen", "more"}
 
 static var _js: JavaScriptObject
 static var _looked := false                        ## the page was asked once; its scripts load before the game
@@ -120,6 +123,7 @@ static func keep_game() -> Dictionary:
 
 static func sign_out() -> Dictionary:
 	me = {}
+	_yetis = {}
 	return await _ask(15.0, func(r: Reply) -> void:
 		if _page():
 			_js.signOut(r.callback)
@@ -127,7 +131,7 @@ static func sign_out() -> Dictionary:
 			_pretend.sign_out(r.from_page))
 
 
-## The player's own profile. The answer's data: {"name", "face"}, name "" when they have none yet. Asked once, then known.
+## The player's own profile. The answer's data: {"name", "face", "yeti"}, name "" when they have none yet. Asked once, then known.
 static func profile() -> Dictionary:
 	if known():
 		return {"ok": true, "data": me}
@@ -143,18 +147,66 @@ static func known() -> bool:
 	return address() != "" and me.get("of") == address()
 
 
-## Google signs without asking; a wallet shows the player what they sign.
-static func save_profile(player: String, face: int) -> Dictionary:
+## Google signs without asking; a wallet shows the player what they sign. `yeti` = one of the keys from yetis(), "" = none. The server looks whether it is really theirs.
+static func save_profile(player: String, face: int, yeti := "") -> Dictionary:
 	return _take_profile(address(), await _ask(120.0, func(r: Reply) -> void:
 		if _page():
-			_js.saveProfile(player, face, r.callback)
+			_js.saveProfile(player, face, yeti_number(yeti), r.callback)
 		else:
-			_pretend.save_profile(player, face, r.from_page)))
+			_pretend.save_profile(player, face, yeti_number(yeti), r.from_page)))
+
+
+## The Mystic Yetis in the player's wallet. The answer's data: {"keys", "frozen", "more"}: a key for each one that can be a face, how many are still frozen, and how many didn't fit in.
+## The key says which yeti it is (yeti_number) and opens its picture (YetiFaces). Asked once, then known. Google players have none: theirs is an address made for this game.
+static func yetis() -> Dictionary:
+	if address() != "" and _yetis.get("of") == address():
+		return {"ok": true, "data": _yetis}
+	var of := address()
+	var a := await _ask(25.0, func(r: Reply) -> void:
+		if _page():
+			_js.myYetis(r.callback)
+		else:
+			_pretend.my_yetis(r.from_page))
+	if a["ok"]:
+		var keys: Array[String] = []
+		var list: Variant = a["data"].get("yetis")
+		if list is Array:
+			for y: Variant in (list as Array).slice(0, 60):
+				var key := _yeti(y.get("key")) if y is Dictionary else ""
+				if key != "" and not keys.has(key):
+					keys.append(key)
+		a["data"] = {"of": of, "keys": keys, "frozen": _whole(a["data"].get("frozen")), "more": _whole(a["data"].get("more"))}
+		if of == address():
+			_yetis = a["data"]
+	return a
+
+
+## The picture that belongs to a key: {"picture"}, base64 of a WebP. The first time it can take a while.
+static func yeti_picture(key: String) -> Dictionary:
+	return await _ask(150.0, func(r: Reply) -> void:
+		if _page():
+			_js.yetiPicture(key, r.callback)
+		else:
+			_pretend.yeti_picture(key, r.from_page))
+
+
+## "1418-0a1b2c3d4e5f6071" -> 1418
+static func yeti_number(key: String) -> int:
+	return int(key.get_slice("-", 0))
+
+
+## A key from outside, or "" when it isn't one.
+static func _yeti(key: Variant) -> String:
+	if not key is String or (key as String).length() > 21:
+		return ""
+	var parts := (key as String).split("-")
+	var fine := parts.size() == 2 and parts[0] == str(int(parts[0])) and int(parts[0]) >= 1 and int(parts[0]) <= YETIS and parts[1].length() == 16
+	return key if fine and Array(parts[1].split("")).all(func(c: String) -> bool: return c in "0123456789abcdef") else ""
 
 
 static func _take_profile(of: String, a: Dictionary) -> Dictionary:
 	if a["ok"]:
-		a["data"] = {"of": of, "name": _plain(a["data"].get("name", ""), NAME_MAX), "face": _face(a["data"].get("face"), of)}
+		a["data"] = {"of": of, "name": _plain(a["data"].get("name", ""), NAME_MAX), "face": _face(a["data"].get("face"), of), "yeti": _yeti(a["data"].get("yeti"))}
 		if of == address():
 			me = a["data"]
 	return a
@@ -193,7 +245,7 @@ static func submit(run: Dictionary) -> Dictionary:
 	return a
 
 
-## The board, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "face", "you",
+## The board, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "face", "yeti" ("" = none), "you",
 ## "score", "wave"}]}. "wave" is the one he fell in: the chain keeps the waves CLEARED, and he always falls in the next.
 static func board() -> Dictionary:
 	var a := await _ask(20.0, func(r: Reply) -> void:
@@ -210,7 +262,7 @@ static func board() -> Dictionary:
 	for e: Variant in (raw as Array).slice(0, ON_BOARD):
 		if e is Dictionary:
 			var short := _plain(e.get("short", ""), 24)
-			out.append({"rank": out.size() + 1, "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "face": _face(e.get("face"), short), "you": e.get("you") == true,
+			out.append({"rank": out.size() + 1, "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "face": _face(e.get("face"), short), "yeti": _yeti(e.get("yeti")), "you": e.get("you") == true,
 				"score": _whole(e.get("score")), "wave": _whole(e.get("waves")) + 1})
 	return {"ok": true, "data": {"entries": out}}
 
@@ -244,7 +296,7 @@ static func send_hunt(run: Dictionary, pressed := false) -> Dictionary:
 	return a
 
 
-## The ranking, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "address", "face", "you", "ms", "wave", "kills",
+## The ranking, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "address", "face", "yeti", "you", "ms", "wave", "kills",
 ## "level"}], "you"}: the first 20, and the player's own row however far down it is, {} when they have none. The same time is the same place.
 static func fetch_hunt() -> Dictionary:
 	var a := await _ask(20.0, func(r: Reply) -> void:
@@ -284,7 +336,7 @@ static func _hunts(said: Dictionary) -> Dictionary:
 static func _hunt(e: Dictionary) -> Dictionary:
 	var short := _plain(e.get("short", ""), 24)
 	return {"rank": clampi(_whole(e.get("rank")), 1, HUNTS_KEPT), "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "address": _plain(e.get("address", ""), 66),
-		"face": _face(e.get("face"), short), "you": e.get("you") is bool and e["you"], "ms": _whole(e.get("ms")), "wave": maxi(_whole(e.get("wave")), 1), "kills": _whole(e.get("kills")),
+		"face": _face(e.get("face"), short), "yeti": _yeti(e.get("yeti")), "you": e.get("you") is bool and e["you"], "ms": _whole(e.get("ms")), "wave": maxi(_whole(e.get("wave")), 1), "kills": _whole(e.get("kills")),
 		"level": clampi(_whole(e.get("level")), 1, Growth.TOP)}
 
 
@@ -343,6 +395,12 @@ static func words(error: String) -> String:
 			return "That name is not allowed. Try another one."
 		"profile_limit":
 			return "You have changed your profile a lot today. Try again tomorrow."
+		"not_your_yeti":
+			return "That Mystic Yeti isn't in this wallet any more. Choose another picture."
+		"yeti_frozen":
+			return "That Mystic Yeti is still frozen. You can use it here once it is revealed."
+		"yeti_unknown":
+			return "Sui doesn't answer right now, so we can't look for Mystic Yetis. Try again in a minute."
 		"wallet_cannot_sign":
 			return "This wallet can't sign for you here. Try another one, or Google."
 		"impossible_run", "run_refused", "bad_run", "bad_ticket", "used_ticket":

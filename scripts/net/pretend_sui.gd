@@ -7,7 +7,10 @@ var wallets := [{"id": "google", "name": "Sign in with Google", "google": true},
 var address := ""
 var entries: Array[Dictionary] = []
 var fail := ""                              ## set to an error code and the next question gets it
-var profiles := {}                          ## address -> {"name", "face"}
+var profiles := {}                          ## address -> {"name", "face"}, and "yeti" when they have chosen one
+var in_wallet := {}                         ## address -> {"yetis": [{"n", "key"}], "frozen", "more"}, their Mystic Yetis
+var pictures := {}                          ## key -> the picture as base64; a key without one gets "no_picture"
+var asked: Array[String] = []               ## the keys whose pictures were asked for
 var typed: Variant = null                   ## what a phone's name box would give back
 var silent := false                         ## never answers (the network is gone)
 var delay := 0.4
@@ -46,10 +49,29 @@ func my_profile(back: Callable) -> void:
 	_answer(back, func() -> Dictionary: return profiles.get(address, {"name": "", "face": -1}))
 
 
-func save_profile(player: String, face: int, back: Callable) -> void:
+func save_profile(player: String, face: int, yeti: int, back: Callable) -> void:
 	_answer(back, func() -> Dictionary:
 		profiles[address] = {"name": player.strip_edges(), "face": face}
+		if yeti > 0:
+			profiles[address]["yeti"] = key_of(yeti)
 		return profiles[address])
+
+
+static func key_of(yeti: int) -> String:
+	return "%d-%016x" % [yeti, yeti * 7919]
+
+
+func my_yetis(back: Callable) -> void:
+	_answer(back, func() -> Dictionary: return in_wallet.get(address, {"yetis": [], "frozen": 0, "more": 0}))
+
+
+func yeti_picture(key: String, back: Callable) -> void:
+	asked.append(key)
+	if silent:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.create_timer(delay, true, false, true).timeout
+	back.call([JSON.stringify({"ok": true, "data": {"picture": pictures[key]}} if pictures.has(key) else {"ok": false, "error": "no_picture"})])
 
 
 func submit(run: Dictionary, back: Callable) -> void:
@@ -75,7 +97,7 @@ func read(back: Callable) -> void:
 		for e in entries:
 			var p := str(e["player"])
 			var prof: Dictionary = profiles.get(p, {"name": "", "face": -1})
-			out.append({"name": prof["name"], "face": prof["face"], "short": p.left(6) + "..." + p.right(4), "you": p == address, "score": e["score"], "waves": e["waves"]})
+			out.append({"name": prof["name"], "face": prof["face"], "yeti": prof.get("yeti", ""), "short": p.left(6) + "..." + p.right(4), "you": p == address, "score": e["score"], "waves": e["waves"]})
 		return {"entries": out})
 
 
@@ -115,7 +137,7 @@ func _hunts() -> Dictionary:
 		var p := str(h["address"])
 		var prof: Dictionary = profiles.get(p, {"name": "", "face": -1})
 		var before := hunts.filter(func(o: Dictionary) -> bool: return int(o["ms"]) > int(h["ms"]))
-		out.append({"rank": before.size() + 1, "address": p, "short": p.left(6) + "..." + p.right(4), "name": prof["name"], "face": prof["face"], "you": p == address,
+		out.append({"rank": before.size() + 1, "address": p, "short": p.left(6) + "..." + p.right(4), "name": prof["name"], "face": prof["face"], "yeti": prof.get("yeti", ""), "you": p == address,
 			"ms": h["ms"], "wave": 1 + floori(int(h["ms"]) / 25_000.0), "kills": h["kills"], "level": h["level"]})      # (Hunt.WAVE)
 		if p == address:
 			own = out.back()

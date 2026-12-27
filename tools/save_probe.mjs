@@ -7,6 +7,7 @@
 //        left he leaves the page open on the phone, plays on on the laptop, and comes back to the phone (takes a minute and a half)
 //        wallet the whole site as it goes online (--site), with its real sign-in code, its security policy and a real signature (web/tests/test_wallet.js)
 //        hunt the whole site again: a hunt from its beginning to its place in the ranking (web/lib/hunts.js), as a guest, with a wallet, with the connection gone in between
+//        yeti the whole site again: a wallet that holds Mystic Yetis takes one as its picture, and somebody else sees it (web/lib/yetis.js). Its yetis are made up, their pictures real
 //        offline no server there at all: the game goes on as before
 // Each has its own server (web/tests/local_server.js, saved games in memory) and its own browsers, so they can run side by side. Nobody's browser or game is touched.
 import { execFileSync, spawn } from 'node:child_process';
@@ -18,7 +19,7 @@ const args = process.argv.slice(2);
 const which = args.find((a) => !a.startsWith('--')) || 'restart';
 const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${or}`).split('=').slice(1).join('=');
 const [OLD, NEW, OUT] = [opt('old', 'build/site_sui'), opt('new', 'build/web_try'), opt('out', 'build/clips')];
-const PORT = 3100 + ['update', 'restart', 'forget', 'devices', 'left', 'offline', 'wallet', 'hunt'].indexOf(which);
+const PORT = 3100 + ['update', 'restart', 'forget', 'devices', 'left', 'offline', 'wallet', 'hunt', 'yeti'].indexOf(which);
 const SITE = `http://localhost:${PORT}/`;
 const [W, H] = [1280, 720];
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -49,8 +50,8 @@ setTimeout(() => {
 	stop(2);
 }, Number(opt('most', 170)) * 1000);
 
-async function serve(folder, mode) {
-	const p = spawn(process.execPath, ['web/tests/local_server.js', folder, mode, String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
+async function serve(folder, mode, more = {}) {
+	const p = spawn(process.execPath, ['web/tests/local_server.js', folder, mode, String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...more } });
 	going.push(p);
 	await new Promise((ok) => p.stdout.on('data', (d) => String(d).includes('http://localhost') && ok()));
 	return p;
@@ -222,14 +223,14 @@ if (which === 'update') {
 	const pc = device('pc');
 	const old = await serve(OLD, 'site');
 	await pc.open();
-	check(!(await pc.js('!!window.LofiSave')), 'the build before this one knows nothing of all this');
+	console.log(`        the build before this one ${(await pc.js('!!window.LofiSave')) ? 'keeps games on the server too' : 'only knows the game\'s own file'}`);
 	await pc.newGame();
 	await pc.walk();
 	await pc.key('Escape');
 	await pc.line(1); // Save
 	await wait(700);
 	const before = JSON.parse(await pc.file());
-	check(!!before && before.at === undefined && before.told.includes('called'), `a game is saved there: he stands at ${Math.round(before.here.at[0])}, ${Math.round(before.here.at[1])}`);
+	check(!!before && before.told.includes('called'), `a game is saved there: he stands at ${Math.round(before.here.at[0])}, ${Math.round(before.here.at[1])}`);
 	await pc.close();
 	old.kill();
 	await wait(600);
@@ -480,6 +481,43 @@ if (which === 'hunt') {
 	check((await pc.js('LofiSui.address()')) === '' && board.data?.you?.address === me && board.data.entries.length === 1, 'opened again: nobody is signed in, but the ranking knows them');
 	const wrong = pc.problems.filter((p) => !/^LofiSui: .*(impossible_run|offline)/.test(p));
 	console.log(wrong.length ? `console: ${wrong.join('\n')}` : 'console: clean');
+}
+
+if (which === 'yeti') {
+	await serve(opt('site', 'build/site_sui'), 'site', { LOFI_YETIS: '1418,77,-4321' });
+	const [holder, guest] = [device('holder', testWallet()), device('guest')];
+	await Promise.all([holder.open(), guest.open()]);
+	const asks = (d) => async (name, ...more) => JSON.parse(await d.js(`new Promise((ok) => LofiSui.${name}(${[...more.map((m) => JSON.stringify(m)), 'ok'].join(', ')}))`));
+	const [ask, guestAsks] = [asks(holder), asks(guest)];
+	const signed = async () => holder.js('__signed');
+	check((await guestAsks('myYetis')).error === 'not_signed_in', 'a guest is asked to sign in first');
+	const me = (await ask('signIn', 'Test wallet')).data.address;
+	const { yetis, frozen } = (await ask('myYetis')).data;
+	check(yetis.map((y) => y.n).join() === '77,1418' && frozen === 1 && (await signed()).length === 0, `their wallet holds ${yetis.map((y) => `#${y.n}`).join(' and ')} and a frozen one, and it wasn't asked for anything`);
+	const key = yetis[1].key;
+	const { data } = await ask('yetiPicture', key);
+	check(data?.picture.startsWith('UklGR') && data.picture.length > 8000, `the picture of #1418 comes, small (${Math.round((data?.picture.length ?? 0) * 0.75 / 1024)} KB)`);
+	check((await ask('saveProfile', 'Ada', 3, 4321)).error === 'yeti_frozen' && (await ask('saveProfile', 'Ada', 3, 5)).error === 'not_your_yeti', 'the frozen one and somebody else\'s are refused');
+	const saved = await ask('saveProfile', 'Ada', 3, 1418);
+	const text = (await signed()).at(-1);
+	check(saved.data?.yeti === key && saved.data.face === 3 && text.includes('Mystic Yeti #1418'), `they sign for it once (${text.split('\n').find((l) => l.includes('Yeti'))})`);
+	const seen = async () => (await guest.js(`fetch('/api/profile?of=${me}').then((r) => r.json())`)).profiles[me];
+	check((await seen()).yeti === key && (await seen()).name === 'Ada', 'everybody sees it beside their name');
+	await holder.js('LofiSui.huntBegins()');
+	await wait(4200);
+	const hunt = await ask('sendHunt', 4000, 2, 3, true);
+	const board = await guestAsks('readHunts');
+	check(hunt.data?.you.yeti === key && board.data?.entries[0].yeti === key, 'and in the hunt\'s ranking');
+	await holder.open();
+	await holder.signIn(3, false, 1); // (as a player does it; the picture shows their profile)
+	const back = await ask('myProfile');
+	check(back.data?.yeti === key, 'the next time they sign in it is still their picture');
+	const ours = await ask('saveProfile', 'Ada', 5, 0);
+	check(ours.data?.face === 5 && !ours.data.yeti && !(await seen()).yeti, 'one of our own pictures again: the yeti is gone, for everybody');
+	for (const d of [holder, guest]) {
+		const wrong = d.problems.filter((p) => !/^LofiSui: .*(yeti_frozen|not_your_yeti|not_signed_in)/.test(p) && !/status of 403/.test(p));
+		console.log(wrong.length ? `console of the ${d.name}: ${wrong.join('\n')}` : `console of the ${d.name}: clean`);
+	}
 }
 
 if (which === 'offline') {

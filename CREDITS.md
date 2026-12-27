@@ -53,6 +53,10 @@ trail, noise tearing) is adapted from its `vfx_slash.gdshader`.
 
 ## Art
 
+**Mystic Yetis**, the NFT collection of Lofi the Yeti on Sui. Whoever holds one can have it shown beside their
+name on the leaderboards, with the permission of Lofi's team. The pictures are not part of this repository: the
+site fetches them from the collection's own website and makes them small. They belong to the collection and its holders.
+
 **Smoke Particles** by Kenney (www.kenney.nl), CC0 1.0 (public domain).
 https://kenney.nl/assets/smoke-particles
 `art/fx/smoke/` holds 14 puffs from the pack (white puff, green and flash), resized to 128 px. They make

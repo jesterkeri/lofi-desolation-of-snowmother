@@ -10,6 +10,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { askedByUs, profileKey } from './profiles.js';
 import { whose } from './saves.js';
 import { answer, count, DAY, hashIp, readBody, readStore, Refusal, store, today } from './server.js';
+import { checkAgain, shownYeti, yetiKey } from './yetis.js';
 
 // From the game: scripts/modes/hunt.gd and scripts/story/growth.gd. tests/hunt.test.js reads them there, so that nobody can change one side alone.
 export const WAVE_MS = 25_000;
@@ -109,16 +110,18 @@ async function ranking(config, fetch, now, top, me) {
 	if (!all.length) return { entries: [], you: null };
 
 	const [found, better] = await store(config, fetch, [
-		['MGET', ...all.map(({ address }) => key(address)), ...all.map(({ address }) => profileKey(address))],
+		['MGET', ...[key, profileKey, yetiKey].flatMap((name) => all.map(({ address }) => name(address)))],
 		...below.map(({ ms }) => ['ZCOUNT', BOARD, `(${ms}`, '+inf']),
 	], now);
 	const rows = all.map(({ address, ms }, i) => {
 		const hunt = parse(found[i]);
 		const profile = parse(found[all.length + i]);
-		return hunt && { rank: 0, address, name: profile?.name ?? '', face: profile?.face ?? -1, ms, wave: waveAt(ms), kills: hunt.kills, level: hunt.level };
+		const yeti = shownYeti(config, profile, found[all.length * 2 + i], now);
+		return hunt && { rank: 0, address, name: profile?.name ?? '', face: profile?.face ?? -1, ...(yeti && { yeti }), ms, wave: waveAt(ms), kills: hunt.kills, level: hunt.level };
 	});
 	const over = all.filter((_, i) => !rows[i]).map(({ address }) => address);
 	if (over.length) await store(config, fetch, [['ZREM', BOARD, ...over]], now);
+	await checkAgain(config, fetch, now, all.map(({ address }, i) => ({ address, known: found[all.length * 2 + i] })));
 
 	const own = below.length ? rows.pop() : null;
 	if (own) own.rank = Number(better) + 1;
@@ -175,7 +178,7 @@ export function endHunt(request, { env, fetch, now = Date.now() }) {
 	);
 }
 
-/** GET /api/save/hunt -> { entries: [{ rank, address, name, face, ms, wave, kills, level }], you }. Public. you = the same for whoever asks, when we know them and they have a place, or null. */
+/** GET /api/save/hunt -> { entries: [{ rank, address, name, face, yeti?, ms, wave, kills, level }], you }. Public. you = the same for whoever asks, when we know them and they have a place, or null. */
 export function readHunts(request, { env, fetch, now = Date.now() }) {
 	return answer(
 		'hunts',

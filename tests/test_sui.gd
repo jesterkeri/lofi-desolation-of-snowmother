@@ -2,6 +2,7 @@ extends SceneTree
 ## Tests of the leaderboard side of the game: the run's numbers against the contract's limits, the end-of-run card,
 ## sign-in and the board, all with the stand-in (PretendSui). Run: tools as in run_tests.ps1, or
 ##   <godot console> --headless --fixed-fps 60 --path. --script res://tests/test_sui.gd
+## -- --part=2/3 runs a third of them, so three side by side do them all; -- --only=yeti_faces just those with that in their name
 
 var _passes := 0
 var _failures := 0
@@ -28,28 +29,27 @@ func _run() -> void:
 	root.add_child(surv)
 	screens = surv.hud._over
 	await _frames(3)
-	await _test_clock()
-	_test_limits()
-	await _test_run_result()
-	await _test_guest_signs_in_and_sends()
-	await _test_signed_in()
-	await _test_errors()
-	await _test_no_answer()
-	await _test_touch()
-	await _test_board_alone()
-	await _test_sign_in_from_menus()
-	await _test_controller_sign_in()
-	await _test_game_goes_with_profile()
-	await _test_profile()
-	await _test_challenge()
-	await _test_hunt_ranking()
-	await _test_hunt_screens()
-	_test_first_wave()
-	await _test_mammoths()
-	await _test_yetis()
-	_test_tips()
-	_test_outside_text()
-	await _test_back_to_menu()                  # last: it leaves the run for good
+	var part := [1, 1]
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = [int(arg.get_slice("=", 1).get_slice("/", 0)), int(arg.get_slice("/", 1))]
+		if arg.begins_with("--only="):
+			only = arg.get_slice("=", 1)
+	# (each group stands on its own; within one the order counts, and the last test of all leaves the run for good)
+	var groups: Array[Array] = [
+		[_test_clock, _test_run_result, _test_guest_signs_in_and_sends, _test_signed_in, _test_errors, _test_no_answer, _test_touch, _test_board_alone, _test_sign_in_from_menus, _test_controller_sign_in, _test_game_goes_with_profile, _test_profile, _test_yeti_faces, _test_yeti_pictures, _test_challenge, _test_hunt_ranking, _test_hunt_screens],
+		[_test_limits, _test_tips, _test_outside_text],
+		[_test_run_result, _test_first_wave, _test_mammoths, _test_yetis, _test_back_to_menu]]
+	var all: Array[Callable] = []
+	for g in groups.size():
+		for test: Callable in groups[g]:
+			if not all.has(test) and (part[1] == 1 or g % part[1] == part[0] - 1) and (only == "" or String(test.get_method()).contains(only)):
+				all.append(test)
+	for test in all:
+		var from := Time.get_ticks_msec()
+		await test.call()
+		print("  (%s: %.1f s)" % [test.get_method(), (Time.get_ticks_msec() - from) / 1000.0])
 	if FileAccess.file_exists(FirstSteps.file):
 		DirAccess.remove_absolute(FirstSteps.file)
 	print("\n%d passed, %d failed" % [_passes, _failures])
@@ -59,6 +59,8 @@ func _run() -> void:
 ## Every tenth wave: the mammoth, and from the thirtieth on two of them.
 func _test_mammoths() -> void:
 	print("The mammoth in survival")
+	if screens.view != "":                            # (the card of an earlier test holds everything still)
+		screens.close()
 	_check([1, 9, 10, 11, 20, 29, 30, 40, 45].map(func(n: int) -> int: return Survival.mammoths(n)) == [0, 0, 1, 0, 1, 0, 2, 2, 0], "one in waves 10 and 20, two in every tenth from 30 on")
 	var space := surv.lofi.get_world_2d().direct_space_state
 	var close := []
@@ -785,6 +787,209 @@ func _test_profile() -> void:
 	_check(SuiLink.name_letter("Ọ") and SuiLink.name_letter("ñ") and not SuiLink.name_letter("<") and not SuiLink.name_letter("你"), "Yoruba's letters are letters")
 
 
+func _click(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.pressed = down
+		root.push_input(e, true)
+
+
+## What the row "Picture" of a profile says, whether there is something to save, and what can be clicked there.
+func _picture(a: ScoreScreens) -> String:
+	return a.rows().filter(func(r: Dictionary) -> bool: return r["do"] == "face")[0]["value"]
+
+
+func _saves(a: ScoreScreens) -> bool:
+	return a.rows().any(func(r: Dictionary) -> bool: return r["do"] == "save")
+
+
+func _hits(a: ScoreScreens, what: String) -> Array:
+	return a._hits.filter(func(h: Dictionary) -> bool: return str(h["do"]).begins_with(what))
+
+
+func _click_on(a: ScoreScreens, what: String) -> void:
+	_click((_hits(a, what)[0]["r"] as Rect2).get_center())
+
+
+## Whoever holds a Mystic Yeti (one of Lofi's NFTs) can take it as their picture.
+func _test_yeti_faces() -> void:
+	print("Mystic Yetis as pictures")
+	await SuiLink.sign_out()
+	var google := "0x%064x" % 0xa11ce
+	var slush := "0x%064x" % 0x51054
+	var before := sui.entries.duplicate()
+	var key := func(n: int) -> String: return PretendSui.key_of(n)
+	var held := func(numbers: Array, frozen := 0) -> Dictionary:
+		return {"yetis": numbers.map(func(n: int) -> Dictionary: return {"n": n, "key": PretendSui.key_of(n)}), "frozen": frozen, "more": 0}
+	for who: String in [google, slush]:
+		sui.profiles[who] = {"name": "Tester", "face": 2}
+	sui.in_wallet = {slush: held.call([1418, 77, 3333])}
+	await SuiLink.sign_in("slush")
+	await SuiLink.profile()
+	var a := ScoreScreens.open_sign_in(self)
+	await _frames(1)
+	_check(a.yetis_state == "loading" and a.busy == "" and a.yetis.is_empty() and _hits(a, "face:").size() == 15 and a._about_yetis() == "", "nothing waits for the yetis: the profile is there at once, with our fifteen pictures")
+	await _until(func() -> bool: return a.yetis_state == "ready")
+	_check(a.yetis == [key.call(1418), key.call(77), key.call(3333)] and _picture(a) == "Elder" and not _saves(a), "then theirs join them, and what they had chosen stays chosen")
+	await _frames(2)
+	_check(_hits(a, "yeti:").size() == 3 and _hits(a, "yetis:").is_empty() and _hits(a, "face:").size() == 15, "in a row of their own under ours")
+	var lowest: float = a._hits.map(func(h: Dictionary) -> float: return (h["r"] as Rect2).end.y if str(h["do"]).begins_with("yeti:") else 0.0).max()
+	_check(lowest < root.get_visible_rect().size.y - 130.0, "with room for two lines above the hints at the bottom (%.0f of %.0f)" % [lowest, root.get_visible_rect().size.y])
+	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "face")
+	a.draft_face = 14
+	var seen := []
+	for i in 4:
+		_action("ui_right")
+		seen.append(_picture(a))
+	_action("ui_left")
+	_check(seen == ["Mystic Yeti #1418", "Mystic Yeti #77", "Mystic Yeti #3333", "Lofi"] and _picture(a) == "Mystic Yeti #3333", "left and right go through ours and then theirs, round and round (%s)" % [seen])
+	_click_on(a, "yeti:" + key.call(1418))
+	_check(a.draft_yeti == key.call(1418) and _saves(a), "a click picks one")
+	_click_on(a, "face:4")
+	_check(a.draft_yeti == "" and a.draft_face == 4 and _picture(a) == "Lanky", "a click on one of ours takes ours again")
+	_click_on(a, "yeti:" + key.call(1418))
+	sui.fail = "not_your_yeti"
+	a._save_profile()
+	await _until(func() -> bool: return a.busy == "")
+	_check(a.note == SuiLink.words("not_your_yeti") and SuiLink.me["yeti"] == "", "one that they have sold in the meantime is refused, and they read why")
+	a._save_profile()
+	await _until(func() -> bool: return a.busy == "")
+	_check(sui.profiles[slush] == {"name": "Tester", "face": 4, "yeti": key.call(1418)} and SuiLink.me["yeti"] == key.call(1418) and SuiLink.me["face"] == 4 and not _saves(a), "saved: the yeti, and our picture for where it can't be shown")
+	await SuiLink.submit({"score": 9_999, "waves": 7, "kills": 40, "time_ms": 400_000})
+	SuiLink.hunt_begins()
+	await SuiLink.send_hunt({"time_ms": 310_000, "kills": 31, "level": 7, "wave": 13}, true)
+	var mine: Array = (await SuiLink.board())["data"]["entries"].filter(func(e: Dictionary) -> bool: return e["you"])
+	var hunt: Dictionary = (await SuiLink.fetch_hunt())["data"]["you"]
+	_check(mine.size() == 1 and mine[0]["yeti"] == key.call(1418) and mine[0]["face"] == 4 and hunt["yeti"] == key.call(1418), "both leaderboards know it")
+	for tab: String in ["canyon", "hunt"]:
+		var b := ScoreScreens.open_board(self, tab)
+		await _until(func() -> bool: return (b.hunts_state if tab == "hunt" else b.board_state) == "ready")
+		await _frames(2)
+		_check(YetiFaces._have.has(key.call(1418)), "and the page of the %s asks for its picture" % tab)
+		YetiFaces._have.clear()
+		b.close()
+	a.close()
+	await SuiLink.sign_out()
+	_check(SuiLink._yetis.is_empty() and SuiLink.me.is_empty(), "signing out forgets them")
+	# many of them
+	sui.in_wallet[slush] = held.call(range(101, 113))
+	await SuiLink.sign_in("slush")
+	await SuiLink.profile()
+	a = ScoreScreens.open_sign_in(self)
+	_check(a.yetis == [key.call(1418)] and _picture(a) == "Mystic Yeti #1418", "the next time their yeti is chosen from the start")
+	await _until(func() -> bool: return a.yetis_state == "ready")
+	await _frames(2)
+	_check(a.yetis.size() == 13 and a.yetis[0] == key.call(1418) and _picture(a) == "Mystic Yeti #1418" and not _saves(a), "one that isn't in the wallet any more stays until they choose another (the server lets go of it by itself)")
+	_check(_hits(a, "yeti:").size() == 5 and _hits(a, "yetis:").size() == 1, "of many, five show")
+	_click_on(a, "yetis:5")
+	await _frames(2)
+	_check(a._yetis_from == 5 and _hits(a, "yeti:").size() == 5 and _hits(a, "yetis:").size() == 2, "an arrow turns to the next five")
+	_click_on(a, "yetis:10")
+	await _frames(2)
+	_check(a._yetis_from == 10 and _hits(a, "yeti:").size() == 3 and _hits(a, "yetis:").size() == 1, "and to the last three")
+	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "face")
+	for i in 6:
+		_action("ui_right")
+	_check(_picture(a) == "Mystic Yeti #106" and a._yetis_from == 5, "whoever goes on with the stick sees the five it is among (%s)" % _picture(a))
+	for i in 7:
+		_action("ui_left")
+	_check(_picture(a) == "Dire wolf" and a.draft_yeti == "", "and back to ours")
+	a.close()
+	# nobody's
+	var about := func(who: String) -> String:
+		await SuiLink.sign_out()
+		await SuiLink.sign_in(who)
+		var fail := sui.fail
+		sui.fail = ""
+		await SuiLink.profile()
+		sui.fail = fail
+		var b := ScoreScreens.open_sign_in(self)
+		await _until(func() -> bool: return b.yetis_state != "loading")
+		await _frames(2)
+		var said := b._about_yetis()
+		_check(b.yetis.is_empty() and b.busy == "" and b.note == "" and _hits(b, "face:").size() == 15, "(everything else is as always)")
+		b.close()
+		return said
+	sui.profiles[slush] = {"name": "Tester", "face": 2}
+	sui.in_wallet = {slush: held.call([], 2)}
+	_check((await about.call("google")).contains("Sign in with the wallet that holds it"), "with Google there are none, and they read how it works")
+	_check((await about.call("slush")).begins_with("Your Mystic Yetis are still frozen"), "frozen ones have to wait until they are revealed")
+	sui.in_wallet = {slush: held.call([], 1)}
+	_check((await about.call("slush")).begins_with("Your Mystic Yeti is still frozen"), "and so does a single one")
+	SuiLink._yetis = {}
+	sui.in_wallet = {}
+	_check((await about.call("slush")).contains("Do you hold a Mystic Yeti?"), "a wallet without any reads the same as with Google")
+	await SuiLink.sign_out()
+	await SuiLink.sign_in("slush")
+	await SuiLink.profile()
+	sui.fail = "yeti_unknown"
+	a = ScoreScreens.open_sign_in(self)
+	await _until(func() -> bool: return a.yetis_state != "loading")
+	_check(a._about_yetis() == SuiLink.words("yeti_unknown") and a.busy == "" and a.note == "" and SuiLink._yetis.is_empty(), "Sui doesn't answer: it says so, the rest works, and the next time it asks again")
+	a.close()
+	# the first time
+	await SuiLink.sign_out()
+	sui.profiles.erase(slush)
+	sui.in_wallet = {slush: held.call([758])}
+	a = ScoreScreens.open_sign_in(self)
+	a.focus = 1
+	a.activate()
+	await _until(func() -> bool: return a.view == "profile" and a.yetis_state == "ready")
+	await _frames(2)
+	_check(a._setup and a.yetis == [key.call(758)] and _hits(a, "yeti:").size() == 1, "the very first sign-in shows theirs as well")
+	_click_on(a, "yeti:")
+	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "save")
+	a.activate()
+	await _until(func() -> bool: return a.busy == "" and not a._setup)
+	_check(sui.profiles[slush].get("yeti") == key.call(758) and a.draft_yeti == key.call(758), "and it is their picture from the start")
+	a.close()
+	await SuiLink.sign_out()
+	sui.in_wallet = {}
+	sui.profiles[slush] = {"name": "Tester", "face": 2}
+	sui.entries.assign(before)
+	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return h["address"] != slush)
+	await _frames(2)
+
+
+func _test_yeti_pictures() -> void:
+	print("Pictures of Mystic Yetis")
+	var good := PretendSui.key_of(1418)
+	var none := PretendSui.key_of(77)
+	var text := PretendSui.key_of(78)
+	var wide := PretendSui.key_of(79)
+	var webp := func(w: int, h: int) -> String:
+		var i := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for n in w * h:
+			i.set_pixel(n % w, n / w, Color(randf(), randf(), randf()))
+		return Marshalls.raw_to_base64(i.save_webp_to_buffer())
+	YetiFaces._have.clear()
+	sui.asked.clear()
+	sui.pictures = {good: webp.call(64, 64), text: Marshalls.raw_to_base64("this is no picture, it is only a long line of text".to_utf8_buffer()), wide: webp.call(64, 32)}
+	_check(YetiFaces.of("") == null and sui.asked.is_empty(), "nobody's yeti is nothing to ask for")
+	var at_once := YetiFaces.of(good)
+	for i in 5:
+		YetiFaces.of(good)
+	await _until(func() -> bool: return YetiFaces.of(good) != null)
+	_check(at_once == null and YetiFaces.of(good) != null and YetiFaces.of(good).get_width() == 64 and sui.asked == [good], "a picture is asked for once; until it is there the other face stands in")
+	for k: String in [none, text, wide]:
+		YetiFaces.of(k)
+	await _frames(20)
+	_check([none, text, wide].all(func(k: String) -> bool: return YetiFaces.of(k) == null) and sui.asked.size() == 4, "one that doesn't come, or is no picture, stays away, and nobody asks again and again")
+	for n in range(200, 200 + YetiFaces.MOST):
+		YetiFaces.of(PretendSui.key_of(n))
+	_check(YetiFaces._have.size() <= YetiFaces.MOST, "never more than %d are kept" % YetiFaces.MOST)
+	await _frames(20)
+	YetiFaces._have.clear()
+	sui.pictures = {}
+	var fine := "1418-0a1b2c3d4e5f6071"
+	var odd := ["1418", "1418-", "1418-0a1b2c3d4e5f607", "1418-0a1b2c3d4e5f6071x", "0-0a1b2c3d4e5f6071", "5556-0a1b2c3d4e5f6071", "01418-0a1b2c3d4e5f6071", "-5-0a1b2c3d4e5f6071", "1418-0a1b2c3d4e5f60zz", "1418-+a1b2c3d4e5f6071",
+		"<b>-0a1b2c3d4e5f6071", "1418-0a1b2c3d4e5f6071".repeat(3), 1418, 1418.0, null, {}, []]
+	var through := odd.filter(func(k: Variant) -> bool: return SuiLink._yeti(k) != "")
+	_check(through.is_empty() and SuiLink._yeti(fine) == fine and SuiLink._yeti("5555-0a1b2c3d4e5f6071") != "" and SuiLink.yeti_number(fine) == 1418, "keys from outside are looked at closely (%s)" % [through])
+
+
 func _test_challenge() -> void:
 	print("A friend's score to beat")
 	await SuiLink.sign_out()
@@ -872,7 +1077,7 @@ func _test_hunt_ranking() -> void:
 	sui.hunts[5]["ms"] = 300_000
 	var all: Dictionary = (await SuiLink.fetch_hunt())["data"]
 	var mine: Array = all["entries"].filter(func(e: Dictionary) -> bool: return e["you"])
-	_check(mine.size() == 1 and mine[0] == all["you"] and mine[0] == {"rank": 5, "name": "Tester", "short": "0x0000...11ce", "address": google, "face": 2, "you": true, "ms": 300_000, "wave": 13, "kills": 31, "level": 7},
+	_check(mine.size() == 1 and mine[0] == all["you"] and mine[0] == {"rank": 5, "name": "Tester", "short": "0x0000...11ce", "address": google, "face": 2, "yeti": "", "you": true, "ms": 300_000, "wave": 13, "kills": 31, "level": 7},
 		"the ranking says who, how long, up to which wave, how many and with which level (%s)" % [mine[0]])
 	_check(all["entries"].map(func(e: Dictionary) -> int: return e["rank"]).slice(3, 8) == [4, 5, 5, 7, 8], "as long as somebody else is the same place")
 	_check(all["entries"].all(func(e: Dictionary) -> bool: return e["face"] >= 0 and e["face"] < SuiLink.FACES), "and everyone has a picture")

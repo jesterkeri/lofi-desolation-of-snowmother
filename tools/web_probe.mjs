@@ -7,8 +7,13 @@
 //        village what the village asks of him at the beginning of a game, every line of it with a picture: by touch with --phone, by controller
 //                alone with --pad. --talks=chief,child: only these (their names in data/dialogue/village.json)
 //        hunt Survival, The hunt: he runs and strikes for --for=40 seconds, then the map
+//        board the leaderboard from the main menu, both tabs, as a guest (also on the live site: it only reads)
 //        ranking a guest falls in the hunt, signs in for it (with the stand-in wallet) and finds the hunt on the leaderboard; then the canyon's tab. By controller with --pad.
 //                Needs: node web/tests/local_server.js build/web_try pretend 3112, and --url=http://localhost:3112/
+//        tap phones: does the first tap ("Tap to start") also press something in the menu behind it? --slow=8: on a phone that is busy just then,
+//                --stuck=900: on one that stands still for so many ms while the finger is lifted
+//        yeti signs in from the main menu with the stand-in wallet, which holds Mystic Yetis, takes one as the picture, and looks at both leaderboards.
+//                By keys, by controller alone with --pad, by touch with --phone; --google: signs in with Google, which holds none. Needs the same server as ranking
 //        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend; ?wave=6: it begins with the sixth)
 //        again Survival, Start again, a strike; back to the main menu, New Game, a strike: is he drawn the second time too?
 //        full main menu, Settings, Full screen on and off
@@ -55,6 +60,7 @@ const IPHONE = args.includes('--iphone') || what === 'swipe';
 const PHONE = IPAD || IPHONE || args.includes('--phone');
 const BYPAD = args.includes('--pad');
 const SLOW = Number(opt('slow', 1));
+const STUCK = Number(opt('stuck', 0));
 const URL_ = opt('url', 'http://localhost:4341/');
 // Survival opens only after the story. These begin there, so their browser is let in the way a judge is (--shut: not).
 const LET_IN = ['wave', 'again', 'hunt', 'ranking', 'music', 'fight', 'soak'].includes(what) && !args.includes('--shut');
@@ -168,7 +174,7 @@ if (PHONE) {
 const away = !/localhost|127\.0\.0\.1/.test(URL_);
 if (opt('no', '') || away) {
 	await send('Network.enable');
-	await send('Network.setBlockedURLs', { urls: [...(opt('no', '') ? [`*${opt('no', '')}*`] : []), ...(away ? ['*/api/play*', '*/api/save*'] : [])] });
+	await send('Network.setBlockedURLs', { urls: [...(opt('no', '') ? [`*${opt('no', '')}*`] : []), ...(away ? ['*/api/play*', ...(what === 'board' ? [] : ['*/api/save*'])] : [])] });
 }
 if (what === 'cost') {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -287,6 +293,10 @@ async function start(url, byPad = false) {
 		}
 		if (/gone|removed|ready|failed/.test(c)) {
 			console.log(`${c === 'failed' ? 'FAILED' : 'ready'} after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+			if (what === 'tap' || args.includes('--events')) {
+				await js("window.__got = []; window.__tap = performance.now(); for (const k of ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(k, (e) => { const p = e.changedTouches?.[0] || e; (e.target.id === 'canvas' ? __got : (window.__seen ||= [])).push(k + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY) + ' at ' + Math.round(performance.now() - __tap)); }, true); addEventListener('pointerup', () => { window.__tap = performance.now(); while (performance.now() < __tap + " + STUCK + "); }, { capture: true, once: true }); 1", false);
+				if (what === 'tap') await send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+			}
 			if (c === 'ready' && !byPad) await press(W / 2, H / 2);
 			if (c === 'ready' && byPad) {
 				await hit(0);
@@ -668,6 +678,77 @@ try {
 		await key('m', 'KeyM', 77);
 		await wait(900);
 		await picture('3_map');
+	}
+	if (what === 'board') {
+		await start(URL_);
+		const rows = (await js('typeof window.LofiSui')) === 'undefined' ? 4 : 5;
+		await press(...word(2, rows));                        // Leaderboard
+		await wait(3500);
+		await picture('1_the_canyon');
+		if (PHONE) await press(W - 105 * (H / 720), 52 * (H / 720) + 6); else await key('e', 'KeyE', 69);
+		await wait(3500);
+		await picture('2_the_hunt');
+	}
+	if (what === 'tap') {
+		await start(URL_);
+		await send('Emulation.setCPUThrottlingRate', { rate: 1 });
+		const chose = async () => (JSON.parse(await js('LofiSound.state()', false)).heard || {}).ui_choose || 0;
+		// the browser's own copy of that tap, a mouse click, comes late
+		for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: W / 2, y: H / 2, button: 'left', clickCount: 1 });
+		await wait(1200);
+		console.log((await chose()) ? 'A LATE COPY OF THE FIRST TAP CHOSE SOMETHING IN THE MENU' : 'a late copy of the first tap chooses nothing in the menu');
+		await picture('0_after_a_late_copy');
+		await press(...word(4, 5));                           // Settings, with the finger
+		await wait(900);
+		console.log((await chose()) === 1 ? 'and a finger works at once' : 'BUT A FINGER DOES NOT WORK');
+		const got = JSON.parse(await js('JSON.stringify(__got)', false)).filter((e) => e.startsWith('touch') && Number(e.split(' at ')[1]) < 500);
+		console.log(got.length ? `THE GAME GOT THE FIRST TAP TOO: ${got.join(', ')} ms after it` : 'the first tap stays on the loading screen');
+		console.log('the page had:', await js("(window.__seen || []).join(' | ')", false));
+		await picture('1_after_the_tap');
+	}
+	if (what === 'yeti') {
+		const k = H / 720;                                    // (score_screens.gd draws on 720 lines, however wide)
+		const go = async (dir) => { if (BYPAD) await hit(dir > 0 ? 13 : 12, 60); else await key(dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 40 : 38); await wait(200); };
+		const right = async () => { if (BYPAD) await hit(15, 60); else await key('ArrowRight', 'ArrowRight', 39); await wait(150); };
+		const yes = async () => { if (BYPAD) await hit(0); else await key('Enter', 'Enter', 13); await wait(400); };
+		const line = async (i, top) => press(300 * k, (top + 60 + i * 59 + 24) * k);
+		const came = async () => js("performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/yeti?')).length", false);
+		await start(URL_, BYPAD);
+		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await picture('0_menu');
+		if (PHONE) await press(...word(3, 5)); else { for (let i = 0; i < 3; i += 1) await go(1); await yes(); }       // Sign in
+		await wait(900);
+		await picture('1_sign_in');
+		if (args.includes('--events')) console.log('the game got:', await js("__got.join(' | ') + ' || canvas ' + document.getElementById('canvas').width + 'x' + document.getElementById('canvas').height + ' in ' + innerWidth + 'x' + innerHeight", false));
+		const google = args.includes('--google');
+		if (PHONE) await line(google ? 0 : 1, 224); else { if (!google) await go(1); await yes(); }
+		if (google && BYPAD) { await wait(400); await press(W / 2, H * 0.8); }
+		await wait(google ? 6000 : 3500);
+		await picture('2_at_once');
+		const t0 = Date.now();
+		while (!google && (await came()) < 5 && Date.now() - t0 < 45000) await wait(300);
+		await wait(900);
+		console.log(`${await came()} pictures of yetis after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+		await picture('3_with_yetis');
+		if (!google) {
+			// Name, Another name, Picture. The stand-in's own face is the eighth of our fifteen.
+			if (PHONE) await press((Math.max(W / k - 480, 640) + 72 + 32) * k, (95 + 432) * k);
+			else { await go(1); await go(1); for (let i = 0; i < 9; i += 1) await right(); }
+			await wait(400);
+			await picture('4_chosen');
+			if (PHONE) await line(3, 95); else { await go(1); await yes(); }                                          // Save and go on
+			await wait(2500);
+			await picture('5_saved');
+			// a run and a hunt of theirs, so that both boards have a row with the yeti
+			await js("LofiSui.submitScore(7600, 6, 40, 300000, () => {}); LofiSui.huntBegins(); LofiSui.sendHunt(1500, 3, 4, true, () => {}); 1", false);
+			await wait(900);
+			if (PHONE) await line(3, 95); else { for (let i = 0; i < 3; i += 1) await go(1); await yes(); }           // See the leaderboard
+			await wait(3000);
+			await picture('6_the_canyon');
+			if (PHONE) await press(W - 105 * k, 52 * k + 6); else if (BYPAD) await hit(5); else await key('e', 'KeyE', 69);
+			await wait(3000);
+			await picture('7_the_hunt');
+		}
 	}
 	if (what === 'ranking') {
 		await start(URL_, BYPAD);

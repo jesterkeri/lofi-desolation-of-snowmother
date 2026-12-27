@@ -15,6 +15,9 @@ import { play, stats } from '../lib/players.js';
 import { readProfiles, removeProfile, saveProfile } from '../lib/profiles.js';
 import { login, logout, readSave, writeSave } from '../lib/saves.js';
 import { verify as realVerify } from '../lib/verify.js';
+import { smallPicture } from '../lib/yeti_picture.js';
+import { listYetis, readPicture } from '../lib/yetis.js';
+import { fakeChain } from './fake_chain.js';
 import { fakeStore } from './fake_store.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -51,6 +54,25 @@ const API = {
 	'POST /api/save/hunt': beginHunt,
 	'PUT /api/save/hunt': endHunt,
 	'DELETE /api/save/hunt': removeHunt,
+	'GET /api/yetis': listYetis,
+	'GET /api/yeti': readPicture,
+};
+// The stand-in wallet holds these, one of them still frozen. Their pictures are the real ones, from the team's website. (Without "pretend" Sui itself is asked.)
+const chain = fakeChain();
+chain.kiosk(`0x${'a1'.repeat(32)}`, [1418, 1541, 758, -4321]);
+chain.kiosk(`0x${'a1'.repeat(32)}`, [4796, 77, 3333, 2024], 'own');
+// LOFI_YETIS=1418,77,-4321: whoever asks holds these (the last one still frozen), so that the real page can be tried with them too (tools/save_probe.mjs yeti).
+const gifts = process.env.LOFI_YETIS?.split(',').map(Number);
+const given = new Set();
+const mainnet = (url, options) => {
+	const { who } = JSON.parse(options.body).variables;
+	if (gifts && who && !given.has(who)) chain.kiosk(who, gifts);
+	given.add(who);
+	return chain.fetch(url, options);
+};
+const net = (url, options) => {
+	if (url.startsWith(env.KV_REST_API_URL)) return store.fetch(url, options);
+	return (gifts || mode === 'pretend') && url.includes('graphql.mainnet') ? mainnet(url, options) : fetch(url, options);
 };
 // The stand-in wallet can't sign, so its word is enough here.
 const verify = mode === 'pretend' ? async (config, text, signature) => signature === 'cHJldGVuZA==' : realVerify;
@@ -71,8 +93,8 @@ createServer(async (request, response) => {
 		const chunks = [];
 		for await (const chunk of request) chunks.push(chunk);
 		const headers = new Headers({ ...request.headers, 'x-real-ip': request.socket.remoteAddress });
-		const answer = await handler({ url: request.url, headers, text: async () => Buffer.concat(chunks).toString() }, { env, fetch: store.fetch, verify });
-		response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+		const answer = await handler({ url: request.url, headers, text: async () => Buffer.concat(chunks).toString() }, { env, fetch: net, verify, small: smallPicture });
+		response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
 		return;
 	}
 	const file = await find(pathname === '/' ? '/index.html' : decodeURIComponent(pathname));

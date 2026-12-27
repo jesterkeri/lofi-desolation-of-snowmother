@@ -89,6 +89,7 @@ await writeFile(
 			framework: null,
 			installCommand: 'npm ci --ignore-scripts',
 			buildCommand: '',
+			functions: { 'api/yeti.js': { maxDuration: 60 } }, // (a yeti's big picture can take half a minute to come, the first time)
 			outputDirectory: 'public',
 			headers: [
 				{

@@ -18,6 +18,7 @@ const NEEDS_CLICK_LINK := "Your browser won't copy the link for a controller. Cl
 const NEEDS_CLICK := "Your browser won't open the Google window for a controller. Click anywhere or press Enter."
 const FACE_NAMES := ["Lofi", "Mother", "Elder", "Little one", "Lanky", "Toddler", "Big one", "Hide-scraper", "Wood-carrier", "Club yeti",
 	"Scout", "Frost-touched", "Shaman", "Ullr", "Dire wolf"]    ## the order of art/ui/faces/faces.png (web/tools/make_faces.py)
+const FACE_BACK := Color8(52, 66, 88)               ## behind them (make_faces.py, BACK)
 const NAMES_A := ["Snow", "Frost", "Ice", "Storm", "Bone", "Moon", "Stone", "Ash", "Pine", "Winter"]
 const NAMES_B := ["Tusk", "Fang", "Horn", "Paw", "Walker", "Drifter", "Howler", "Hunter", "Mane", "Claw"]
 const HOLD := 0.6                                  ## seconds before the first press counts: he was still swinging
@@ -43,6 +44,11 @@ var _t := 0.0
 var _pressed := ""
 var draft_name := ""                               ## the profile screen: what he has chosen so far
 var draft_face := 0
+var draft_yeti := ""                               ## one of his Mystic Yetis instead (a key, see SuiLink.yetis), "" = none; draft_face stays underneath
+var yetis: Array[String] = []                      ## those he can choose from
+var yetis_state := ""                              ## "loading", "ready" or an error in words
+var _frozen := 0                                   ## and how many of his are still frozen
+var _yetis_from := 0                               ## the first of the five that show
 var typing := false
 var _setup := false                                ## the first time: he has no profile yet
 var _at_click := Callable()                        ## what a controller chose and the browser only allows after a click or a key
@@ -91,7 +97,7 @@ func _init() -> void:
 func _ready() -> void:
 	_font = load(StoryHud.FONT)
 	_tex["faces"] = load("res://art/ui/faces/faces.png")
-	for n in ["plate_cap_l", "plate_mid", "plate_cap_r", "bullet"]:
+	for n in ["plate_cap_l", "plate_mid", "plate_cap_r", "bullet", "ring_thin"]:
 		_tex[n] = load(StoryHud.KIT + n + ".png")
 	_back = ColorRect.new()
 	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -166,8 +172,38 @@ func _fill_profile() -> void:
 	_setup = SuiLink.known() and SuiLink.me["name"] == ""
 	draft_name = SuiLink.me["name"] if SuiLink.known() else ""
 	draft_face = SuiLink.me["face"] if SuiLink.known() else SuiLink._face(-1, SuiLink.address())
+	draft_yeti = SuiLink.me["yeti"] if SuiLink.known() else ""
 	if draft_name == "":
 		_other_name()
+	if SuiLink.known():
+		_fetch_yetis()
+
+
+## The Mystic Yetis in his wallet. Nothing waits for them: they join the pictures when they are found.
+func _fetch_yetis() -> void:
+	yetis.assign([draft_yeti] if draft_yeti != "" else [])
+	_yetis_from = 0
+	_frozen = 0
+	yetis_state = "loading"
+	var of := SuiLink.address()
+	var answer := await SuiLink.yetis()
+	if not is_inside_tree() or SuiLink.address() != of:
+		return
+	if not answer["ok"]:
+		yetis_state = SuiLink.words(answer["error"])
+		return
+	var chosen: Array = yetis.filter(func(y: String) -> bool: return not answer["data"]["keys"].has(y))      # (one that has just been sold stays until he chooses again)
+	yetis.assign(chosen + answer["data"]["keys"])
+	_frozen = answer["data"]["frozen"]
+	yetis_state = "ready"
+	_show_yeti()
+
+
+## Five fit side by side. Turns to the five with the chosen one among them.
+func _show_yeti() -> void:
+	var at := yetis.find(draft_yeti)
+	if at >= 0:
+		_yetis_from = at / 5 * 5
 
 
 ## A made-up one, so nobody has to type (a controller can't).
@@ -178,7 +214,7 @@ func _other_name() -> void:
 
 
 func _changed() -> bool:
-	return not SuiLink.known() or draft_name.strip_edges() != SuiLink.me["name"] or draft_face != SuiLink.me["face"]
+	return not SuiLink.known() or draft_name.strip_edges() != SuiLink.me["name"] or draft_face != SuiLink.me["face"] or draft_yeti != SuiLink.me["yeti"]
 
 
 func _save_profile() -> void:
@@ -189,7 +225,7 @@ func _save_profile() -> void:
 		return
 	note = ""
 	busy = "Saving your profile"
-	var answer := await SuiLink.save_profile(draft_name, draft_face)
+	var answer := await SuiLink.save_profile(draft_name, draft_face, draft_yeti)
 	if not is_inside_tree() or view != "profile":
 		return
 	busy = ""
@@ -298,7 +334,7 @@ func rows() -> Array[Dictionary]:
 		"profile":
 			out.append({"name": "Name", "do": "name", "value": draft_name + ("|" if typing and fmod(_t, 1.0) < 0.6 else "")})
 			out.append({"name": "Another name", "do": "other_name"})
-			out.append({"name": "Picture", "do": "face", "value": FACE_NAMES[draft_face]})
+			out.append({"name": "Picture", "do": "face", "value": "Mystic Yeti #%d" % SuiLink.yeti_number(draft_yeti) if draft_yeti != "" else FACE_NAMES[draft_face]})
 			if _setup:
 				out.append({"name": "Save and go on", "do": "save"})
 				out.append({"name": "Not now", "do": "skip"})
@@ -524,8 +560,15 @@ func _type(event: InputEventKey) -> void:
 				_add_letter(char(event.unicode))
 
 
+## Our faces, and then his yetis.
 func _next_face(by: int) -> void:
-	draft_face = posmod(draft_face + by, FACE_NAMES.size())
+	var ours := FACE_NAMES.size()
+	var at := ours + yetis.find(draft_yeti) if yetis.has(draft_yeti) else draft_face
+	at = posmod(at + by, ours + yetis.size())
+	draft_yeti = yetis[at - ours] if at >= ours else ""
+	if at < ours:
+		draft_face = at
+	_show_yeti()
 
 
 func _sign_out() -> void:
@@ -651,6 +694,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif hit.begins_with("face:") and busy == "":
 				Sound.menu("ui_move")
 				draft_face = int(hit.get_slice(":", 1))
+				draft_yeti = ""
+			elif hit.begins_with("yeti:") and busy == "":
+				Sound.menu("ui_move")
+				draft_yeti = hit.get_slice(":", 1)
+			elif hit.begins_with("yetis:"):
+				Sound.menu("ui_move")
+				_yetis_from = int(hit.get_slice(":", 1))
 		elif _at_click.is_valid() and busy == "":
 			_at_click.call()                             # anywhere will do
 
@@ -703,7 +753,7 @@ func _draw_list(s: Vector2) -> void:
 	var step := h + 11.0
 	var top := roundf((s.y - 96.0 - maxf(list.size() - 1, 3) * step) * 0.5)
 	if view == "profile":
-		top = roundf((s.y - 470.0) * 0.5)                # level with the card beside it
+		top = roundf((s.y - (530.0 if not yetis.is_empty() else 470.0)) * 0.5)      # level with the card beside it
 	var title := "Sign in" if SuiLink.address() == "" or busy != "" else "Signed in"
 	if view == "over":
 		title = "You died"
@@ -743,7 +793,10 @@ func _draw_list(s: Vector2) -> void:
 		var why := "Signing in only puts your runs on the leaderboard."
 		if SaveLink.kept():
 			why = "Sign in and your game goes where you go: play on from the same spot on any device. You can also put your survival runs on the leaderboard."
-		_draw_status(x, top + 116 + _words(Vector2(x, top + 82), why + "\nIt costs nothing, and the game never sees your keys.", 400))
+		var under := top + 96 + _words(Vector2(x, top + 82), why + "\nIt costs nothing, and the game never sees your keys.", 400)
+		if _wallets.any(func(w: Dictionary) -> bool: return not w["google"]):
+			under += 14 + _words(Vector2(x, under), "Do you hold a Mystic Yeti? Sign in with its wallet, and it can be your picture.", 400, PauseMenu.GOLD)
+		_draw_status(x, under + 20)
 
 
 func _draw_run(x: float, top: float) -> void:
@@ -790,7 +843,7 @@ func _draw_challenge(x: float, top: float) -> void:
 
 ## His card as others see it, all the pictures to pick from, and what we are waiting for.
 func _draw_profile(x: float, top: float) -> void:
-	_face(Rect2(x, top, 120, 120), draft_face)
+	_own_face(Rect2(x, top, 120, 120), draft_face, 1.0, draft_yeti)
 	_text(Vector2(x + 140, top + 42), draft_name if draft_name != "" else "...", 30)
 	_text(Vector2(x + 140, top + 72), SuiLink.short_address(), 17, Color(PauseMenu.CREAM, 0.65))
 	var best := entries.filter(func(e: Dictionary) -> bool: return e["you"]) if board_state == "ready" else []
@@ -798,23 +851,79 @@ func _draw_profile(x: float, top: float) -> void:
 		_text(Vector2(x + 140, top + 104), "Number %d with %s points" % [best[0]["rank"], commas(best[0]["score"])], 19, PauseMenu.GOLD)
 	elif board_state == "ready":
 		_text(Vector2(x + 140, top + 104), "Not on the leaderboard yet", 19, Color(PauseMenu.CREAM, 0.75))
-	var cell := 78.0
+	var cell := 78.0 if yetis.is_empty() else 72.0
+	var y := top + 146.0
 	for i in FACE_NAMES.size():
-		var r := Rect2(x + (i % 5) * cell, top + 146 + (i / 5) * cell, cell - 8, cell - 8)
-		_face(r, i, 1.0 if i == draft_face else 0.62)
-		if i == draft_face:
-			_canvas.draw_arc(r.get_center(), r.size.x * 0.5 + 1.0, 0.0, TAU, 48, PauseMenu.GOLD, 3.0, true)
-		_hits.append({"r": r.grow(4), "do": "face:%d" % i})
-	var y := top + 146 + 3 * cell + 24
+		_pick(Rect2(x + (i % 5) * cell, y + (i / 5) * cell, cell - 8, cell - 8), i, "", "face:%d" % i)
+	y += 3 * cell + 24.0
+	if not yetis.is_empty():
+		_draw_yetis(x, y - 6.0, cell)
+		y += cell + 34.0
 	if busy != "" or note != "":
 		_draw_status(x, y)
-	else:
-		if _about_game() != "" and not _setup:
-			y += _words(Vector2(x, y), _about_game(), 400) + 10.0
-		_words(Vector2(x, y), "Everyone can see your name and picture. Choose a player name, not your real one.", 400, Color(PauseMenu.CREAM, 0.75))
+		return
+	if _setup or _changed():
+		y += _words(Vector2(x, y), "Everyone can see your name and picture. Choose a player name, not your real one.", 400, Color(PauseMenu.CREAM, 0.75)) + 10.0
+	elif _about_game() != "":
+		y += _words(Vector2(x, y), _about_game(), 400) + 10.0
+	if yetis.is_empty() and _about_yetis() != "":
+		_words(Vector2(x, y), _about_yetis(), 400, Color(PauseMenu.CREAM, 0.75))
 
 
-func _face(r: Rect2, face: int, light := 1.0) -> void:
+## One of the pictures to pick from, with a gold ring round the chosen one.
+func _pick(r: Rect2, face: int, yeti: String, what: String) -> void:
+	var on := draft_yeti == yeti and (yeti != "" or draft_face == face)
+	_own_face(r, face, 1.0 if on else 0.62, yeti)
+	if on:
+		_canvas.draw_arc(r.get_center(), r.size.x * 0.5 + 1.0, 0.0, TAU, 48, PauseMenu.GOLD, 3.0, true)
+	_hits.append({"r": r.grow(4), "do": what})
+
+
+## His own Mystic Yetis, five at a time.
+func _draw_yetis(x: float, y: float, cell: float) -> void:
+	_text(Vector2(x, y + 8), "Your Mystic Yeti" + ("s" if yetis.size() > 1 else ""), 19, PauseMenu.GOLD)
+	if yetis.size() > 5:
+		_right(x + 5 * cell - 8, y + 8, "%d to %d of %d" % [_yetis_from + 1, mini(_yetis_from + 5, yetis.size()), yetis.size()], 17, Color(PauseMenu.CREAM, 0.65))
+	y += 20.0
+	for i in mini(5, yetis.size() - _yetis_from):
+		var key := yetis[_yetis_from + i]
+		_pick(Rect2(x + i * cell, y, cell - 8, cell - 8), draft_face, key, "yeti:" + key)
+	for side: int in [-1, 1]:
+		var to := _yetis_from + side * 5
+		if to < 0 or to >= yetis.size():
+			continue
+		var at := Vector2(x - 24.0 if side < 0 else x + 5 * cell + 12.0, y + (cell - 8) * 0.5)
+		_canvas.draw_polyline([at + Vector2(-5 * side, -10), at + Vector2(5 * side, 0), at + Vector2(-5 * side, 10)], PauseMenu.CREAM, 2.5, true)
+		_hits.append({"r": Rect2(at - Vector2(20, 34), Vector2(40, 68)), "do": "yetis:%d" % to})
+
+
+## For somebody without one to choose, below everything else.
+func _about_yetis() -> String:
+	if yetis_state == "ready" and _frozen > 1:
+		return "Your Mystic Yetis are still frozen. You can use one here as soon as it is revealed."
+	if yetis_state == "ready":
+		return "Your Mystic Yeti is still frozen. You can use it here once it is revealed." if _frozen == 1 else "Do you hold a Mystic Yeti? Sign in with the wallet that holds it."
+	return "" if yetis_state == "loading" else yetis_state
+
+
+## On his own page a yeti whose picture is still on its way (the first time that can take half a minute) shows its number in the same ring. Others see his other face meanwhile.
+func _own_face(r: Rect2, face: int, light: float, yeti: String) -> void:
+	if yeti == "" or YetiFaces.of(yeti):
+		_face(r, face, light, yeti)
+		return
+	var size := roundi(r.size.x * 0.24)
+	var number := "#%d" % SuiLink.yeti_number(yeti)
+	_canvas.draw_circle(r.get_center(), r.size.x * 0.445, FACE_BACK * Color(light, light, light), true, -1.0, true)
+	_canvas.draw_texture_rect(_tex["ring_thin"], r, false, Color(light, light, light))
+	_text(r.get_center() + Vector2(_width(number, size) * -0.5, size * 0.34), number, size, PauseMenu.CREAM * Color(light, light, light))
+
+
+## `yeti` = the player's own Mystic Yeti instead, when its picture is there.
+func _face(r: Rect2, face: int, light := 1.0, yeti := "") -> void:
+	var own := YetiFaces.of(yeti)
+	if own:
+		_canvas.draw_texture_rect(own, r, false, Color(light, light, light))
+		return
 	var size: float = _tex["faces"].get_width() / 4.0
 	_canvas.draw_texture_rect_region(_tex["faces"], r, Rect2((face % 4) * size, (face / 4) * size, size, size), Color(light, light, light))
 
@@ -876,7 +985,7 @@ func _draw_board(s: Vector2) -> void:
 				_plate(r, Color.WHITE)
 				ink = PauseMenu.GOLD
 			_right(x + 34, y, str(e["rank"]), 20, ink if e["you"] else dim)
-			_face(Rect2(x + 48, y - 25, 36, 36), e["face"])
+			_face(Rect2(x + 48, y - 25, 36, 36), e["face"], 1.0, e["yeti"])
 			var player: String = e["name"] if e["name"] != "" else e["short"]
 			_text(Vector2(x + 96, y), player, 20, ink)
 			var more: String = "You" if e["you"] else (e["short"] if e["name"] != "" else "")   # names can be taken twice, addresses can't

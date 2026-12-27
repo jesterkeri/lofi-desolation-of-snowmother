@@ -3,9 +3,16 @@
 (() => {
 	let address = '';
 	const board = Array.from({ length: 6 }, (_, i) => ({ player: `0x${'beef'}${String(i).repeat(60)}`, score: 9000 - i * 1500, waves: 6 - i }));
+	const inTheWallet = 'p'; // only the pretend wallet holds yetis (local_server.js says which), Google doesn't
+	let wallet = '';
+	const ask = async (path) => {
+		const response = await fetch(path);
+		return response.ok ? response : Promise.reject((await response.json()).error);
+	};
 	const profiles = { [board[0].player]: { name: 'Snow Tusk', face: 5 }, [board[2].player]: { name: 'Kike', face: 9 } };
 	const reply = (callback, data) => setTimeout(() => callback(JSON.stringify({ ok: true, data })), 500);
 	const refuse = (callback, error) => setTimeout(() => callback(JSON.stringify({ ok: false, error })), 500);
+	const keys = new Map(); // yeti -> the key to its picture
 	const hunts = board.slice(0, 5).map((e, i) => ({ address: e.player, ms: 412_300 - i * 71_900, kills: 47 - i * 9, level: 11 - i * 2 }));
 	let began = 0; // when the hunt that runs now began, 0 = none has
 	let asks = false; // a wallet that hasn't signed for the saved game yet
@@ -14,6 +21,8 @@
 		return { entries, you: entries.find((e) => e.you) ?? null };
 	};
 	const short = (a) => `${a.slice(0, 6)}\u2026${a.slice(-4)}`;
+	// somebody else on the board has a yeti as well
+	ask(`/api/yetis?of=0x${'a1'.repeat(32)}`).then((response) => response.json()).then(({ yetis }) => (profiles[board[3].player] = { name: 'Winter Mane', face: 2, yeti: yetis[4]?.key }), () => {});
 	window.LofiSui = Object.freeze({
 		listWallets: () => JSON.stringify([{ id: 'g', name: 'Sign in with Google', google: true }, { id: 'p', name: 'Pretend wallet', google: false }]),
 		address: () => address,
@@ -21,6 +30,7 @@
 			// Says whether this browser would have let the Google window open at this moment.
 			console.log('pretend sign-in', id, 'window allowed:', navigator.userActivation?.isActive);
 			address = `0x${'a1'.repeat(32)}`;
+			wallet = id;
 			asks = id === 'p' && window.LofiSave?.whose() !== address;
 			reply(callback, { address });
 		},
@@ -34,9 +44,23 @@
 			window.LofiSave.signIn({ address, at: window.LofiSave.time(), signature: 'cHJldGVuZA==' }).then(() => reply(callback, {}));
 		},
 		myProfile: (callback) => reply(callback, profiles[address] ?? { name: '', face: -1 }),
-		saveProfile(name, face, callback) {
-			console.log('pretend profile', JSON.stringify({ name, face }));
-			reply(callback, (profiles[address] = { name, face }));
+		saveProfile(name, face, yeti, callback) {
+			console.log('pretend profile', JSON.stringify({ name, face, yeti }));
+			reply(callback, (profiles[address] = { name, face, ...(yeti && { yeti: keys.get(yeti) }) }));
+		},
+		myYetis(callback) {
+			if (wallet !== inTheWallet) return reply(callback, { yetis: [], frozen: 0, more: 0 });
+			ask(`/api/yetis?of=${address}`).then(async (response) => {
+				const answer = await response.json();
+				for (const { n, key } of answer.yetis) keys.set(n, key);
+				reply(callback, answer);
+			}, (error) => refuse(callback, error));
+		},
+		yetiPicture(key, callback) {
+			ask(`/api/yeti?of=${key}`).then(async (response) => {
+				const bytes = new Uint8Array(await response.arrayBuffer());
+				reply(callback, { picture: btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')) });
+			}, () => refuse(callback, 'no_picture'));
 		},
 		submitScore(score, waves, kills, timeMs, callback) {
 			console.log('pretend submit', JSON.stringify({ score, waves, kills, timeMs }));

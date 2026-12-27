@@ -1,4 +1,5 @@
-// The players' profiles: a name they choose and one of our yeti faces. Kept in our own store under their Sui address, because the published contract has no room for a name.
+// The players' profiles: a name they choose and one of our yeti faces, or their own Mystic Yeti (yetis.js). Kept in our own store under their Sui address, because the published contract
+// has no room for a name.
 //
 // Nobody can name somebody else: the player signs the name with the wallet or Google account that owns the address.
 // Names are public, so they are kept short and plain, a few words are refused, and we can take one away.
@@ -7,6 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { digest } from './players.js';
 import { profileText } from './profile_text.js';
 import { answer, count, DAY, hashIp, readBody, readConfig, readStore, Refusal, store, today } from './server.js';
+import { checkAgain, claimYeti, isYeti, sealed, shownYeti, yetiKey } from './yetis.js';
 
 export const FACES = 15; // web/tools/make_faces.py
 export const NAME_MIN = 3;
@@ -43,8 +45,15 @@ function readFace(face) {
 	return face;
 }
 
+/** The number of a Mystic Yeti, or 0 for a player who wants none (and for a page from before there were any). */
+function readYeti(yeti = 0) {
+	if (yeti !== 0 && !isYeti(yeti)) throw new Refusal(400, 'bad_face');
+	return yeti;
+}
+
 /**
- * POST /api/profile { address, name, face, at, signature } -> { name, face }
+ * POST /api/profile { address, name, face, yeti?, at, signature } -> { name, face, yeti? }
+ * Sent with a yeti's number, answered with the key to its picture. The player must have it at this moment, and it must be revealed. `face` is kept underneath.
  * `verify(config, text, signature, address)` says whether the owner of the address signed this text.
  */
 export function saveProfile(request, { env, fetch, now = Date.now(), verify }) {
@@ -62,10 +71,11 @@ export function saveProfile(request, { env, fetch, now = Date.now(), verify }) {
 			if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
 			const name = readName(body.name);
 			const face = readFace(body.face);
+			const yeti = readYeti(body.yeti);
 			if (!Number.isSafeInteger(at) || Math.abs(now - at) > SIGNED_FOR_MS) throw new Refusal(400, 'expired');
 			if (typeof signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) throw new Refusal(400, 'bad_signature');
 			// (Signed as typed, saved tidied up.)
-			if (!(await verify(config, profileText({ address, name: body.name, face, at }), signature, address))) throw new Refusal(403, 'bad_signature');
+			if (!(await verify(config, profileText({ address, name: body.name, face, yeti, at }), signature, address))) throw new Refusal(403, 'bad_signature');
 			log.address = address;
 
 			// Counted once it is really theirs, so nobody can use up someone else's changes.
@@ -74,14 +84,16 @@ export function saveProfile(request, { env, fetch, now = Date.now(), verify }) {
 			], now);
 			const [off] = await store(config, fetch, [['GET', bannedKey(address)]], now);
 			if (off) throw new Refusal(403, 'name_refused');
-			await store(config, fetch, [['SET', profileKey(address), JSON.stringify({ name, face }), 'EX', KEEP]], now);
-			return { name, face };
+			// (Asked last: it takes a moment, and only the owner of the address gets this far.)
+			const note = yeti ? await claimYeti(fetch, address, yeti, now) : ['DEL', yetiKey(address)];
+			await store(config, fetch, [['SET', profileKey(address), JSON.stringify({ name, face, ...(yeti && { yeti }) }), 'EX', KEEP], note], now);
+			return { name, face, ...(yeti && { yeti: sealed(config, yeti) }) };
 		},
 		'failed',
 	);
 }
 
-/** GET /api/profile?of=0x..,0x.. -> { profiles: { "0x..": { name, face } } }. Public, as the board is. */
+/** GET /api/profile?of=0x..,0x.. -> { profiles: { "0x..": { name, face, yeti? } } }. Public, as the board is. yeti = the key to its picture. */
 export function readProfiles(request, { env, fetch, now = Date.now() }) {
 	return answer(
 		'profiles',
@@ -92,11 +104,16 @@ export function readProfiles(request, { env, fetch, now = Date.now() }) {
 			await count(config, fetch, [
 				{ key: `profiles-min:${Math.floor(now / 60_000)}:${hashIp(config, request)}`, seconds: 120, max: PROFILE_CAPS.readsPerMinute, code: 'slow_down' },
 			], now);
-			const [found] = await store(config, fetch, [['MGET', ...of.map(profileKey)]], now);
+			const [found] = await store(config, fetch, [['MGET', ...of.map(profileKey), ...of.map(yetiKey)]], now);
+			const known = (i) => found?.[of.length + i];
 			const profiles = {};
 			of.forEach((address, i) => {
-				if (typeof found?.[i] === 'string') profiles[address] = JSON.parse(found[i]);
+				if (typeof found?.[i] !== 'string') return;
+				const profile = JSON.parse(found[i]);
+				const yeti = shownYeti(config, profile, known(i), now);
+				profiles[address] = { name: profile.name, face: profile.face, ...(yeti && { yeti }) };
 			});
+			await checkAgain(config, fetch, now, of.map((address, i) => ({ address, known: known(i) })));
 			return { profiles };
 		},
 		'failed',
@@ -126,6 +143,7 @@ export function removeProfile(request, { env, fetch, now = Date.now() }) {
 			const address = (log.address = await askedByUs(config, request, { env, fetch, now }));
 			await store(config, fetch, [
 				['DEL', profileKey(address)],
+				['DEL', yetiKey(address)],
 				['SET', bannedKey(address), '1', 'EX', KEEP],
 			], now);
 			return {};

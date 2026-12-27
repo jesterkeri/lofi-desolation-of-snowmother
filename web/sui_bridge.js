@@ -211,7 +211,7 @@ async function submitScore({ score, waves, kills, timeMs }) {
 
 // --- Profiles: a name and a picture, kept by our own server (lib/profiles.js) ----------------------------------------
 
-/** { address: { name, face } }. The board must never wait long for names, or fail without them. */
+/** { address: { name, face, yeti? } }. The board must never wait long for names, or fail without them. */
 async function profilesOf(addresses) {
 	const wanted = [...new Set(addresses)].filter(Boolean).sort();
 	if (!wanted.length) return {};
@@ -232,7 +232,7 @@ async function myProfile() {
 	return { name: '', face: -1, ...found[me] };
 }
 
-async function saveProfile(name, face) {
+async function saveProfile(name, face, yeti) {
 	if (!connection) throw new BridgeError('not_signed_in');
 	const { wallet, account } = connection;
 	const player = address();
@@ -240,9 +240,43 @@ async function saveProfile(name, face) {
 	const sign = wallet.features['sui:signPersonalMessage'];
 	if (!sign) throw new BridgeError('wallet_cannot_sign');
 	const at = Date.now();
-	const text = profileText({ address: player, name, face, at });
+	const text = profileText({ address: player, name, face, yeti, at });
 	const { signature } = await sign.signPersonalMessage({ account, chain, message: new TextEncoder().encode(text) });
-	return post('/api/profile', { address: player, name, face, at, signature });
+	return post('/api/profile', { address: player, name, face, ...(yeti && { yeti }), at, signature });
+}
+
+// --- Mystic Yetis as faces (lib/yetis.js) ----------------------------------------------------------------------------------------
+
+/**
+ * Which ones lie in the player's wallet: { yetis: [{ n, key }], frozen, more }. Our server looks them up on Sui mainnet, where the wallet has the same address. The player isn't asked
+ * for anything. A Google account has an address that was made for this game, so there is nothing to look for.
+ */
+async function myYetis() {
+	if (!connection) throw new BridgeError('not_signed_in');
+	if (isEnokiWallet(connection.wallet)) return { yetis: [], frozen: 0, more: 0 };
+	let response;
+	try {
+		response = await fetch(`/api/yetis?of=${address()}`, { signal: AbortSignal.timeout?.(20_000) });
+	} catch {
+		throw new BridgeError('offline');
+	}
+	const answer = await response.json().catch(() => null);
+	if (!response.ok || !answer) throw new BridgeError(typeof answer?.error === 'string' ? answer.error : 'failed');
+	return answer;
+}
+
+/** The small picture that belongs to a key, as base64. The first time our server has to make it, and that can take half a minute. The game shows another face for so long. */
+async function yetiPicture(key) {
+	for (const pause of [0, 5000, 20_000]) {
+		if (pause) await sleep(pause);
+		const response = await fetch(`/api/yeti?of=${encodeURIComponent(key)}`).catch(() => null);
+		if (response?.ok) {
+			const bytes = new Uint8Array(await response.arrayBuffer());
+			return { picture: btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')) };
+		}
+		if (response?.status === 404) break; // it isn't one of ours, so asking again is no use
+	}
+	throw new BridgeError('no_picture');
 }
 
 // --- The saved game goes with the profile (lib/saves.js; what happens with it on the page../tools/web/index.save.js) ------------
@@ -360,6 +394,7 @@ async function readLeaderboard() {
 			rank: i + 1,
 			name: profiles[entry.player]?.name ?? '',
 			face: profiles[entry.player]?.face ?? -1,
+			yeti: profiles[entry.player]?.yeti ?? '',
 			player: entry.player,
 			short: formatAddress(entry.player),
 			you: entry.player === me,
@@ -390,7 +425,8 @@ function reply(callback, work) {
 			(data) => ({ ok: true, data }),
 			(error) => {
 				const code = errorCode(error);
-				if (code !== 'sign_in' && code !== 'prove') console.error('LofiSui:', error); // (those two only ask the player for something)
+				if (code === 'no_picture') console.info('LofiSui: a yeti without its picture for now');
+				else if (code !== 'sign_in' && code !== 'prove') console.error('LofiSui:', error); // (those two only ask the player for something)
 				return { ok: false, error: code };
 			},
 		)
@@ -443,17 +479,27 @@ const api = {
 		reply(callback, () => submitScore({ score, waves, kills, timeMs }));
 	},
 
-	/** The signed-in player's own. Data: { name, face }, with name "" when there is none yet. */
+	/** The signed-in player's own. Data: { name, face, yeti? }, with name "" when there is none yet. yeti = the key to the picture of their Mystic Yeti, when they have chosen one. */
 	myProfile(callback) {
 		reply(callback, myProfile);
 	},
 
-	/** The player signs it; a wallet asks them, Google doesn't. Data: { name, face } as saved. */
-	saveProfile(name, face, callback) {
-		reply(callback, () => saveProfile(String(name), Number(face)));
+	/** The player signs it; a wallet asks them, Google doesn't. yeti = the number of their Mystic Yeti, 0 = none. Data: { name, face, yeti? } as saved. */
+	saveProfile(name, face, yeti, callback) {
+		reply(callback, () => saveProfile(String(name), Number(face), Number(yeti)));
 	},
 
-	/** Works for guests too. Data: { entries: [{ rank, name, face, player, short, you, score, waves, kills, timeMs, submittedAtMs }] }. */
+	/** The player's Mystic Yetis. Data: { yetis: [{ n, key }], frozen, more }. */
+	myYetis(callback) {
+		reply(callback, myYetis);
+	},
+
+	/** The picture that belongs to a key. Data: { picture } as base64 of a WebP. */
+	yetiPicture(key, callback) {
+		reply(callback, () => yetiPicture(String(key)));
+	},
+
+	/** Works for guests too. Data: { entries: [{ rank, name, face, yeti, player, short, you, score, waves, kills, timeMs, submittedAtMs }] }. */
 	readLeaderboard(callback) {
 		reply(callback, readLeaderboard);
 	},
@@ -471,7 +517,7 @@ const api = {
 		reply(callback, () => sendHunt({ ms, kills, level, pressed }));
 	},
 
-	/** Works for guests too. Data: { entries: [{ rank, name, face, address, short, you, ms, wave, kills, level }], you }; `you` = the player's own row, however far down, or null. */
+	/** Works for guests too. Data: { entries: [{ rank, name, face, yeti?, address, short, you, ms, wave, kills, level }], you }; `you` = the player's own row, however far down, or null. */
 	readHunts(callback) {
 		reply(callback, readHunts);
 	},

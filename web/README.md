@@ -9,6 +9,8 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `api/profile.js`, `lib/profiles.js` | The players' names and pictures: read, save (signed by the player), take away (password) |
 | `lib/profile_text.js` | The text a player signs for that. The page and the server both build it from here |
 | `lib/verify.js` | Asks a Sui node whether that signature is real |
+| `api/yetis.js`, `api/yeti.js`, `lib/yetis.js` | Mystic Yetis as players' pictures: which ones an address holds, and the small picture of one |
+| `lib/yeti_picture.js` | Makes that small round picture out of the big one. Only this needs the package `sharp` |
 | `api/save.js`, `lib/saves.js` | The players' saved games: a guest's under a random number in a cookie, a profile's under its address |
 | `lib/save_text.js` | The text a player signs once in a browser, so that the saved game goes with the profile |
 | `api/save/hunt.js`, `lib/hunts.js` | The hunt's ranking: the ticket when one begins, the end, the list. On our own server, not on the chain |
@@ -25,11 +27,12 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `public/numbers.html` | The page with the numbers, behind a password |
 | `tests/*.test.js` | The rules, each shown refusing the bad case |
 | `tests/local_server.js` | The site on this computer, at http://localhost:3000, with counters in memory |
+| `tests/fake_chain.js` | A pretend Sui with kiosks and yetis in them, for the tests and for that local server |
 | `tests/signin.html`, `signin.js` | The real sign-in without a survival run first. Local only |
 | `tests/slush.html`, `slush_page.js` | Shows the contract to a wallet, to flag it for review. Local only |
 | `tests/pretend_page.js` | A stand-in wallet for that local server only. Never copy it into `public/` |
 
-In the game: `scripts/net/save_link.gd` (hands the saved game to the page and takes a newer one in), `scripts/ui/saves_page.gd` (two games: which one?), `scripts/net/sui_link.gd` (asks the page, checks every answer), `scripts/net/pretend_sui.gd` (stand-in for the editor and tests, never used in a web build), `scripts/net/play_count.gd`, and `scripts/ui/score_screens.gd` (end of a run, sign-in list, leaderboard).
+In the game: `scripts/net/save_link.gd` (hands the saved game to the page and takes a newer one in), `scripts/ui/saves_page.gd` (two games: which one?), `scripts/net/sui_link.gd` (asks the page, checks every answer), `scripts/net/pretend_sui.gd` (stand-in for the editor and tests, never used in a web build), `scripts/net/play_count.gd`, `scripts/ui/score_screens.gd` (end of a run, sign-in list, profile, leaderboard), and `scripts/ui/yeti_faces.gd` (the pictures of players' yetis).
 
 ## What has been run, and what has not
 
@@ -46,7 +49,7 @@ Last changed on 25 December 2026. Times are Lagos time (UTC+1).
 - **25 Dec, 14:19, the hunt's ranking:** an empty list from the real store, a sealed ticket for our own page, none for another website. Not yet: a hunt sent by a signed-in player.
 
 **On this computer:**
-- `npm test`: 132 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking). `tests/test_sui.gd`: 196 pass. `sui move test`: 28 pass.
+- `npm test`: 149 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking). `tests/test_sui.gd`: 232 pass. `sui move test`: 28 pass.
 - The hunt's ranking, 25 Dec: from the ticket to a place in it, in hidden Chrome with the whole site, its security policy and a real signature (`tests/test_wallet.js`), and with the connection cut in between. The same from a small exported game that only uses `SuiLink`. Vercel's own build, without deploying anything, makes `/api/save` and `/api/save/hunt` side by side.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
@@ -87,6 +90,25 @@ Since 25 December 2026. How long a player has held out in the hunt. It is on our
 - **Taking one off:** on `numbers.html`, with the player's full address. `/api/save/hunt` in a browser shows the addresses. They can send another hunt afterwards.
 - **In the store:** `hunt:board` (address and ms), `hunt:of:<address>` (what belongs to that hunt, and when it was; 400 days after the last hunt it is gone, and the place with it) and `hunt-ticket:<number>` for seven hours. Names and pictures come from the profiles, so a name that is taken away is gone here too.
 - **Tests:** `tests/hunt.test.js` (the rules), `tests/page_hunt.test.js` (the page against these rules: Google, wallets, a bad connection), and in a real browser `node tools/save_probe.mjs hunt` from the game's folder, with the site that `make_site.js` has made.
+
+## Mystic Yetis as pictures
+
+Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainnet/object/0xb07b09b016d28f989b6adda8069096da0c0a0ff6490f6e0866858c023b061bee), one of Lofi's own NFTs, can take it as their picture. Everybody sees it beside their name on both leaderboards.
+
+| Request | Answer |
+|---|---|
+| `GET /api/yetis?of=<address>` | `{ yetis: [{ n, key }], frozen, more }`: the revealed ones with the key to each picture (60 at most, `more` = how many didn't fit in), and how many are still frozen |
+| `GET /api/yeti?of=<key>` | the small round picture, a WebP of 192 pixels |
+
+- **Two networks:** the yetis are on Sui mainnet, our leaderboard is on testnet. A wallet has the same address on both. So the game only reads mainnet, through Sui's public index, and nobody signs or pays anything there. A Google player's address is made for this game alone and holds no yeti, so for them the page doesn't ask. They read that they can sign in with the wallet that holds it.
+- **Kiosks:** every one of the 5,555 lies in a Sui kiosk, and whoever has the kiosk's key has what is in it. There are two kinds of keys (`KioskOwnerCap`, and the `PersonalKioskCap` of most marketplaces), and we look for both. A kiosk also names an owner. That one is often out of date, so it doesn't count.
+- **Choosing one:** its number is part of the text the player signs for the profile. Then the server looks for itself whether they hold it, and refuses otherwise: `not_your_yeti`, `yeti_frozen`, or `yeti_unknown` when Sui doesn't answer. The picture of ours that they had before stays in the profile, for whenever the yeti can't be shown.
+- **A yeti can be sold:** once a day the server looks again, when somebody reads the names, for one player in each request at most. If it is gone, their other picture is shown. When Sui can't be asked, the last look counts for eight days.
+- **The pictures:** they come from the collection's own website, where one can have over 3 MB and take half a minute. The server cuts out the head once and keeps the small picture, about 14 KB, in our store. A key only exists for a yeti that the chain shows as revealed.
+- **Nobody waits for them:** the profile and the leaderboards are there at once with our own pictures, and each yeti appears when it has come. If one doesn't come, nothing else changes.
+- **Limits:** from one network 12 looks into a wallet a minute and 300 a day, and 240 pictures a minute. In one wallet we look through 80 kiosks.
+- **In the store:** `yeti-of:<address>` (which one, and when we last looked) and `yeti-pic:<number>`, each for 400 days.
+- **Tests:** `tests/yetis.test.js` (the rules), and in a real browser `node tools/web_probe.mjs yeti [--pad|--phone|--google]` from the game's folder, with the stand-in wallet of the local server.
 
 ## Setting it up
 
@@ -131,15 +153,17 @@ The page's names are `signIn` and `signOut`, not `connect` and `disconnect`: eve
 | `signIn(id, callback)` | `{address, short, wallet}` |
 | `signOut(callback)` | `{}` |
 | `submitScore(score, wavesCleared, kills, timeMs, callback)` | `{digest, rank}` |
-| `readLeaderboard(callback)` | `{entries: [...]}` with `name` and `face`, works for guests. `waves` = cleared; the game shows the wave he fell in, one more |
-| `myProfile(callback)` | `{name, face}`, name `""` when there is none yet |
-| `saveProfile(name, face, callback)` | `{name, face}` as saved |
+| `readLeaderboard(callback)` | `{entries: [...]}` with `name`, `face` and `yeti` (the key to its picture, `""` = none), works for guests. `waves` = cleared; the game shows the wave he fell in, one more |
+| `myProfile(callback)` | `{name, face, yeti}`, name `""` when there is none yet. No `yeti` = none chosen |
+| `saveProfile(name, face, yeti, callback)` | the same, as saved. `yeti` here is its number, 0 = none |
+| `myYetis(callback)` | `{yetis: [{n, key}], frozen, more}`: the Mystic Yetis in the player's wallet |
+| `yetiPicture(key, callback)` | `{picture}`: a WebP as base64. Three tries, because the first time it can take a while |
 | `keepGame(callback)` | `{}`: the saved game goes with this profile from now on. A wallet asks the player, Google doesn't |
 | `huntBegins()` | nothing: the page gets a ticket by itself, and nobody waits for it |
 | `sendHunt(ms, kills, level, pressed, callback)` | `{rank, best, entries, you}`. `pressed` = the player has just asked for this, so a wallet may open |
 | `readHunts(callback)` | `{entries, you}`, works for guests. As the server's, and each row has `short` and `you` as well |
 
-Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`, and for the hunt `sign_in`, `prove`, `no_ticket`, `old_ticket`. Anything else: "That didn't work, try again."
+Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`, `not_your_yeti`, `yeti_frozen`, `yeti_unknown`, and for the hunt `sign_in`, `prove`, `no_ticket`, `old_ticket`. Anything else: "That didn't work, try again."
 
 The time counts from the first 1.2 s wait, which the contract's fastest times count too, but not while the drawings are still loading.
 
@@ -155,6 +179,7 @@ The time counts from the first 1.2 s wait, which the contract's fastest times co
 
 ## Known open points
 
+- **Mystic Yetis:** the lookup is tried with real holders, choosing one is only tried with the stand-in wallet. What is missing is somebody who holds one and picks it on the live site.
 - **iPhones:** the Google window works on the phone it was tried on. If that was an Android, try an iPhone too: Safari is stricter about windows.
 - **Content Security Policy:** made by `make_site.js`, checked in Chromium on localhost: the game, survival and the board work, an injected script and an outside address are blocked. It has to allow `unsafe-eval`, because the game itself uses `JavaScriptBridge.eval`. The Google window works with it on the live site.
 - **SuiNS names** are not shown yet, only short addresses.

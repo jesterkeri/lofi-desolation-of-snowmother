@@ -643,7 +643,14 @@ window.LofiLoader = (() => {
 			// whatever lies under the finger in the main menu
 			$('load').style.pointerEvents = 'auto';
 			setTimeout(() => ($('load').style.pointerEvents = 'none'), 450);
-			if (PHONE) wholeScreen();
+			if (PHONE) {
+				// One that is busy just then, going full screen, can send that click much later. So at first the game hears no mouse there, only fingers.
+				const copies = ['mousemove', 'mousedown', 'mouseup', 'click'];
+				const catchIt = (e) => e.target === $('canvas') && e.stopImmediatePropagation();
+				for (const k of copies) addEventListener(k, catchIt, true);
+				setTimeout(() => copies.forEach((k) => removeEventListener(k, catchIt, true)), 4000);
+				wholeScreen();
+			}
 			leave();
 		}
 		for (const k of KINDS) addEventListener(k, go, true);

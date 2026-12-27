@@ -12,7 +12,8 @@
 	"dependencies": {
 		"@mysten/enoki": "2.0.6",
 		"@mysten/sui": "3.2.0",
-		"@mysten/wallet-standard": "0.23.0"
+		"@mysten/wallet-standard": "0.23.0",
+		"sharp": "0.35.6"
 	},
 	"devDependencies": {
 		"esbuild": "0.28.2"
