@@ -36,7 +36,7 @@ In the game: `scripts/net/save_link.gd` (hands the saved game to the page and ta
 
 ## What has been run, and what has not
 
-Last changed on 25 December 2026. Times are Lagos time (UTC+1).
+Last changed on 27 December 2026. Times are Lagos time (UTC+1).
 
 **On the live site, https://lofi-snowmother.vercel.app:**
 - **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
@@ -47,10 +47,12 @@ Last changed on 25 December 2026. Times are Lagos time (UTC+1).
 - **24 Dec, the boss build:** first visit as desktop (menu after 32 s, and after 60 s with two browsers loading at once) and as phone (24 s), survival with sound, the real board with the name "Jester", and Google's window opens. No console messages. Not played there: the boss fight and a new sign-in to the end.
 - **25 Dec, 13:01, the saved games:** a guest's game was saved through `/api/save` and came back to the same browser by its cookie; the same request from another website was refused, and so was nonsense. Not tried there yet: a profile on two devices.
 - **25 Dec, 14:19, the hunt's ranking:** an empty list from the real store, a sealed ticket for our own page, none for another website. Not yet: a hunt sent by a signed-in player.
+- **27 Dec, 18:02, Mystic Yetis:** two real holders looked up on Sui mainnet, one with two yetis and one whose seven are all still frozen, in 0.6 and 1.3 seconds. The first picture took 21 seconds to come from the collection's website, and 0.4 seconds from then on. A wrong key and a wrong address are refused. Not yet: a holder who picks one there.
 
 **On this computer:**
-- `npm test`: 149 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking). `tests/test_sui.gd`: 232 pass. `sui move test`: 28 pass.
+- `npm test`: 149 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking, Mystic Yetis). `tests/test_sui.gd`: 232 pass. `sui move test`: 28 pass.
 - The hunt's ranking, 25 Dec: from the ticket to a place in it, in hidden Chrome with the whole site, its security policy and a real signature (`tests/test_wallet.js`), and with the connection cut in between. The same from a small exported game that only uses `SuiLink`. Vercel's own build, without deploying anything, makes `/api/save` and `/api/save/hunt` side by side.
+- Mystic Yetis, 27 Dec: 36 real holders looked up through this code, 34 of them complete; the other two belong to one collector with more than 80 kiosks, who still gets 93 yetis. Choosing one, with a real signature and the site's own security policy, and seen by a second visitor (`node tools/save_probe.mjs yeti`). The picture tool also ran on Linux, and Vercel's own build packs it into `/api/yeti`.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
@@ -136,7 +138,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 25 Dec 2026, 14:19 (`index.pck` `d2598ce90e55cb15`), the hunt's own ranking, on our server and timed by it, and one swipe for more room on iPhones
+Live now: the build of 27 Dec 2026, 18:04 (`index.pck` `db3ad67fadcaf06f`), Mystic Yetis as players' pictures, and a first tap on phones that stays on the loading screen
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 
