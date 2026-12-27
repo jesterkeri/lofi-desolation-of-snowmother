@@ -10,10 +10,19 @@
 //        board the leaderboard from the main menu, both tabs, as a guest (also on the live site: it only reads)
 //        ranking a guest falls in the hunt, signs in for it (with the stand-in wallet) and finds the hunt on the leaderboard; then the canyon's tab. By controller with --pad.
 //                Needs: node web/tests/local_server.js build/web_try pretend 3112, and --url=http://localhost:3112/
+//        stick by controller alone, with the stick and not the d-pad: is one push one step, in the main menu, in the list of the profile and in its pictures? Needs the same
+//                server as ranking. --menu: only the main menu, which needs no sign-in (also on the live site)
 //        tap phones: does the first tap ("Tap to start") also press something in the menu behind it? --slow=8: on a phone that is busy just then,
 //                --stuck=900: on one that stands still for so many ms while the finger is lifted
+//        thumbs phones: the left thumb runs, the right one strikes meanwhile, rolls, flashes and drinks; then the pause button and the small map, each with a picture and what was heard
 //        yeti signs in from the main menu with the stand-in wallet, which holds Mystic Yetis, takes one as the picture, and looks at both leaderboards.
 //                By keys, by controller alone with --pad, by touch with --phone; --google: signs in with Google, which holds none. Needs the same server as ranking
+//        turn a phone that is held upright, as after a tap on a link in another app: is he told to turn it, on the loading screen and in the menu, and is that gone once he has?
+//        wallet phones have no wallet in their browser: does the sign-in list lead into the wallet's app, with a real link? And does the leaderboard have its corner to itself?
+//                Needs the same server as ranking, and --url=http://localhost:3112/?nowallet
+//        window does Google's sign-in window open, under the browser's own rule about windows? By touch with --iphone, by keys, with --mouse, by controller with --pad (then with a
+//                click, as the page asks for). Most of use with --safari, whose rule is the strictest. It only opens it, nobody signs in. Needs the page as it goes online:
+//                node web/tests/local_server.js build/site_sui site 4346, and --url=http://localhost:4346/
 //        wave how long after choosing Survival the first wave comes (with ?beat=5000 in the address: a challenge from a friend; ?wave=6: it begins with the sixth)
 //        again Survival, Start again, a strike; back to the main menu, New Game, a strike: is he drawn the second time too?
 //        full main menu, Settings, Full screen on and off
@@ -44,6 +53,9 @@
 //        soak a robot plays survival for --minutes=5 in the build made by tools/web_soak.ps1, with a (pretend) controller plugged in;
 //                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
 // --phone: an Android phone lying on its side, with touch. --iphone: an iPhone. --ipad: an iPad, which calls itself a Mac. --slow=4: a processor four times slower.
+// --bars: an iPhone with Safari's bars there, as nearly everybody has it (734 by 343 instead of the whole 844 by 390).
+// --small: a window of 800 by 450, which Safari's engine draws twice as fast here.
+// --safari: the same in Safari's engine instead of Chrome's (tools/safari.mjs), alone as on a Mac, or with --iphone or --ipad. Every browser on an iPhone has that engine.
 // The profile is thrown away afterwards, and what earlier runs left behind when the next one starts. It stops itself after --most seconds: don't cut it off from outside, or its browser stays open.
 // Three at a time are plenty for one machine. Needs the localhost server (.claude/launch.json, lofi-game-web).
 import { spawn } from 'node:child_process';
@@ -58,6 +70,7 @@ const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${o
 const IPAD = args.includes('--ipad');
 const IPHONE = args.includes('--iphone') || what === 'swipe';
 const PHONE = IPAD || IPHONE || args.includes('--phone');
+const SAFARI = args.includes('--safari') && (await import('./safari.mjs'));
 const BYPAD = args.includes('--pad');
 const SLOW = Number(opt('slow', 1));
 const STUCK = Number(opt('stuck', 0));
@@ -66,15 +79,18 @@ const URL_ = opt('url', 'http://localhost:4341/');
 const LET_IN = ['wave', 'again', 'hunt', 'ranking', 'music', 'fight', 'soak'].includes(what) && !args.includes('--shut');
 const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
 const TAG = `web_${what}${PHONE ? '_phone' : ''}`;
-const W = IPAD ? 1180 : PHONE ? 844 : 1600;
-const H = IPAD ? 820 : PHONE ? 390 : 900;
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const BARS = !IPAD && PHONE && (SAFARI || args.includes('--bars'));
+const SMALL = args.includes('--small');
+const W = IPAD ? 1180 : BARS ? 734 : PHONE ? 844 : SMALL ? 800 : 1600;
+const H = IPAD ? 820 : BARS ? 343 : PHONE ? 390 : SMALL ? 450 : 900;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, SAFARI && ms >= 100 && ms < 4000 ? ms * 2 : ms)); // (Safari's engine draws about eleven pictures a second here: give it time)
 const VILLAGE = JSON.parse(readFileSync(new URL('../data/dialogue/village.json', import.meta.url), 'utf8'));
 
 mkdirSync(OUT, { recursive: true });
 sweep();
-const home = mkdtempSync(join(tmpdir(), 'lofi-probe-'));
-const chrome = spawn(CHROME, [
+const home = SAFARI ? '' : mkdtempSync(join(tmpdir(), 'lofi-probe-'));
+let safari;
+const chrome = SAFARI ? null : spawn(CHROME, [
 	'--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--no-default-browser-check',
 	'--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', `--window-size=${W},${H}`, 'about:blank',
 ]);
@@ -100,6 +116,10 @@ function sweep() {
 }
 
 function goAway(code) {
+	if (SAFARI) {
+		setTimeout(() => process.exit(code), 8000);
+		return void Promise.resolve(safari?.close()).finally(() => process.exit(code));
+	}
 	chrome.once('exit', () => {
 		try {
 			rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
@@ -118,42 +138,56 @@ setTimeout(() => {
 	goAway(2);
 }, Number(opt('most', 100)) * 1000);
 
-const address = await new Promise((ok) => {
-	let said = '';
-	chrome.stderr.on('data', (d) => {
-		said += d;
-		const hit = said.match(/DevTools listening on (ws:\S+)/);
-		if (hit) ok(hit[1]);
-	});
-});
-const ws = new WebSocket(address);
-await new Promise((ok) => (ws.onopen = ok));
-let next = 1;
-const open = new Map();
 const problems = [];
 const said = []; // everything the game wrote, and when (the 'land' probe: with "args":["--verbose"] in the page it names each file as it loads)
 let step = 'loading'; // the last picture taken: where in the run a message came
-ws.onmessage = (m) => {
-	const d = JSON.parse(m.data);
-	if (d.id && open.has(d.id)) {
-		open.get(d.id)(d);
-		open.delete(d.id);
-	}
-	if (d.method === 'Runtime.consoleAPICalled') said.push([d.params.timestamp, d.params.args.map((a) => a.value ?? '').join(' ')]);
-	if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(d.params.type)) {
-		problems.push(`[after ${step}] ${d.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 700)}`);
-	}
-	if (d.method === 'Runtime.exceptionThrown') problems.push(`EXCEPTION ${d.params.exceptionDetails.exception?.description?.slice(0, 6000) || d.params.exceptionDetails.text}`);
-};
-let session;
-const send = (method, params = {}) =>
-	new Promise((ok, no) => {
-		const id = next++;
-		open.set(id, (d) => (d.error ? no(new Error(`${method}: ${d.error.message}`)) : ok(d.result)));
-		ws.send(JSON.stringify({ id, method, params, ...(session ? { sessionId: session } : {}) }));
+let ws, session, targetId; // Chrome's
+async function toChrome() {
+	const address = await new Promise((ok) => {
+		let said = '';
+		chrome.stderr.on('data', (d) => {
+			said += d;
+			const hit = said.match(/DevTools listening on (ws:\S+)/);
+			if (hit) ok(hit[1]);
+		});
 	});
-const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, width: W, height: H });
-session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+	ws = new WebSocket(address);
+	await new Promise((ok) => (ws.onopen = ok));
+	let next = 1;
+	const open = new Map();
+	ws.onmessage = (m) => {
+		const d = JSON.parse(m.data);
+		if (d.id && open.has(d.id)) {
+			open.get(d.id)(d);
+			open.delete(d.id);
+		}
+		if (d.method === 'Runtime.consoleAPICalled') said.push([d.params.timestamp, d.params.args.map((a) => a.value ?? '').join(' ')]);
+		if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(d.params.type)) {
+			problems.push(`[after ${step}] ${d.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 700)}`);
+		}
+		if (d.method === 'Runtime.exceptionThrown') problems.push(`EXCEPTION ${d.params.exceptionDetails.exception?.description?.slice(0, 6000) || d.params.exceptionDetails.text}`);
+		if (d.method === 'Log.entryAdded' && ['error', 'warning'].includes(d.params.entry.level)) problems.push(`[after ${step}] ${d.params.entry.text.slice(0, 300)}`); // (what the graphics complain about only comes this way)
+	};
+	const send = (method, params = {}) =>
+		new Promise((ok, no) => {
+			const id = next++;
+			open.set(id, (d) => (d.error ? no(new Error(`${method}: ${d.error.message}`)) : ok(d.result)));
+			ws.send(JSON.stringify({ id, method, params, ...(session ? { sessionId: session } : {}) }));
+		});
+	({ targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, width: W, height: H }));
+	session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+	await send('Log.enable');
+	return send;
+}
+async function toSafari() {
+	safari = await SAFARI.drive({
+		kind: IPAD ? 'ipad' : PHONE ? 'iphone' : 'mac', width: W, height: H,
+		problem: (text) => problems.push(`[after ${step}] ${text}`),
+		said: (text) => said.push([Date.now(), text]),
+	});
+	return safari.send;
+}
+const send = await (SAFARI ? toSafari() : toChrome());
 const js = async (code, touched = true) => { // touched: the browser takes it for the player's own press, as it does for a click
 	const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: touched });
 	if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -212,7 +246,7 @@ if (what === 'memory') {
 				return { textures: t, n: tex.size, render: sum(rb), buffers: sum(buf), audio: M.audio.reduce((n, [r, b]) => n + (r.deref() ? b : 0), 0), wasm: M.wasm?.buffer.byteLength || 0, asked: M.asked && { initial: M.asked.initial, maximum: M.asked.maximum }, files: M.files, js: performance.memory?.usedJSHeapSize || 0, by, big: big.slice(0, 14).map((x) => [x.w + 'x' + x.h, '0x' + x.f.toString(16), x.m, Math.round(x.b / 1e5) / 10]), canvas: [...document.querySelectorAll('canvas')].map((c) => c.width + 'x' + c.height), err: M.err }; };
 		})();` });
 }
-if (BYPAD || ['pad', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
+if (BYPAD || ['pad', 'stick', 'pane', 'soak', 'spar', 'ice', 'boss'].includes(what)) {
 	await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 		window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
 		navigator.getGamepads = () => [window.__pad, null, null, null];` });
@@ -248,7 +282,8 @@ const key = async (name, code, vk) => {
 	await wait(250);
 };
 const press = async (x, y) => {
-	if (PHONE) {
+	if (PHONE && SAFARI) await send('Input.tap', { x, y });
+	else if (PHONE) {
 		await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
 		await wait(60);
 		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -278,6 +313,12 @@ const hit = async (button, held = 130) => {
 		await wait(held);
 	}
 	await wait(350);
+};
+/** One push of the pretend controller's left stick as a real one comes: a fifth of a second, in pieces, a little crooked, never quite still. The page does it by itself, so it isn't slower than a thumb. */
+const stick = async (x, y) => {
+	await js(`new Promise((ok) => { const far = [0.15, 0.31, 0.64, 0.93, 1, 0.97, 1, 0.98, 0.7, 0.44, 0.61, 0.2, 0]; const go = (i) => { if (i === far.length) return ok(1);
+		__pad.axes[0] = ${x} * far[i] + ${y} * far[i] * 0.3; __pad.axes[1] = ${y} * far[i] - ${x} * far[i] * 0.3; __pad.timestamp = performance.now(); setTimeout(go, 16, i + 1); }; go(0); })`, false);
+	await wait(300);
 };
 /** Loads the page and waits for its own "ready". byPad: nobody touches a key or the mouse. */
 async function start(url, byPad = false) {
@@ -321,9 +362,11 @@ async function here(name) {
 	console.log(`${name} was there after ${((Date.now() - t) / 1000).toFixed(1)} s`);
 }
 
+// how high the game's own picture is: 720 lines, more on a screen that is nearly square, like an iPad's (the project's "expand")
+const VH = Math.max(720, (1280 * H) / W);
 // where the main menu's words are (title_screen.gd): the painting covers the screen, first word at 478, one every 50 / 58
 function word(i, rows) {
-	const vh = 720;
+	const vh = VH;
 	const vw = Math.max((W / H) * vh, 1280);
 	const k = Math.max(vw / 1536, vh / 1024);
 	const top = (vh - 1024 * k) * 0.45 + 478 * k;
@@ -706,12 +749,188 @@ try {
 		console.log('the page had:', await js("(window.__seen || []).join(' | ')", false));
 		await picture('1_after_the_tap');
 	}
+	if (what === 'stick') {
+		await start(URL_, true);
+		await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		const moves = async () => (JSON.parse(await js('LofiSound.state()', false)).heard || {}).ui_move || 0;
+		const steps = [];
+		const push = async (x, y) => {
+			const was = await moves();
+			await stick(x, y);
+			steps.push((await moves()) - was);
+		};
+		const say = (where) => console.log(`${where}: ${steps.splice(0).join(', ')} steps`);
+		if (!args.includes('--menu')) {
+			for (let i = 0; i < 3; i += 1) await hit(13, 60);             // down to Sign in, with the d-pad
+			await hit(0);
+			await wait(700);
+			await hit(13, 60);
+			await hit(0);                                                 // the stand-in wallet
+			await wait(4500);
+			await picture('1_profile');
+			for (let i = 0; i < 2; i += 1) await push(0, 1);
+			await picture('2_two_down');
+			say('profile, two pushes down');
+			await hit(0);                                                 // A on Picture
+			for (const [x, y] of [[0, 1], [0, 1], [-1, 0]]) await push(x, y);
+			await picture('3_in_the_pictures');
+			say('A, and in the pictures down, down, left');
+			await hit(1);                                                 // B
+			await push(0, 1);
+			await picture('4_back_in_the_list');
+			say('B, and then one push down');
+			await hit(1);
+			await wait(500);
+			await hit(1);
+			await wait(900);
+		}
+		for (let i = 0; i < 3; i += 1) await push(0, 1);
+		await picture('5_main_menu');
+		say('main menu, three pushes down');
+	}
+	if (what === 'thumbs') {
+		const u = H / 720;
+		const heard = async () => JSON.parse(await js('LofiSound.state()', false)).heard || {};
+		let was = {};
+		const say = async (did) => {
+			const now = await heard();
+			const more = Object.keys(now).filter((k) => now[k] !== was[k] && !/^(wind|fire|brook|wolf|raven)/.test(k)).map((k) => `${k} ${now[k] - (was[k] || 0)}`);
+			was = now;
+			console.log(`${did}: ${more.join(', ') || 'NOTHING HEARD'}`);
+		};
+		const down = (...at) => send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at.map(([x, y, id]) => ({ x, y, id })) });
+		const [sx, sy] = [188 * u, 545 * u];
+		const thumb = [sx + 62 * u, sy, 0];
+		// (touch_layout.gd: from the right edge and from the top, on 720 lines)
+		const [strike, roll, flash, flask, pause, map] = [[149, 574], [324, 617], [288, 473], [382, 389], [177, 52], [79, 72]].map(([x, y]) => [W - x * u, y * u, 1]);
+		await start(URL_.includes('?') ? URL_ : `${URL_}?at=1700,1900&told=called,training,sent&hour=12`);
+		await wait(1500);
+		await heard().then((h) => (was = h));
+		await picture('1_stands');
+		await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy, id: 0 }] });
+		await wait(60);
+		await down(thumb);
+		await wait(1200);
+		await picture('2_runs');
+		await say('the left thumb runs');
+		for (let i = 0; i < 3; i += 1) {
+			await down(thumb, strike);
+			await wait(120);
+			await down(thumb);
+			await wait(260);
+		}
+		await picture('3_strikes_while_he_runs');
+		await say('and the right one strikes three times');
+		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await wait(2500);
+		was = await heard();
+		for (const [did, at] of [['roll', roll], ['flash step', flash], ['flask', flask]]) {
+			await press(at[0], at[1]);
+			await wait(1500);
+			await say(did);
+		}
+		await picture('4_after_them');
+		await press(pause[0], pause[1]);
+		await wait(900);
+		await say('the pause button');
+		await picture('5_paused');
+		await press(...row(0, 4));
+		await wait(900);
+		await press(map[0], map[1]);
+		await wait(1200);
+		await say('the small map');
+		await picture('6_map');
+	}
+	if (what === 'turn') {
+		const must = (yes, words, more = '') => console.log(`${yes ? '  ok  ' : '  FAIL'}  ${words}${more ? ` (${more})` : ''}`);
+		const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 3, mobile: true, screenWidth: BARS ? 393 : H, screenHeight: BARS ? 852 : W });
+		const [uw, uh] = BARS ? [393, 660] : [H, W];
+		const see = async () => JSON.parse(await js("(() => { const t = document.getElementById('turn'), b = t.querySelector('button').getBoundingClientRect(), d = t.firstElementChild.getBoundingClientRect(); return JSON.stringify({ there: !t.hidden, says: t.innerText.replace(/\\s+/g, ' '), b: [b.x + b.width / 2, b.y + b.height / 2], wide: Math.round(d.width), high: Math.round(d.height), note: document.getElementById('load-note')?.textContent, big: document.getElementById('load-note') ? parseFloat(getComputedStyle(document.getElementById('load-note')).fontSize) : 0 }); })()", false));
+		await size(uw, uh);
+		await send('Page.navigate', { url: URL_ });
+		for (let i = 0; i < 200 && !/ready/.test(await js("document.getElementById('load')?.className || ''", false).catch(() => '')); i += 1) await wait(300);
+		let t = await see();
+		await picture('1_loading_upright');
+		must(/^Turn your phone/.test(t.note) && t.big >= 9, 'the loading screen says it, big enough to read', `"${t.note}", ${t.big} px`);
+		await size(W, H);
+		await wait(700);
+		must(/^Left thumb/.test((await see()).note), 'turned already: there it tells him the controls instead');
+		await size(uw, uh);
+		await wait(700);
+		await press(uw / 2, uh / 2);
+		await wait(2500);
+		t = await see();
+		await picture('2_menu_upright');
+		must(t.there && t.wide <= uw && t.high <= uh, 'in the menu he is asked to turn it', `${t.says} | ${t.wide} x ${t.high} of ${uw} x ${uh}`);
+		await size(W, H);
+		await wait(900);
+		await picture('3_turned');
+		must(!(await see()).there, 'and as soon as he has, the menu is there');
+		await size(uw, uh);
+		await wait(900);
+		t = await see();
+		await press(...t.b);
+		await wait(900);
+		must(t.there && !(await see()).there, 'whose phone can\'t turn goes on as it is');
+		await picture('4_goes_on_upright');
+	}
+	if (what === 'wallet') {
+		const k = H / 720;
+		const must = (yes, words, more = '') => console.log(`${yes ? '  ok  ' : '  FAIL'}  ${words}${more ? ` (${more})` : ''}`);
+		const chosen = async () => (JSON.parse(await js('LofiSound.state()', false)).heard || {}).ui_choose || 0;
+		const see = async () => JSON.parse(await js("(() => { const q = (i) => document.getElementById(i), s = q('wallet-app'), box = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }; const a = s.querySelector('a'); return JSON.stringify({ open: !s.hidden, link: a.href, a: box(a), no: box(s.querySelector('button')), fill: !q('fill').hidden, high: s.firstElementChild.scrollHeight }); })()", false));
+		await start(URL_);
+		must((await see()).fill || !IPHONE, 'the first menu has its "Full screen" button');
+		await press(...word(3, 5));
+		await wait(900);
+		await picture('1_sign_in');
+		await press(300 * k, (224 + 60 + 59 + 24) * k);
+		await wait(700);
+		await picture('2_the_way_over');
+		let s = await see();
+		must(s.open, 'the second line, "Sui wallet", opens a sheet');
+		must(s.link === `https://my.slush.app/browse/${new URL(URL_).origin}`, 'with a real link into the Slush app', s.link);
+		must(s.a[1] > 0 && s.a[1] + s.a[3] < H && s.no[1] + s.no[3] < H && s.high <= H, 'and everything on it fits the screen', `link at ${s.a}, "Not now" at ${s.no}, the sheet ${s.high} of ${H} high`);
+		await press(s.no[0] + s.no[2] / 2, s.no[1] + s.no[3] / 2);
+		await wait(500);
+		s = await see();
+		must(!s.open, '"Not now" closes it');
+		const was = await chosen();
+		await press(W - 130 * k, H - 49 * k);                                      // Back
+		await wait(700);
+		await press(...word(2, 5));                                               // Leaderboard
+		await wait(1600);
+		must((await chosen()) > was, 'and the game hears the finger again');
+		s = await see();
+		must(!s.fill, 'on the leaderboard the corner belongs to the heading');
+		await picture('3_leaderboard');
+		await press(W - 130 * k, H - 49 * k);
+		await wait(900);
+		must((await see()).fill || !IPHONE, 'back in the menu the button is there again');
+	}
+	if (what === 'window') {
+		const k = H / 720;
+		await start(URL_, BYPAD);
+		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		const mouse = PHONE || args.includes('--mouse');
+		if (mouse) await press(...word(3, 5)); else for (let i = 0; i < 4; i += 1) await (BYPAD ? hit(i < 3 ? 13 : 0, 60) : i < 3 ? key('ArrowDown', 'ArrowDown', 40) : key('Enter', 'Enter', 13));
+		await wait(1500);
+		await picture('1_sign_in');
+		if (mouse) await press(300 * k, (224 + 60 + 24) * k); else await (BYPAD ? hit(0) : key('Enter', 'Enter', 13));
+		await wait(BYPAD ? 700 : 3500);
+		await picture('2_after_google');
+		if (BYPAD) { await press(W / 2, H * 0.8); await wait(3500); await picture('3_after_the_click'); }
+		const asked = await js('window.__windows || null', false);
+		console.log(asked === null ? '(this browser keeps no list of windows)' : asked.length ? asked.map(([by, to]) => `a window was asked for (${to}) in: ${by}`).join('\n') : 'NO WINDOW WAS ASKED FOR');
+		console.log('it went to:', (await send('Lofi.windows').catch(() => ({ windows: [] }))).windows.join(' , ') || '(unknown)');
+	}
 	if (what === 'yeti') {
-		const k = H / 720;                                    // (score_screens.gd draws on 720 lines, however wide)
+		const k = H / VH;                                     // (score_screens.gd draws in the game's own lines, in the middle of the height)
+		const low = (VH - 720) / 2;
 		const go = async (dir) => { if (BYPAD) await hit(dir > 0 ? 13 : 12, 60); else await key(dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 40 : 38); await wait(200); };
 		const right = async () => { if (BYPAD) await hit(15, 60); else await key('ArrowRight', 'ArrowRight', 39); await wait(150); };
 		const yes = async () => { if (BYPAD) await hit(0); else await key('Enter', 'Enter', 13); await wait(400); };
-		const line = async (i, top) => press(300 * k, (top + 60 + i * 59 + 24) * k);
+		const line = async (i, top) => press(300 * k, (top + low + 60 + i * 59 + 24) * k);
 		const came = async () => js("performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/yeti?')).length", false);
 		await start(URL_, BYPAD);
 		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
@@ -732,8 +951,8 @@ try {
 		await picture('3_with_yetis');
 		if (!google) {
 			// Name, Another name, Picture. The stand-in's own face is the eighth of our fifteen.
-			if (PHONE) await press((Math.max(W / k - 480, 640) + 72 + 32) * k, (95 + 432) * k);
-			else { await go(1); await go(1); for (let i = 0; i < 9; i += 1) await right(); }
+			if (PHONE) await press((Math.max(W / k - 480, 640) + 72 + 32) * k, (95 + low + 432) * k);
+			else { await go(1); await go(1); await yes(); await go(1); await go(1); await right(); await picture('4_in_the_pictures'); await yes(); }        // A leads into them, then down, down, right
 			await wait(400);
 			await picture('4_chosen');
 			if (PHONE) await line(3, 95); else { await go(1); await yes(); }                                          // Save and go on
@@ -745,7 +964,7 @@ try {
 			if (PHONE) await line(3, 95); else { for (let i = 0; i < 3; i += 1) await go(1); await yes(); }           // See the leaderboard
 			await wait(3000);
 			await picture('6_the_canyon');
-			if (PHONE) await press(W - 105 * k, 52 * k + 6); else if (BYPAD) await hit(5); else await key('e', 'KeyE', 69);
+			if (PHONE) await press(W - 105 * k, (52 + low) * k + 6); else if (BYPAD) await hit(5); else await key('e', 'KeyE', 69);
 			await wait(3000);
 			await picture('7_the_hunt');
 		}
@@ -994,7 +1213,7 @@ try {
 		await tell('while the drawings are unpacked');
 		await picture('1_cleft');
 		const t = Date.now();
-		for (let i = 0; i < 12; i += 1) {                    // "Go in"; as long as something is still loading it says so
+		for (let i = 0; i < 40; i += 1) {                    // "Go in"; as long as something is still loading it says so (the drawings are unpacked a few in each picture, so a slow engine needs long)
 			await hit(3);
 			await wait(1400);
 			if ((await song()).want === 'boss') break;

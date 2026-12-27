@@ -23,7 +23,11 @@ const NAMES_A := ["Snow", "Frost", "Ice", "Storm", "Bone", "Moon", "Stone", "Ash
 const NAMES_B := ["Tusk", "Fang", "Horn", "Paw", "Walker", "Drifter", "Howler", "Hunter", "Mane", "Claw"]
 const HOLD := 0.6                                  ## seconds before the first press counts: he was still swinging
 
-var view := ""                                     ## "" (hidden), "over", "sign_in" or "board"
+var view := "":                                    ## "" (hidden), "over", "sign_in" or "board"
+	set(to):
+		if (to == "board") != (view == "board"):
+			_corner(to == "board")
+		view = to
 var run := {}                                      ## the run on the card: {"score", "waves", "wave", "kills", "time_ms"}
 var rank := -1                                     ## -1 = not sent, 0 = sent but the board did not change
 var busy := ""                                     ## what we are waiting for, in words
@@ -50,6 +54,8 @@ var yetis_state := ""                              ## "loading", "ready" or an e
 var _frozen := 0                                   ## and how many of his are still frozen
 var _yetis_from := 0                               ## the first of the five that show
 var typing := false
+var picking := false                               ## he is in the pictures: the stick goes from one to the next there, and A or B leads back to the list
+var _face_before := 0                              ## ours when he went in, which stays underneath a yeti
 var _setup := false                                ## the first time: he has no profile yet
 var _at_click := Callable()                        ## what a controller chose and the browser only allows after a click or a key
 var _hits: Array[Dictionary] = []
@@ -114,6 +120,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if view == "board":
+		_corner(false)
 	if view != "":
 		get_tree().paused = false
 
@@ -122,6 +130,8 @@ func _process(delta: float) -> void:
 	if view != "":
 		_t += delta / maxf(Engine.time_scale, 0.01)
 		_canvas.queue_redraw()
+		if not typing:
+			_walk(MenuSteps.held(delta))                 # the stick, and what is held down
 	elif _waiting:
 		_look -= delta
 		if _look <= 0.0:
@@ -169,6 +179,7 @@ func show_profile() -> void:
 
 func _fill_profile() -> void:
 	typing = false
+	picking = false
 	_setup = SuiLink.known() and SuiLink.me["name"] == ""
 	draft_name = SuiLink.me["name"] if SuiLink.known() else ""
 	draft_face = SuiLink.me["face"] if SuiLink.known() else SuiLink._face(-1, SuiLink.address())
@@ -260,6 +271,17 @@ func _ask_sign_in(then_send: bool) -> void:
 
 
 ## Opens a view on top of this one: Back returns here.
+## On a phone the page's "Full screen" button lies in the top left corner of every menu. The leaderboard has its heading there.
+func _corner(taken: bool) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.LofiLoader && LofiLoader.corner && LofiLoader.corner(%s)" % ("true" if taken else "false"), true)
+
+
+## Is this a phone's browser, without a wallet in it? Then the wallet is an app of its own.
+func _wallet_elsewhere() -> bool:
+	return SuiLink.wallet_app() and not _wallets.any(func(w: Dictionary) -> bool: return not w["google"])
+
+
 func _enter(to: String) -> void:
 	if view != "":
 		_trail.append(view)
@@ -269,6 +291,7 @@ func _enter(to: String) -> void:
 func _go(to: String) -> void:
 	view = to
 	typing = false
+	picking = false
 	_at_click = Callable()
 	focus = 0
 	_t = 0.0
@@ -285,6 +308,9 @@ func close() -> void:
 
 
 func back() -> void:
+	if picking:
+		_leave_pictures("ui_back")
+		return
 	note = ""
 	if view == "over":
 		return                                         # the card stays until he picks something
@@ -331,6 +357,8 @@ func rows() -> Array[Dictionary]:
 				return out
 			for w in _wallets:
 				out.append({"name": "Google" if w["google"] else w["name"], "do": "wallet:" + str(w["id"]), "google": w["google"]})
+			if _wallet_elsewhere():
+				out.append({"name": "Sui wallet", "do": "wallet_app"})
 		"profile":
 			out.append({"name": "Name", "do": "name", "value": draft_name + ("|" if typing and fmod(_t, 1.0) < 0.6 else "")})
 			out.append({"name": "Another name", "do": "other_name"})
@@ -370,8 +398,12 @@ func activate(by_pad := false) -> void:
 	elif what == "other_name":
 		note = ""
 		_other_name()
+	elif what == "face" and _touch():
+		_next_face(1)                                  # (a finger picks them directly; this is for whoever taps the line)
 	elif what == "face":
-		_next_face(1)
+		picking = true
+		_face_before = draft_face
+		_show_yeti()
 	elif what == "save":
 		_save_profile()
 	elif what == "keep":
@@ -398,6 +430,8 @@ func activate(by_pad := false) -> void:
 		note = NEEDS_CLICK
 	elif what.begins_with("wallet:"):
 		_sign_in(what.trim_prefix("wallet:"), list[focus]["google"])
+	elif what == "wallet_app":
+		SuiLink.show_wallet_app()
 
 
 func _sign_in(id: String, google: bool) -> void:
@@ -571,6 +605,53 @@ func _next_face(by: int) -> void:
 	_show_yeti()
 
 
+## The pictures as they lie there: ours in rows of five, and under them the five yetis that show. Right from the fifth yeti come the next five.
+func _pick_next(by: Vector2i) -> void:
+	var was := [draft_face, draft_yeti]
+	var ours := FACE_NAMES.size()
+	var at := yetis.find(draft_yeti)
+	if draft_yeti == "" or at < 0:
+		draft_yeti = ""
+		if by.x != 0 and draft_face % 5 + by.x in range(5):
+			draft_face = mini(draft_face + by.x, ours - 1)
+		elif by.y != 0 and draft_face + by.y * 5 in range(ours):
+			draft_face += by.y * 5
+		elif by.y > 0 and not yetis.is_empty():
+			draft_yeti = yetis[mini(_yetis_from + draft_face % 5, yetis.size() - 1)]
+	elif by.x != 0:
+		draft_yeti = yetis[clampi(at + by.x, 0, yetis.size() - 1)]
+	elif by.y < 0:
+		draft_yeti = ""
+		draft_face = ours - 5 + at % 5
+	_show_yeti()
+	if was != [draft_face, draft_yeti]:
+		Sound.menu("ui_move")
+
+
+## Back to the list. What he stands on is his picture now; it is saved with the rest.
+func _leave_pictures(sound: String) -> void:
+	picking = false
+	if draft_yeti != "":
+		draft_face = _face_before
+	if sound != "":
+		Sound.menu(sound)
+
+
+## One step with the keys, the d-pad or the stick.
+func _walk(by: Vector2i) -> void:
+	if by == Vector2i.ZERO:
+		return
+	var n := rows().size()
+	if picking:
+		_pick_next(by)
+	elif view == "profile" and by.x != 0 and focus < n and rows()[focus]["do"] == "face" and busy == "":
+		activate()
+	elif view == "board" and by.x != 0 and not MenuSteps.again:
+		_turn_to("canyon" if which == "hunt" else "hunt")
+	elif by.y != 0 and n > 0:
+		_go_to(MenuSteps.along(focus, by.y, n))
+
+
 func _sign_out() -> void:
 	await SuiLink.sign_out()
 	if not is_inside_tree():
@@ -651,35 +732,31 @@ func _unhandled_input(event: InputEvent) -> void:
 	if typing and event is InputEventKey:
 		_type(event)
 		return
-	var n := rows().size()
-	var on_face: bool = view == "profile" and focus < n and rows()[focus]["do"] == "face"
-	if on_face and (event.is_action_pressed("ui_left") or event.is_action_pressed("move_left")):
-		Sound.menu("ui_move")
-		_next_face(-1)
-	elif on_face and (event.is_action_pressed("ui_right") or event.is_action_pressed("move_right")):
-		Sound.menu("ui_move")
-		_next_face(1)
-	elif view == "board" and (PauseMenu._tab_step(event) != 0 or ["ui_left", "ui_right", "move_left", "move_right"].any(func(a: String) -> bool: return event.is_action_pressed(a))):
+	var by := MenuSteps.pressed(event)
+	if by != Vector2i.ZERO:
+		_walk(by)
+	elif view == "board" and PauseMenu._tab_step(event) != 0:
 		_turn_to("canyon" if which == "hunt" else "hunt")
 	elif event.is_action_pressed("pause") or PauseMenu.is_back(event):
 		back()
-	elif n > 0 and (event.is_action_pressed("ui_up") or event.is_action_pressed("move_up")):
-		_go_to(posmod(focus - 1, n))
-	elif n > 0 and (event.is_action_pressed("ui_down") or event.is_action_pressed("move_down")):
-		_go_to(posmod(focus + 1, n))
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("attack") or _is_a(event):
-		activate(event is InputEventJoypadButton or event is InputEventJoypadMotion)
+		if picking:
+			_leave_pictures("ui_choose")
+		else:
+			activate(event is InputEventJoypadButton or event is InputEventJoypadMotion)
 	elif event.device == InputEvent.DEVICE_ID_EMULATION:
 		return                                           # the browser's copy of a tap
 	elif event is InputEventMouseMotion:
 		var over := _hit_at(event.position)
-		if over.begins_with("row:"):
+		if over.begins_with("row:") and not picking:
 			_go_to(int(over.get_slice(":", 1)))
 	elif event is InputEventScreenTouch or event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := _hit_at(event.position)
 		if event.is_pressed():
 			typing = false
 			_pressed = hit
+			if picking and hit != "back":
+				_leave_pictures("")                         # (a finger or the mouse needs no way in and out)
 			if hit.begins_with("row:"):
 				focus = int(hit.get_slice(":", 1))
 		elif hit != "" and hit == _pressed:
@@ -770,10 +847,10 @@ func _draw_list(s: Vector2) -> void:
 		var on := i == focus
 		_hits.append({"r": r.grow(4), "do": "row:%d" % i})
 		if on:
-			_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
+			_plate(r.grow(2), Color(PauseMenu.GOLD, 0.35 if picking else 0.95))
 			_plate(r, Color.WHITE)
-			_canvas.draw_texture_rect(_tex["bullet"], Rect2(r.position.x + 14, r.get_center().y - 4.5, 9, 9), false)
-		_text(Vector2(97, r.get_center().y + 7), str(list[i]["name"]), 21, PauseMenu.GOLD if on else Color(PauseMenu.CREAM, 0.9))
+			_canvas.draw_texture_rect(_tex["bullet"], Rect2(r.position.x + 14, r.get_center().y - 4.5, 9, 9), false, Color(1, 1, 1, 0.4 if picking else 1.0))
+		_text(Vector2(97, r.get_center().y + 7), str(list[i]["name"]), 21, PauseMenu.GOLD if on else Color(PauseMenu.CREAM, 0.45 if picking else 0.9))
 		if list[i].has("value"):
 			_right(r.end.x - 26, r.get_center().y + 7, str(list[i]["value"]), 21, PauseMenu.CREAM)
 		y += step
@@ -794,7 +871,7 @@ func _draw_list(s: Vector2) -> void:
 		if SaveLink.kept():
 			why = "Sign in and your game goes where you go: play on from the same spot on any device. You can also put your survival runs on the leaderboard."
 		var under := top + 96 + _words(Vector2(x, top + 82), why + "\nIt costs nothing, and the game never sees your keys.", 400)
-		if _wallets.any(func(w: Dictionary) -> bool: return not w["google"]):
+		if _wallet_elsewhere() or _wallets.any(func(w: Dictionary) -> bool: return not w["google"]):
 			under += 14 + _words(Vector2(x, under), "Do you hold a Mystic Yeti? Sign in with its wallet, and it can be your picture.", 400, PauseMenu.GOLD)
 		_draw_status(x, under + 20)
 
@@ -876,6 +953,8 @@ func _pick(r: Rect2, face: int, yeti: String, what: String) -> void:
 	_own_face(r, face, 1.0 if on else 0.62, yeti)
 	if on:
 		_canvas.draw_arc(r.get_center(), r.size.x * 0.5 + 1.0, 0.0, TAU, 48, PauseMenu.GOLD, 3.0, true)
+	if on and picking:                               # here is where the stick is
+		_canvas.draw_arc(r.get_center(), r.size.x * 0.5 + 6.0, 0.0, TAU, 48, Color(PauseMenu.GOLD, 0.55 + 0.35 * sin(_t * 5.0)), 2.5, true)
 	_hits.append({"r": r.grow(4), "do": what})
 
 
@@ -1064,7 +1143,8 @@ func _draw_hints(s: Vector2) -> void:
 		_hits.append({"r": Rect2(x, y - 18, x0 - x, 36), "do": "back"})
 		x -= 28
 	if not _touch() and not rows().is_empty():
-		_hint(x, y, "Select", "A" if pad else "Enter")
+		var what := str(rows()[clampi(focus, 0, rows().size() - 1)]["do"])
+		_hint(x, y, "Take this one" if picking else ("Choose a picture" if what == "face" else "Select"), "A" if pad else "Enter")
 
 
 ## Words and a key tag, ending at `x`. Returns where they start.

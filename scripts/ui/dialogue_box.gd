@@ -183,7 +183,7 @@ func _next() -> void:
 	_brush.visible = who != ""
 	_brush.modulate = accent
 	_splat.modulate = Color(accent, 0.92)
-	_arrow.color = accent
+	_arrow.self_modulate = accent                      # (not `color`: that makes the engine build the arrow anew, and in browsers it stumbles over that)
 	_text.text = str(line.get("text", ""))
 	_text.visible_characters = 0
 	_shown = 0.0

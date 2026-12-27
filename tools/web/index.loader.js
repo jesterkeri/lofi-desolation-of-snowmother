@@ -167,8 +167,12 @@ window.LofiLoader = (() => {
 		show(navigator.onLine === false ? 'No internet connection' : "The game couldn't load", 'Check your connection, then load the page again. What is already here is kept.');
 	}
 
+	// A phone that is held upright. The game lies on its side, and in the menu there is nothing to be read that way.
+	const upright = () => PHONE && Math.min(screen.width, screen.height) < 600 && innerHeight > innerWidth * 1.1;
 	const controls = () =>
-		PHONE
+		upright()
+			? 'Turn your phone sideways to play.'
+			: PHONE
 			? 'Left thumb: run.  Right side: attack, roll, flash step, sprint.'
 			: 'Mouse: left runs, right attacks.  Keys: W A S D and J.  Space: roll.  Q: flash step.  Controllers work too.';
 
@@ -726,14 +730,16 @@ window.LofiLoader = (() => {
 	// The "Full screen" button of phones. The first tap already fills the screen where the browser lets it; whoever left that again, or whose browser didn't,
 	// finds the button in the corner of every menu. On iPhones it asks for the swipe, and where that can't help it says how the game gets onto the home
 	// screen, where there are no bars.
+	let taken = false; // the game's own page has something in that corner
+	let look = () => {};
 	if (PHONE) {
 		const fill = $('fill');
 		const how = $('fill-how');
 		const whole_ = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || !!bars?.away();
 		let owed = !!bars; // the swipe is asked for once by itself, as soon as he is in the menu with the phone on its side
-		const look = () => {
+		look = () => {
 			const menu = isReady && (!gone || window.LofiMusic?.menu?.());
-			fill.hidden = whole_() || !menu;
+			fill.hidden = whole_() || !menu || taken;
 			if (owed && gone && menu && bars.lying()) {
 				owed = false;
 				if (bars.can() && !bars.away()) bars.ask(false);
@@ -757,6 +763,34 @@ window.LofiLoader = (() => {
 			$('canvas').focus();
 		});
 	}
+	// Upright: the first tap turns the screen where a page may do that. Everywhere else, on iPhones and in the browsers inside other apps, the player has to, and some of those can't turn at all.
+	if (PHONE) {
+		const sheet = $('turn');
+		let fine = false; // he goes on like this
+		const see = () => {
+			sheet.hidden = fine || !gone || !upright() || !window.LofiMusic?.menu?.();
+			const note = $('load-note');
+			if (note && !gone && /^(Left thumb|Turn your)/.test(note.textContent)) note.textContent = controls();
+		};
+		sheet.querySelector('p').textContent = `Nothing happens? Take off the rotation lock, or open this page in ${APPLE ? 'Safari' : 'Chrome'} itself.`;
+		sheet.querySelector('button').addEventListener('click', () => {
+			fine = true;
+			see();
+			$('canvas').focus();
+		});
+		addEventListener('resize', see);
+		setInterval(see, 300);
+	}
+	// Phones: no browser there has a wallet in it, the wallet is an app of its own. Slush opens a page inside itself for a link like this one (sdk.mystenlabs.com/slush-wallet/deep-linking),
+	// and there the game finds the wallet as it does on a computer. It has to be a real link under the finger: a phone doesn't open an app for less.
+	if (PHONE) {
+		const sheet = $('wallet-app');
+		sheet.querySelector('a').href = `https://my.slush.app/browse/${location.origin}`;
+		sheet.querySelector('button').addEventListener('click', () => {
+			sheet.hidden = true;
+			$('canvas').focus();
+		});
+	}
 	let left = false; // the page was hidden: another tab, or a locked phone
 	document.addEventListener('visibilitychange', () => {
 		if (document.hidden) left = true;
@@ -775,6 +809,16 @@ window.LofiLoader = (() => {
 	return {
 		run: (config, threads) => start(config, threads).catch(failed),
 		ready,
+		/** A page of the game has something in the top left corner: the "Full screen" button stays away from there. */
+		corner: (yes) => {
+			taken = yes;
+			look();
+		},
+		/** "yes" where a wallet is an app of its own (phones). open: says how the game gets into it. */
+		wallet: (open) => {
+			if (PHONE && open) $('wallet-app').hidden = false;
+			return PHONE ? 'yes' : '';
+		},
 		/** 0..1: how much of a later file is here (late_wolves.pck ...). */
 		progress: (name) => later[name] || 0,
 		/** The game is near something whose drawings only come when they are asked for ("asked" in index.files.json). */

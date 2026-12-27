@@ -41,14 +41,16 @@ func _ready() -> void:
 		ring.append(Vector2(cos(a), sin(a) * ISO) * WIDE)
 	_shade = Polygon2D.new()
 	_shade.polygon = ring
-	_shade.color = Color(CastShadow.DARK, 0.0)
+	_shade.color = Color(CastShadow.DARK, 1.0)
+	_shade.self_modulate.a = 0.0                # (how dark it is goes through here: a new `color` makes the engine build the shape anew each time)
 	_shade.z_as_relative = false
 	_shade.z_index = -1
 	add_child(_shade)
 	_rim = Line2D.new()                          # its edge shows from the start how wide it will be
 	_rim.points = ring
 	_rim.width = 3.0
-	_rim.default_color = Color(CastShadow.DARK, 0.0)
+	_rim.default_color = Color(CastShadow.DARK, 1.0)
+	_rim.self_modulate.a = 0.0
 	_rim.z_as_relative = false
 	_rim.z_index = -1
 	add_child(_rim)
@@ -74,8 +76,8 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	var k := clampf(_t / grow, 0.0, 1.0)
 	_shade.scale = Vector2.ONE * lerpf(0.2, 1.0, k * k)
-	_shade.color.a = lerpf(0.12, 0.62, k)
-	_rim.default_color.a = lerpf(0.0, 0.5, minf(k * 4.0, 1.0))
+	_shade.self_modulate.a = lerpf(0.12, 0.62, k)
+	_rim.self_modulate.a = lerpf(0.0, 0.5, minf(k * 4.0, 1.0))
 	var left := grow - _t
 	_piece.visible = left < FALL
 	if left < FALL:
@@ -105,7 +107,7 @@ func _land() -> void:
 	add_child(rest)
 	var t := create_tween().set_parallel(true)
 	t.tween_property(rest, "scale", Vector2(0.85, 0.85), 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	t.tween_property(_shade, "color:a", 0.0, 0.5)
+	t.tween_property(_shade, "self_modulate:a", 0.0, 0.5)
 	t.tween_property(rest, "scale", Vector2(0.7, 0.0), 0.35).set_delay(1.1).set_ease(Tween.EASE_IN)
 	t.tween_property(rest, "modulate:a", 0.0, 0.35).set_delay(1.1)
 	t.chain().tween_callback(queue_free)

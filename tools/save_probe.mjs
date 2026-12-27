@@ -9,6 +9,7 @@
 //        hunt the whole site again: a hunt from its beginning to its place in the ranking (web/lib/hunts.js), as a guest, with a wallet, with the connection gone in between
 //        yeti the whole site again: a wallet that holds Mystic Yetis takes one as its picture, and somebody else sees it (web/lib/yetis.js). Its yetis are made up, their pictures real
 //        offline no server there at all: the game goes on as before
+// --safari: all of it in Safari's engine instead of Chrome's (tools/safari.mjs).
 // Each has its own server (web/tests/local_server.js, saved games in memory) and its own browsers, so they can run side by side. Nobody's browser or game is touched.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ const SITE = `http://localhost:${PORT}/`;
 const [W, H] = [1280, 720];
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const SAFARI = args.includes('--safari') && (await import('./safari.mjs'));
 mkdirSync(OUT, { recursive: true });
 
 const going = []; // what has to be stopped at the end
@@ -62,11 +64,12 @@ function device(name, extra = '') {
 	const home = mkdtempSync(join(tmpdir(), 'lofi-saves-'));
 	homes.push(home);
 	const self = { name, problems: [] };
-	let ws, chrome, session, targetId;
+	let ws, chrome, session, targetId, engine; // engine: Safari's
+	if (SAFARI) going.push({ kill: () => engine?.close() });
 	let next = 1;
 	const open = new Map();
 	const send = (method, params = {}, to = session) =>
-		new Promise((ok, no) => {
+		SAFARI ? engine.send(method, params) : new Promise((ok, no) => {
 			const id = next++;
 			open.set(id, (d) => (d.error ? no(new Error(`${method}: ${d.error.message}`)) : ok(d.result)));
 			ws.send(JSON.stringify({ id, method, params, ...(to ? { sessionId: to } : {}) }));
@@ -78,7 +81,8 @@ function device(name, extra = '') {
 	};
 	/** The browser starts and opens the game, up to its main menu. */
 	self.open = async () => {
-		if (!chrome) {
+		if (SAFARI) engine ||= await SAFARI.drive({ kind: 'mac', width: W, height: H, home, problem: (text) => self.problems.push(text.slice(0, 800)) });
+		else if (!chrome) {
 			chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', `--window-size=${W},${H}`, 'about:blank']);
 			going.push(chrome);
 			const address = await new Promise((ok) => {
@@ -176,6 +180,11 @@ function device(name, extra = '') {
 	};
 	/** The computer goes off. */
 	self.kill = async () => {
+		if (SAFARI) {
+			await engine.kill();
+			engine = null;
+			return wait(1200);
+		}
 		const gone = new Promise((ok) => chrome.once('exit', ok));
 		spawn('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
 		await gone;
@@ -184,6 +193,11 @@ function device(name, extra = '') {
 	};
 	/** The browser is closed as usual: it writes everything down first, the cookies too. */
 	self.quit = async () => {
+		if (SAFARI) {
+			await engine.close();
+			engine = null;
+			return wait(800);
+		}
 		const gone = new Promise((ok) => chrome.once('exit', ok));
 		send('Browser.close', {}, null).catch(() => {});
 		await gone;

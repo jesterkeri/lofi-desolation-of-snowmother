@@ -22,6 +22,7 @@ static var _yetis := {}                            ## what yetis() has found, an
 static var _js: JavaScriptObject
 static var _looked := false                        ## the page was asked once; its scripts load before the game
 static var _pretend: PretendSui
+static var _app := ""                              ## wallet_app(), once the page was asked
 static var _open: Array[Reply] = []                ## asked and not answered; JavaScript's callback must be kept that long
 
 
@@ -102,6 +103,22 @@ static func address() -> String:
 static func short_address() -> String:
 	var a := address()
 	return a.left(6) + "..." + a.right(4) if a != "" else ""
+
+
+## On a phone a wallet is an app of its own, and the browser has none. The page knows the way into it (tools/web/index.loader.js).
+static func wallet_app() -> bool:
+	if pretend() != null:
+		return _pretend.phone
+	if _app == "":
+		_app = "yes" if str(JavaScriptBridge.eval("window.LofiLoader && LofiLoader.wallet ? LofiLoader.wallet(false) : ''", true)) == "yes" else "no"
+	return _app == "yes"
+
+
+static func show_wallet_app() -> void:
+	if pretend() != null:
+		_pretend.shown_the_way += 1
+	else:
+		JavaScriptBridge.eval("LofiLoader.wallet(true)", true)
 
 
 static func sign_in(id: String) -> Dictionary:
@@ -376,6 +393,8 @@ static func words(error: String) -> String:
 		"cancelled":
 			return "Cancelled. Nothing was sent."
 		"popup_blocked":
+			if InputDevice.scheme() == "touch":            # (a phone's app that shows pages itself, as after a tap on a link)
+				return "This browser doesn't open the sign-in window. Open the game in Safari or Chrome itself, and sign in there."
 			return "Your browser blocked the sign-in window. Click or tap the name instead of using a controller, or allow pop-ups for this page."
 		"not_signed_in":
 			return "You are signed out. Sign in and try again."

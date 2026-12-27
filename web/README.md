@@ -48,11 +48,14 @@ Last changed on 27 December 2026. Times are Lagos time (UTC+1).
 - **25 Dec, 13:01, the saved games:** a guest's game was saved through `/api/save` and came back to the same browser by its cookie; the same request from another website was refused, and so was nonsense. Not tried there yet: a profile on two devices.
 - **25 Dec, 14:19, the hunt's ranking:** an empty list from the real store, a sealed ticket for our own page, none for another website. Not yet: a hunt sent by a signed-in player.
 - **27 Dec, 18:02, Mystic Yetis:** two real holders looked up on Sui mainnet, one with two yetis and one whose seven are all still frozen, in 0.6 and 1.3 seconds. The first picture took 21 seconds to come from the collection's website, and 0.4 seconds from then on. A wrong key and a wrong address are refused. Not yet: a holder who picks one there.
+- **27 Dec, 18:33, the menus with a controller:** three pushes of the stick are three steps in the main menu (`node tools/web_probe.mjs stick --menu --url=https://lofi-snowmother.vercel.app/`), the leaderboard with both lists, the first tap on a phone, and the yeti lookup again. No console messages.
+- **27 Dec, 20:27, phones:** held upright it asks to be turned, on the loading screen and in the menu, and lets go as soon as it is. "Sui wallet" in the sign-in list opens the note with the link into Slush's app, in Chrome and in Safari's engine. The yeti lookup, the first yeti picture and both leaderboards as before. No console messages. Not yet: the real Slush app, and a real iPhone.
 
 **On this computer:**
-- `npm test`: 149 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking, Mystic Yetis). `tests/test_sui.gd`: 232 pass. `sui move test`: 28 pass.
+- `npm test`: 149 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking, Mystic Yetis). `tests/test_sui.gd`: 260 pass. `sui move test`: 28 pass.
 - The hunt's ranking, 25 Dec: from the ticket to a place in it, in hidden Chrome with the whole site, its security policy and a real signature (`tests/test_wallet.js`), and with the connection cut in between. The same from a small exported game that only uses `SuiLink`. Vercel's own build, without deploying anything, makes `/api/save` and `/api/save/hunt` side by side.
 - Mystic Yetis, 27 Dec: 36 real holders looked up through this code, 34 of them complete; the other two belong to one collector with more than 80 kiosks, who still gets 93 yetis. Choosing one, with a real signature and the site's own security policy, and seen by a second visitor (`node tools/save_probe.mjs yeti`). The picture tool also ran on Linux, and Vercel's own build packs it into `/api/yeti`.
+- **In Safari's engine, 27 Dec** (Playwright's WebKit, `tools/safari.mjs`; any check of `web_probe.mjs` and `save_probe.mjs` with `--safari`), as an iPhone, an iPad and a Mac: the first tap, menus by touch, keys and controller, signing in, taking a yeti with a real signature, both leaderboards, talks, running and striking with two thumbs, the canyon's first wave, the mammoth's scene and fight, and a saved game after the tab was closed, the browser killed and everything forgotten. That engine has no sound here and says nothing about a phone's memory.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
@@ -108,6 +111,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 - **A yeti can be sold:** once a day the server looks again, when somebody reads the names, for one player in each request at most. If it is gone, their other picture is shown. When Sui can't be asked, the last look counts for eight days.
 - **The pictures:** they come from the collection's own website, where one can have over 3 MB and take half a minute. The server cuts out the head once and keeps the small picture, about 14 KB, in our store. A key only exists for a yeti that the chain shows as revealed.
 - **Nobody waits for them:** the profile and the leaderboards are there at once with our own pictures, and each yeti appears when it has come. If one doesn't come, nothing else changes.
+- **On phones** a wallet is an app of its own, and no browser there has it. So the sign-in list has a line "Sui wallet" on phones, which opens a short note with a link into Slush: `https://my.slush.app/browse/<our address>` ([Slush's own way](https://sdk.mystenlabs.com/slush-wallet/deep-linking), and its file for iPhones names `/browse/`). Slush opens the game inside itself, and there the wallet is found as on a computer. Other wallets have a browser of their own too. A game begun outside stays outside, until the player signs in. The link is checked, the app itself is not tried yet.
 - **Limits:** from one network 12 looks into a wallet a minute and 300 a day, and 240 pictures a minute. In one wallet we look through 80 kiosks.
 - **In the store:** `yeti-of:<address>` (which one, and when we last looked) and `yeti-pic:<number>`, each for 400 days.
 - **Tests:** `tests/yetis.test.js` (the rules), and in a real browser `node tools/web_probe.mjs yeti [--pad|--phone|--google]` from the game's folder, with the stand-in wallet of the local server.
@@ -138,7 +142,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 27 Dec 2026, 18:04 (`index.pck` `db3ad67fadcaf06f`), Mystic Yetis as players' pictures, and a first tap on phones that stays on the loading screen
+Live now: the build of 27 Dec 2026, 20:30 (`index.pck` `d369b5138febd655`), for phones: the page asks to turn the phone, the sign-in list leads into the wallet's app, and the main parts of the game are tried in Safari's engine
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 
@@ -182,7 +186,8 @@ The time counts from the first 1.2 s wait, which the contract's fastest times co
 ## Known open points
 
 - **Mystic Yetis:** the lookup is tried with real holders, choosing one is only tried with the stand-in wallet. What is missing is somebody who holds one and picks it on the live site.
-- **iPhones:** the Google window works on the phone it was tried on. If that was an Android, try an iPhone too: Safari is stricter about windows.
+- **iPhones:** Google's window and the wallet's app are not tried on a real one yet. In Safari's engine, and by its rule about windows, the window opens by touch, key and mouse, comes back and is closed by the game (`node tools/web_probe.mjs window --safari --iphone`).
+- **Slush's app:** the link opens the game inside it, by Slush's own description. Whether the app turns with the phone, and how the game plays in there, nobody has seen yet.
 - **Content Security Policy:** made by `make_site.js`, checked in Chromium on localhost: the game, survival and the board work, an injected script and an outside address are blocked. It has to allow `unsafe-eval`, because the game itself uses `JavaScriptBridge.eval`. The Google window works with it on the live site.
 - **SuiNS names** are not shown yet, only short addresses.
 - **A Google sign-in is remembered** after a refresh until it runs out, after a day or two. Wallets have to be connected again.

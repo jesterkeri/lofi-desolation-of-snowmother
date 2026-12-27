@@ -362,6 +362,10 @@ func _process(delta: float) -> void:
 		if _look <= 0.0:
 			_look = 0.3
 			_full = full_screen()                # Esc or the browser may have ended it
+	if shown and visible and live and tab != "map":
+		var by := MenuSteps.held(delta).y        # the stick, and what is held down
+		if by != 0:
+			_choose(MenuSteps.along(focus, by, maxi(items().size(), 1)))
 	var now := Time.get_ticks_msec()
 	if now - _last_ms > 1000 and OS.has_feature("web") and str(JavaScriptBridge.eval("window.LofiLoader ? LofiLoader.away() : ''", true)) == "yes":
 		if live and not shown and not get_tree().paused and not DialogueBox.active:
@@ -482,16 +486,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	var n := maxi(items().size(), 1)
+	var by := MenuSteps.pressed(event).y
 	if event.is_action_pressed("pause") or is_back(event) or tab == "map" and is_map(event):
 		back()
 	elif _tab_step(event) != 0:
 		next_tab(_tab_step(event))
 	elif _map and not ((event is InputEventMouseButton or event is InputEventScreenTouch) and _hit_at(event.position) != "") and _map.takes(event):
 		pass
-	elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_up"):
-		_choose(posmod(focus - 1, n))
-	elif event.is_action_pressed("ui_down") or event.is_action_pressed("move_down"):
-		_choose(posmod(focus + 1, n))
+	elif by != 0:
+		_choose(MenuSteps.along(focus, by, n))
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("attack"):
 		activate()
 	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:

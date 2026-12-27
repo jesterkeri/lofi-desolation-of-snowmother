@@ -4,6 +4,8 @@ extends RefCounted
 ## never uses it in a web build. It answers like the real one: one JSON text to the callback, a moment later.
 
 var wallets := [{"id": "google", "name": "Sign in with Google", "google": true}, {"id": "slush", "name": "Slush", "google": false}]
+var phone := false                          ## as in a phone's browser, where a wallet is an app of its own
+var shown_the_way := 0                      ## how often the page was to say how the game gets into that app
 var address := ""
 var entries: Array[Dictionary] = []
 var fail := ""                              ## set to an error code and the next question gets it

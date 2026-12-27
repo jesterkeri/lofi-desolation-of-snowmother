@@ -191,7 +191,7 @@ body {
 }
 
 /* phones: the button for the whole screen, on the kit's plate like the game's own buttons */
-#fill, #fill-how button, #fill-swipe button {
+#fill, #fill-how button, #fill-swipe button, #wallet-app button, #wallet-app a, #turn button {
 	border: 0;
 	padding: 0;
 	width: calc(var(--u) * 34);
@@ -202,7 +202,7 @@ body {
 	touch-action: manipulation;
 }
 
-#fill:active, #fill-how button:active, #fill-swipe button:active {
+#fill:active, #fill-how button:active, #fill-swipe button:active, #wallet-app button:active, #wallet-app a:active, #turn button:active {
 	color: #e6c68c;
 }
 
@@ -257,7 +257,7 @@ html.swipe, html.swipe body, #fill-swipe {
 	inset: calc(var(--u) * -3);
 }
 
-#fill-how, #fill-swipe {
+#fill-how, #fill-swipe, #wallet-app, #turn {
 	position: fixed;
 	inset: 0;
 	z-index: 3;
@@ -267,7 +267,7 @@ html.swipe, html.swipe body, #fill-swipe {
 	font: 600 calc(var(--u) * 5) / 1.45 'Crimson Pro', Georgia, serif;
 }
 
-#fill[hidden], #fill-how[hidden], #fill-swipe[hidden] {
+#fill[hidden], #fill-how[hidden], #fill-swipe[hidden], #wallet-app[hidden], #turn[hidden] {
 	display: none;
 }
 
@@ -300,11 +300,11 @@ html.swipe, html.swipe body, #fill-swipe {
 	85%, 100% { transform: translateY(-20%); opacity: 0; }
 }
 
-#fill-how > div, #fill-swipe > div {
+#fill-how > div, #fill-swipe > div, #wallet-app > div, #turn > div {
 	max-width: min(86vw, calc(var(--u) * 110));
 }
 
-#fill-how h2, #fill-swipe h2 {
+#fill-how h2, #fill-swipe h2, #wallet-app h2, #turn h2 {
 	margin: 0 0 calc(var(--u) * 3);
 	font: 600 calc(var(--u) * 7.5) / 1.2 'Crimson Pro', Georgia, serif;
 	color: #e6c68c;
@@ -315,9 +315,45 @@ html.swipe, html.swipe body, #fill-swipe {
 	padding-left: 1.3em;
 }
 
+/* the way into the wallet's app: a real link, which is what a phone opens an app for */
+#wallet-app p {
+	margin: 0 0 calc(var(--u) * 3);
+}
+
+#wallet-app p + p {
+	margin-bottom: calc(var(--u) * 6);
+	font-size: calc(var(--u) * 4.2);
+	color: #f1ead9b8;
+}
+
+#wallet-app a, #wallet-app button {
+	display: inline-block;
+	margin-right: calc(var(--u) * 4);
+	line-height: calc(var(--u) * 9);
+	text-align: center;
+	text-decoration: none;
+	vertical-align: middle;
+}
+
+#turn {
+	text-align: center;
+}
+
+#turn p {
+	margin: 0 0 calc(var(--u) * 6);
+}
+
 /* a phone held upright: the shorter side is the width */
 @media (orientation: portrait) {
-	#fill, #fill-how, #fill-swipe {
+	#load {
+		--u: 1.15vw;
+	}
+
+	#load-note {
+		font-size: calc(var(--u) * 3.1); /* here it says that the phone wants to be turned */
+	}
+
+	#fill, #fill-how, #fill-swipe, #wallet-app, #turn {
 		--u: 1.2vw;
 	}
 }

@@ -2,14 +2,15 @@
 // into public/, so it can't reach the real site. Same names and answers as the real one.
 (() => {
 	let address = '';
-	const board = Array.from({ length: 6 }, (_, i) => ({ player: `0x${'beef'}${String(i).repeat(60)}`, score: 9000 - i * 1500, waves: 6 - i }));
+	const others = Array.from({ length: 6 }, (_, i) => ({ player: `0x${'beef'}${String(i).repeat(60)}`, score: 9000 - i * 1500, waves: 6 - i }));
+	const board = new URLSearchParams(location.search).has('alone') ? [] : [...others]; // ?alone: nobody else is on the two lists
 	const inTheWallet = 'p'; // only the pretend wallet holds yetis (local_server.js says which), Google doesn't
 	let wallet = '';
 	const ask = async (path) => {
 		const response = await fetch(path);
 		return response.ok ? response : Promise.reject((await response.json()).error);
 	};
-	const profiles = { [board[0].player]: { name: 'Snow Tusk', face: 5 }, [board[2].player]: { name: 'Kike', face: 9 } };
+	const profiles = { [others[0].player]: { name: 'Snow Tusk', face: 5 }, [others[2].player]: { name: 'Tobi', face: 9 } };
 	const reply = (callback, data) => setTimeout(() => callback(JSON.stringify({ ok: true, data })), 500);
 	const refuse = (callback, error) => setTimeout(() => callback(JSON.stringify({ ok: false, error })), 500);
 	const keys = new Map(); // yeti -> the key to its picture
@@ -22,9 +23,10 @@
 	};
 	const short = (a) => `${a.slice(0, 6)}\u2026${a.slice(-4)}`;
 	// somebody else on the board has a yeti as well
-	ask(`/api/yetis?of=0x${'a1'.repeat(32)}`).then((response) => response.json()).then(({ yetis }) => (profiles[board[3].player] = { name: 'Winter Mane', face: 2, yeti: yetis[4]?.key }), () => {});
+	ask(`/api/yetis?of=0x${'a1'.repeat(32)}`).then((response) => response.json()).then(({ yetis }) => (profiles[others[3].player] = { name: 'Winter Mane', face: 2, yeti: yetis[4]?.key }), () => {});
 	window.LofiSui = Object.freeze({
-		listWallets: () => JSON.stringify([{ id: 'g', name: 'Sign in with Google', google: true }, { id: 'p', name: 'Pretend wallet', google: false }]),
+		// ?nowallet: a browser without one, as on every phone
+		listWallets: () => JSON.stringify([{ id: 'g', name: 'Sign in with Google', google: true }, { id: 'p', name: 'Pretend wallet', google: false }].slice(0, new URLSearchParams(location.search).has('nowallet') ? 1 : 2)),
 		address: () => address,
 		signIn(id, callback) {
 			// Says whether this browser would have let the Google window open at this moment.

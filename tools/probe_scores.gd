@@ -63,7 +63,7 @@ func _ready() -> void:
 				var sui := SuiLink.pretend()
 				for i in 9:
 					sui.entries.append({"player": "0x%064x" % (0xcafe000 + i * 104729), "score": 1400 - i * 130, "waves": maxi(2 - i / 3, 0)})
-				var names := ["Snow Tusk", "Kike", "", "Wadé J7", "Moon Howler", "", "Ṣadé", "Ice Drifter", "Chukwuemeka"]
+				var names := ["Snow Tusk", "Tobi", "", "Wadé J7", "Moon Howler", "", "Ṣadé", "Ice Drifter", "Chukwuemeka"]
 				for i in sui.entries.size():
 					if names[i % 9] != "":
 						sui.profiles[sui.entries[i]["player"]] = {"name": names[i % 9], "face": (i * 4 + 1) % 15}

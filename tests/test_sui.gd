@@ -38,7 +38,7 @@ func _run() -> void:
 			only = arg.get_slice("=", 1)
 	# (each group stands on its own; within one the order counts, and the last test of all leaves the run for good)
 	var groups: Array[Array] = [
-		[_test_clock, _test_run_result, _test_guest_signs_in_and_sends, _test_signed_in, _test_errors, _test_no_answer, _test_touch, _test_board_alone, _test_sign_in_from_menus, _test_controller_sign_in, _test_game_goes_with_profile, _test_profile, _test_yeti_faces, _test_yeti_pictures, _test_challenge, _test_hunt_ranking, _test_hunt_screens],
+		[_test_clock, _test_run_result, _test_guest_signs_in_and_sends, _test_signed_in, _test_errors, _test_no_answer, _test_touch, _test_board_alone, _test_sign_in_from_menus, _test_wallet_app, _test_controller_sign_in, _test_game_goes_with_profile, _test_menu_steps, _test_profile, _test_yeti_faces, _test_yeti_pictures, _test_challenge, _test_hunt_ranking, _test_hunt_screens],
 		[_test_limits, _test_tips, _test_outside_text],
 		[_test_run_result, _test_first_wave, _test_mammoths, _test_yetis, _test_back_to_menu]]
 	var all: Array[Callable] = []
@@ -456,6 +456,10 @@ func _test_errors() -> void:
 		_check(screens.note == SuiLink.words(code) and screens.rank == -1 and _names()[1] == "Put it on the leaderboard",
 			"%s: \"%s\"" % [code, screens.note])
 	_check(SuiLink.words("something_new") != SuiLink.words("offline"), "each has its own words")
+	var touched := TouchControls.active
+	TouchControls.active = true
+	_check(SuiLink.words("popup_blocked").contains("Safari or Chrome itself"), "a phone's app that opens no window: he is told where it works")
+	TouchControls.active = touched
 	var again := [false]
 	screens.retry.connect(func() -> void: again[0] = true, CONNECT_ONE_SHOT)
 	for c in screens.retry.get_connections():
@@ -641,6 +645,36 @@ func _test_game_goes_with_profile() -> void:
 	await _frames(2)
 
 
+## A phone's browser has no wallet: the list says how the game gets into the wallet's app.
+func _test_wallet_app() -> void:
+	print("The wallet is an app of its own on phones")
+	await SuiLink.sign_out()
+	var all := sui.wallets.duplicate()
+	var names := func(a: ScoreScreens) -> Array: return a.rows().map(func(r: Dictionary) -> String: return r["name"])
+	sui.phone = true
+	var a := ScoreScreens.open_sign_in(self)
+	_check(names.call(a) == ["Google", "Slush"], "inside the wallet's own browser it is there as on a computer")
+	a.close()
+	sui.wallets = [all[0]]
+	a = ScoreScreens.open_sign_in(self)
+	_check(names.call(a) == ["Google", "Sui wallet"], "in the phone's own browser the list ends with a way to it")
+	await _frames(2)
+	sui.shown_the_way = 0
+	_click_on(a, "row:1")
+	_check(sui.shown_the_way == 1 and a.view == "sign_in" and a.busy == "" and SuiLink.address() == "", "which the page explains, and nobody is signed in by it")
+	a.focus = 0
+	a.activate()
+	await _until(func() -> bool: return SuiLink.address() != "" and a.busy == "")
+	_check(SuiLink.address() != "", "Google works beside it as before")
+	await SuiLink.sign_out()
+	a.close()
+	sui.phone = false
+	a = ScoreScreens.open_sign_in(self)
+	_check(names.call(a) == ["Google"], "a computer without a wallet doesn't offer an app")
+	a.close()
+	sui.wallets = all
+
+
 func _test_controller_sign_in() -> void:
 	print("Signing in with a controller")
 	await SuiLink.sign_out()
@@ -727,10 +761,12 @@ func _test_profile() -> void:
 	_check(screens.note == SuiLink.words("bad_name") and screens.busy == "", "two letters are too few")
 	screens.draft_name = "Snow Tusk"
 	screens.focus = 2
-	_action("ui_left")
-	var face := screens.draft_face
+	screens.draft_face = 6
+	_action("ui_accept")
 	_action("ui_right")
-	_check(screens.draft_face == posmod(face + 1, ScoreScreens.FACE_NAMES.size()), "left and right change the picture")
+	_check(screens.picking and screens.draft_face == 7 and screens.view == "profile", "a press on the line leads into the pictures")
+	_action("pause")
+	_check(not screens.picking and screens.draft_face == 7 and screens.view == "profile" and screens.focus == 2, "and Back leads out again, with the new one")
 	screens._hits = [{"r": Rect2(700, 300, 70, 70), "do": "face:14"}] as Array[Dictionary]
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -796,6 +832,103 @@ func _click(at: Vector2) -> void:
 		root.push_input(e, true)
 
 
+func _stick(at: Vector2) -> void:
+	for half: Array in [[JOY_AXIS_LEFT_X, at.x], [JOY_AXIS_LEFT_Y, at.y]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = half[0]
+		e.axis_value = half[1]
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await process_frame
+
+
+## One push of a real stick: it comes in pieces, a little crooked, and is never quite still.
+func _push(way: Vector2) -> void:
+	for far: float in [0.15, 0.31, 0.64, 0.93, 1.0, 0.97, 1.0, 0.98, 0.7, 0.44, 0.61, 0.2, 0.0]:
+		await _stick(way * far + way.orthogonal() * far * 0.3)
+
+
+## One push of the stick is one step in every menu. (Before, each little change of it was one.)
+func _test_menu_steps() -> void:
+	print("Menus with a stick")
+	await SuiLink.sign_out()
+	await SuiLink.sign_in("slush")
+	await SuiLink.profile()
+	var a := ScoreScreens.open_sign_in(self)
+	await _frames(4)
+	var ways := []
+	for i in 2:
+		await _push(Vector2.DOWN)
+		ways.append(a.focus)
+	_check(ways == [1, 2] and a.rows()[2]["do"] == "face", "one push down is one line, however unsteady the stick is (%s)" % [ways])
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_A
+	button.pressed = true
+	root.push_input(button, true)
+	a.draft_face = 6
+	ways.clear()
+	for way: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.UP, Vector2.LEFT]:
+		await _push(way)
+		ways.append(a.draft_face)
+	_check(a.picking and ways == [11, 12, 7, 2, 1] and a.focus == 2, "A on the picture: now the stick goes through the pictures, up and down too, and the list stays where it is (%s)" % [ways])
+	button = InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_B
+	button.pressed = true
+	root.push_input(button, true)
+	await _push(Vector2.DOWN)
+	_check(not a.picking and a.view == "profile" and a.draft_face == 1 and a.focus == 3, "B leads back to the list, and down is the next line there")
+	# held down
+	a.focus = 0
+	var n := a.rows().size()
+	for i in 24:
+		await _stick(Vector2.DOWN)
+	var first := a.focus
+	for i in 90:
+		await _stick(Vector2(0.0, 0.96 if i % 2 else 1.0))
+	_check(first == 1 and a.focus == n - 1, "held down it waits a moment and then runs on, and stops at the end (%d, then %d of %d)" % [first, a.focus, n])
+	await _stick(Vector2.ZERO)
+	await _push(Vector2.DOWN)
+	_check(a.focus == 0, "a new push from the last line leads to the first")
+	# he was running when he opened it
+	a.close()
+	await _frames(4)
+	for i in 5:
+		await _stick(Vector2.DOWN)
+	a = ScoreScreens.open_sign_in(self)
+	for i in 60:
+		await _stick(Vector2.DOWN)
+	_check(a.focus == 0, "a stick that was already held when the menu opened doesn't count until it is let go")
+	await _stick(Vector2.ZERO)
+	await _push(Vector2.DOWN)
+	_check(a.focus == 1, "and then it does")
+	a.show_board()
+	await _frames(20)
+	ways.clear()
+	for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT]:
+		await _push(way)
+		ways.append(a.which)
+	for i in 80:
+		await _stick(Vector2.RIGHT)
+	ways.append(a.which)
+	await _stick(Vector2.ZERO)
+	_check(ways == ["hunt", "canyon", "hunt"], "on the leaderboard a push turns to the other tab once, also when it is held (%s)" % [ways])
+	a.close()
+	await _frames(4)
+	# the game menu
+	PauseMenu.live = true
+	PauseMenu.open(self, "settings")
+	await _frames(4)
+	var menu := PauseMenu._instance
+	var from := menu.focus
+	await _push(Vector2.DOWN)
+	var one := menu.focus
+	await _push(Vector2.UP)
+	_check(menu.shown and one == from + 1 and menu.focus == from, "the game menu does the same (%d, %d, %d)" % [from, one, menu.focus])
+	menu.close()
+	await _frames(4)
+	await SuiLink.sign_out()
+
+
 ## What the row "Picture" of a profile says, whether there is something to save, and what can be clicked there.
 func _picture(a: ScoreScreens) -> String:
 	return a.rows().filter(func(r: Dictionary) -> bool: return r["do"] == "face")[0]["value"]
@@ -838,13 +971,24 @@ func _test_yeti_faces() -> void:
 	var lowest: float = a._hits.map(func(h: Dictionary) -> float: return (h["r"] as Rect2).end.y if str(h["do"]).begins_with("yeti:") else 0.0).max()
 	_check(lowest < root.get_visible_rect().size.y - 130.0, "with room for two lines above the hints at the bottom (%.0f of %.0f)" % [lowest, root.get_visible_rect().size.y])
 	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "face")
-	a.draft_face = 14
+	a.draft_face = 11
+	_action("ui_accept")
 	var seen := []
-	for i in 4:
-		_action("ui_right")
+	for step: String in ["up", "right", "down", "down", "right", "right", "left", "up", "left", "left"]:
+		_action("ui_" + step)
 		seen.append(_picture(a))
-	_action("ui_left")
-	_check(seen == ["Mystic Yeti #1418", "Mystic Yeti #77", "Mystic Yeti #3333", "Lofi"] and _picture(a) == "Mystic Yeti #3333", "left and right go through ours and then theirs, round and round (%s)" % [seen])
+	_check(seen == ["Big one", "Hide-scraper", "Shaman", "Mystic Yeti #3333", "Mystic Yeti #3333", "Mystic Yeti #3333", "Mystic Yeti #77", "Frost-touched", "Scout", "Scout"],
+		"in the pictures it goes up, down, left and right as they lie there, down to theirs, and stops at the edges (%s)" % [seen])
+	_action("ui_accept")
+	_check(not a.picking and a.rows()[a.focus]["do"] == "face" and _picture(a) == "Scout", "A takes the one he stands on and leads back to the list")
+	_action("ui_down")
+	_check(a.focus > 0 and a.rows()[a.focus]["do"] == "save" and _picture(a) == "Scout", "and there down is the next line again")
+	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "face")
+	_action("ui_right")
+	_action("ui_down")
+	_check(a.picking and _picture(a) == "Mystic Yeti #1418" and a.draft_face == 10, "right leads in as well")
+	_action("pause")
+	_check(not a.picking and a.view == "profile" and _picture(a) == "Mystic Yeti #1418" and a.draft_face == 10, "Back leads out and keeps it")
 	_click_on(a, "yeti:" + key.call(1418))
 	_check(a.draft_yeti == key.call(1418) and _saves(a), "a click picks one")
 	_click_on(a, "face:4")
@@ -890,12 +1034,20 @@ func _test_yeti_faces() -> void:
 	await _frames(2)
 	_check(a._yetis_from == 10 and _hits(a, "yeti:").size() == 3 and _hits(a, "yetis:").size() == 1, "and to the last three")
 	a.focus = a.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "face")
+	_action("ui_accept")
+	_check(a._yetis_from == 0, "going in turns back to the one they have")
 	for i in 6:
 		_action("ui_right")
-	_check(_picture(a) == "Mystic Yeti #106" and a._yetis_from == 5, "whoever goes on with the stick sees the five it is among (%s)" % _picture(a))
-	for i in 7:
-		_action("ui_left")
-	_check(_picture(a) == "Dire wolf" and a.draft_yeti == "", "and back to ours")
+	_check(_picture(a) == "Mystic Yeti #106" and a._yetis_from == 5, "right from the fifth come the next five (%s)" % _picture(a))
+	for i in 20:
+		_action("ui_right")
+	_check(_picture(a) == "Mystic Yeti #112" and a._yetis_from == 10, "up to the last one (%s)" % _picture(a))
+	_action("ui_up")
+	_check(_picture(a) == "Shaman" and a.draft_yeti == "", "and up to ours, in the same column")
+	_action("ui_down")
+	_check(_picture(a) == "Mystic Yeti #112", "and down again to the same five")
+	_action("ui_accept")
+	_check(a.draft_face == 4, "our own picture under it is the one they had before (%d)" % a.draft_face)
 	a.close()
 	# nobody's
 	var about := func(who: String) -> String:

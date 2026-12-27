@@ -54,6 +54,24 @@
 				<button type="button">Got it</button>
 			</div>
 		</div>
+		<!-- phones held upright, as everybody holds them who comes from a link in another app (index.loader.js) -->
+		<div id="turn" role="dialog" aria-label="Turn your phone sideways" hidden>
+			<div>
+				<h2>Turn your phone sideways</h2>
+				<p></p>
+				<button type="button">Go on like this</button>
+			</div>
+		</div>
+		<!-- phones: a wallet is an app of its own there, and Slush can open the game inside it (index.loader.js) -->
+		<div id="wallet-app" role="dialog" aria-label="Sign in with your Sui wallet" hidden>
+			<div>
+				<h2>Sign in with your Sui wallet</h2>
+				<p>On a phone your wallet is an app of its own. Slush can open the game inside it. Sign in there, and your Mystic Yeti can be your picture.</p>
+				<p>Another wallet? Open this page in that app's own browser. A game you have begun here stays here.</p>
+				<a>Open in Slush</a>
+				<button type="button">Not now</button>
+			</div>
+		</div>
 
 		<script>
 // The page's own scripts, one after another. On a bad connection one can get lost, and then the whole visit was silent or did not

@@ -61,13 +61,14 @@ window.LofiSound = (() => {
 		return top / buffer.sampleRate;
 	}
 
+	const wide = () => Math.min(20000, ctx.sampleRate / 2); // (as in index.music.js)
 	window.LofiMusic?.opened((c) => {
 		ctx = c;
 		out = ctx.createGain();
 		out.gain.value = level * level;
 		veil = ctx.createBiquadFilter();
 		veil.type = 'lowpass';
-		veil.frequency.value = 20000;
+		veil.frequency.value = wide();
 		const roof = ctx.createDynamicsCompressor(); // many blows at once: pressed together, never torn
 		roof.threshold.value = -9;
 		roof.ratio.value = 8;
@@ -187,7 +188,7 @@ window.LofiSound = (() => {
 		/** A menu lies over the game. */
 		soft(on) {
 			veiled = on;
-			if (ctx) veil.frequency.setTargetAtTime(veiled ? 480 : 20000, ctx.currentTime, 0.12);
+			if (ctx) veil.frequency.setTargetAtTime(veiled ? 480 : wide(), ctx.currentTime, 0.12);
 		},
 		/** For the tests. */
 		state: () => JSON.stringify({ loaded: bank.length, telling: !!line, ticks: bank.map((b) => +b.tick.toFixed(4)), voices, heard, loops: Object.fromEntries(Object.entries(loops).map(([k, v]) => [k, +v.g.gain.value.toFixed(3)])) }),

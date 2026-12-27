@@ -31,6 +31,7 @@ window.LofiMusic = (() => {
 
 	const songs = (scene) => window.LofiLoader?.songs()[scene] || [];
 
+	const wide = () => Math.min(20000, ctx.sampleRate / 2); // the veil taken away (phones play with fewer samples, and nothing goes above half of them)
 	function open() {
 		if (ctx || !AC) return;
 		ctx = new AC(PHONE ? { latencyHint: 'playback', sampleRate: APPLE ? 24000 : 32000 } : { latencyHint: 'playback' });
@@ -39,7 +40,7 @@ window.LofiMusic = (() => {
 		veil = ctx.createBiquadFilter();
 		veil.type = 'lowpass';
 		veil.Q.value = -3; // no hump at its edge
-		veil.frequency.value = 20000;
+		veil.frequency.value = wide();
 		bow = ctx.createGain();
 		back = ctx.createGain();
 		veil.connect(bow).connect(back).connect(main).connect(ctx.destination);
@@ -52,12 +53,13 @@ window.LofiMusic = (() => {
 	function set(seconds) {
 		if (!ctx) return;
 		main.gain.setTargetAtTime(level * level * (veiled ? 0.5 : 1), ctx.currentTime, seconds / 4);
-		veil.frequency.setTargetAtTime(veiled ? 700 : 20000, ctx.currentTime, seconds / 4);
+		veil.frequency.setTargetAtTime(veiled ? 700 : wide(), ctx.currentTime, seconds / 4);
 	}
 
 	const wake = () => {
 		open();
-		if (ctx?.state === 'suspended' && !document.hidden) ctx.resume().catch(() => {});
+		// (an iPhone calls it "interrupted" after a call or an alarm: any state but these two can be woken)
+		if (ctx && !['running', 'closed'].includes(ctx.state) && !document.hidden) ctx.resume().catch(() => {});
 	};
 	for (const kind of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(kind, wake, { capture: true, passive: true });
 	// A controller sends the page no event, yet Chrome and Edge count its button as the player's press. So until there is sound the page

@@ -221,10 +221,9 @@ func _input(event: InputEvent) -> void:
 		return
 	InputDevice.note(event)                                # (this screen keeps the event, so the watcher would never see it)
 	var n := rows.size()
-	if event.is_action_pressed("ui_up") or event.is_action_pressed("move_up"):
-		_go_to(posmod(focus - 1, n))
-	elif event.is_action_pressed("ui_down") or event.is_action_pressed("move_down"):
-		_go_to(posmod(focus + 1, n))
+	var by := MenuSteps.pressed(event).y
+	if by != 0:
+		_go_to(MenuSteps.along(focus, by, n))
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("attack") or event.is_action_pressed("interact"):
 		choose(rows[focus]["id"])
 	elif rows.any(func(r: Dictionary) -> bool: return r["id"] == "back") and (event.is_action_pressed("pause") or PauseMenu.is_back(event)):
@@ -343,6 +342,10 @@ func _leave(first: Callable) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if not _busy():
+		var by := MenuSteps.held(delta).y               # the stick, and what is held down
+		if by != 0:
+			_go_to(MenuSteps.along(focus, by, rows.size()))
 	_lit = minf(_lit + delta * 7.0, 1.0)
 	if _covered:
 		_look -= delta

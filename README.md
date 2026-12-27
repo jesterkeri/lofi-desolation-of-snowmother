@@ -33,7 +33,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 149 server tests, 1,043 game tests, 232 tests of survival and the leaderboard, 88 of the tornado |
+| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 149 server tests, 1,043 game tests, 260 tests of survival and the leaderboard, 88 of the tornado |
 | **Size** | About 58,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon**, defeat one wolf, fall, sign in with Google and look for your name |
 
@@ -438,7 +438,7 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count, saved games on several devices, the hunt's ranking, Mystic Yetis | 149 | `npm test` in [`web/`](web) |
 | The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions | 1,043 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Survival and the leaderboard side of the game, with a stand-in wallet | 232 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| Survival and the leaderboard side of the game, with a stand-in wallet | 260 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
@@ -456,7 +456,7 @@ web/                      everything about Sui that is not Godot
   public/                 privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 116 GDScript files
+scripts/                  the game, 117 GDScript files
   player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, drawings, tuning
   enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the canyon: waves and score
