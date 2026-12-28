@@ -147,7 +147,7 @@ func _build() -> void:
 	_arrow = Polygon2D.new()
 	_arrow.polygon = PackedVector2Array([Vector2(-10, -6), Vector2(10, -6), Vector2(0, 7)])
 	bar.add_child(_arrow)
-	_arrow.visible = false
+	_arrow.modulate.a = 0.0                            # (never `visible`: taken away and put back it is built anew, and browsers stumble over that)
 
 
 func _tab_style_margins(sb: StyleBoxFlat) -> void:
@@ -187,7 +187,7 @@ func _next() -> void:
 	_text.text = str(line.get("text", ""))
 	_text.visible_characters = 0
 	_shown = 0.0
-	_arrow.visible = false
+	_arrow.modulate.a = 0.0
 	var path := PORTRAIT_DIR + str(line.get("portrait", "")) + ".png"
 	_portrait.texture = load(path) if ResourceLoader.exists(path) else null
 	_stand_portrait()
@@ -246,8 +246,8 @@ func _process(delta: float) -> void:
 	if not line_done():
 		_shown += CHARS_PER_SEC * delta
 		_text.visible_characters = mini(int(_shown), _text.text.length())
-	_arrow.visible = line_done()
-	if _arrow.visible:
+	_arrow.modulate.a = 1.0 if line_done() else 0.0
+	if line_done():
 		var bar := _arrow.get_parent() as Control
 		_arrow.position = Vector2(bar.size.x - 40, bar.size.y - 24 + sin(_t * 6.0) * 3.0)
 	var go := _tapped

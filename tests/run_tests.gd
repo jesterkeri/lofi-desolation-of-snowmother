@@ -6866,7 +6866,8 @@ func _test_village_path() -> void:
 	_check(off < 60.0 and (world.get_node("Elder/Talk") as TalkSpot).near, "he comes to the chief's hut (%.0f px)" % off)
 	await _press_for("interact", 2)
 	said = await _listen(10)
-	_check(said.contains("does not need to freeze the whole world") and said.contains("yetis stand above every other creature") and said.contains("the merchant"), "the chief tells him what the gem could do, and why Ullr wants more")
+	_check(said.contains("Lofi: I told him to use it for our village, and let the rest of the world change.") and said.contains("yetis stand above every other creature") and said.contains("bring the gem home") and said.contains("the merchant"),
+			"Lofi wants to save just the village, the chief tells him why Ullr wants the whole world frozen")
 	Progress.reset()
 	_check(Progress.restore() and Progress.told.has("chief") and VillagePath.step() == "child" and not VillagePath.holds(), "that is kept, and he may go")
 	await _frames(5)

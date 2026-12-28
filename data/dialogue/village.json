@@ -12,13 +12,14 @@
   {"name": "Hunter", "portrait": "hunter", "text": "Now go down to the chief. He knows more about Ullr than any of us. And if you want someone who hits back, come and spar with me."}
  ],
  "chief": [
-  {"name": "Lofi", "portrait": "lofi_standin", "text": "My arms remember. Now tell me what Ullr is after."},
-  {"name": "Chief", "portrait": "elder", "text": "The Ice Gem. It lies high in the mountains, and whoever holds it commands the cold."},
-  {"name": "Chief", "portrait": "elder", "text": "Hear this, Lofi. He does not need to freeze the whole world to save us. With the gem he could keep the winter here, where the yetis live, and leave the rest alone."},
-  {"name": "Lofi", "portrait": "lofi_standin", "text": "Then why doesn't he?"},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "My arms remember. So it is true? Ullr is after the Ice Gem?"},
+  {"name": "Chief", "portrait": "elder", "text": "It is. The gem lies high in the mountains, and whoever holds it commands the cold."},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "I told him to use it for our village, and let the rest of the world change."},
+  {"name": "Chief", "portrait": "elder", "text": "And it would save us, Lofi. He knows that. But it is not enough for him. He wants the whole world to stay frozen."},
+  {"name": "Lofi", "portrait": "lofi_standin", "text": "Why?"},
   {"name": "Chief", "portrait": "elder", "text": "Because he believes yetis stand above every other creature. Why should birds and humans have a world, he says, when it could all be ours?"},
   {"name": "Lofi", "portrait": "lofi_standin", "text": "So everything else would die for his pride."},
-  {"name": "Chief", "portrait": "elder", "text": "Yes. And you are the only one he ever listened to. Find him before he finds the gem. Talk to him if you can. Stop him if you must."},
+  {"name": "Chief", "portrait": "elder", "text": "Yes. And you are the only one he ever listened to. Find him before he finds the gem. Talk to him if you can. Stop him if you must. And bring the gem home."},
   {"name": "Chief", "portrait": "elder", "text": "But before you leave, look in on the sick little one beside my hut. Then see the merchant, down the street. He has something for you."}
  ],
  "chief_again": [

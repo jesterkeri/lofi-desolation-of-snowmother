@@ -142,7 +142,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 27 Dec 2026, 20:30 (`index.pck` `d369b5138febd655`), for phones: the page asks to turn the phone, the sign-in list leads into the wallet's app, and the main parts of the game are tried in Safari's engine
+Live now: the build of 28 Dec 2026, 06:50 (`index.pck` `1cbc3fbf763685f0`), the story told straight: in the opening and in the chief's talk Lofi wants the gem to save the village only, while Ullr wants the whole world to stay frozen
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

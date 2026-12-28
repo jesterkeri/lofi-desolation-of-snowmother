@@ -43,6 +43,7 @@
 //        story the opening on New Game: is the voice there when the words are, does the music play, does Skip work
 //        look pictures of places at hours and in weathers: --spots=1500,1700,23 or 1500,1700,12,rain (several with)
 //        watch a place for some seconds, a picture every half second: --at=5080,1560 --shots=16 (--every=400 ms)
+//        still pictures of whatever the address shows (--url=http://localhost:4341/?wave=30&level=26): --after=6000 --every=1500 --shots=8
 //        first what somebody sees who starts a new game for the first time
 //        memory what the page holds in memory, piece by piece, from the loading screen to the forest and the wolves (an iPhone closes a page at
 //                about 1.5 GB, older ones earlier): node tools/web_probe.mjs memory --iphone (--hunt: in the hunt instead of the story)
@@ -54,6 +55,7 @@
 //                says every half minute how the page is, and what it was doing when it stopped. --hide: he leaves for another window now and then
 // --phone: an Android phone lying on its side, with touch. --iphone: an iPhone. --ipad: an iPad, which calls itself a Mac. --slow=4: a processor four times slower.
 // --bars: an iPhone with Safari's bars there, as nearly everybody has it (734 by 343 instead of the whole 844 by 390).
+// --size=1920x972: a window of that size.
 // --small: a window of 800 by 450, which Safari's engine draws twice as fast here.
 // --safari: the same in Safari's engine instead of Chrome's (tools/safari.mjs), alone as on a Mac, or with --iphone or --ipad. Every browser on an iPhone has that engine.
 // The profile is thrown away afterwards, and what earlier runs left behind when the next one starts. It stops itself after --most seconds: don't cut it off from outside, or its browser stays open.
@@ -81,8 +83,9 @@ const OUT = opt('out', 'build/clips'); // (another folder for runs side by side)
 const TAG = `web_${what}${PHONE ? '_phone' : ''}`;
 const BARS = !IPAD && PHONE && (SAFARI || args.includes('--bars'));
 const SMALL = args.includes('--small');
-const W = IPAD ? 1180 : BARS ? 734 : PHONE ? 844 : SMALL ? 800 : 1600;
-const H = IPAD ? 820 : BARS ? 343 : PHONE ? 390 : SMALL ? 450 : 900;
+const [SW, SH] = opt('size', '0x0').split('x').map(Number);
+const W = SW || (IPAD ? 1180 : BARS ? 734 : PHONE ? 844 : SMALL ? 800 : 1600);
+const H = SH || (IPAD ? 820 : BARS ? 343 : PHONE ? 390 : SMALL ? 450 : 900);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, SAFARI && ms >= 100 && ms < 4000 ? ms * 2 : ms)); // (Safari's engine draws about eleven pictures a second here: give it time)
 const VILLAGE = JSON.parse(readFileSync(new URL('../data/dialogue/village.json', import.meta.url), 'utf8'));
 
@@ -1376,7 +1379,7 @@ try {
 	}
 	if (what === 'story') {
 		await start(URL_);
-		await press(60, 60);
+		await press(PHONE ? W / 2 : 60, PHONE ? H - 12 : 60);                          // (on phones the corner is the "Full screen" button)
 		await wait(1500);
 		await press(...word(0, 4));                          // New Game
 		const t0 = Date.now();
@@ -1406,6 +1409,14 @@ try {
 			await wait(weather ? 7000 : 1200);
 			await picture(`${i}_${x}_${y}_${hour}${weather || ''}`);
 			if (i === 0) await frames('frames', 2);
+		}
+	}
+	if (what === 'still') {                                  // whatever the address shows: after --after=6000 ms a picture every --every=1500 ms, --shots=8 of them
+		await start(URL_);
+		await wait(Number(opt('after', 6000)));
+		for (let i = 0; i < Number(opt('shots', 8)); i += 1) {
+			await picture(String(i).padStart(2, '0'));
+			await wait(Number(opt('every', 1500)));
 		}
 	}
 	if (what === 'watch') {                                  // --at=5080,1560: a picture every half second, --shots=16 of them (somebody who runs away)
