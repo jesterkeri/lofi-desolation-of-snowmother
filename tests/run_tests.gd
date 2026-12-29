@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_judge, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_canyon_things, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -4312,6 +4312,7 @@ func _test_hunt() -> void:
 	Progress.lit["camp"] = true
 	Progress.save()
 	var kept := FileAccess.get_file_as_string(Progress.file)
+	Growth.reset()                                                   # (as in the main menu of a page that has just been opened: his level is only in the save)
 	if _world:
 		_world.queue_free()
 		await process_frame
@@ -4321,6 +4322,7 @@ func _test_hunt() -> void:
 	var hunt := Hunt.new()
 	var told := PlayCount.told
 	_world.add_child(hunt)
+	_check(SuiLink.pretend().run["mode"] == "hunt" and SuiLink.pretend().run["level"] == 3, "Sui is told the level he really has (%s)" % SuiLink.pretend().run["level"])
 	await _frames(10)
 	var story := hunt.story
 	var lofi := hunt.lofi
@@ -5515,6 +5517,148 @@ func _test_title() -> void:
 	paused = false
 
 
+## <site>/?judge: every part of the game is one press away, with a Lofi lent for it, and nobody's own game is touched.
+func _test_judge() -> void:
+	print("The judges' link")
+	var mine := "user://test_progress_%d.json" % OS.get_process_id()
+	var steps := FirstSteps.file
+	Progress.file = mine
+	Progress.forget()
+	if FileAccess.file_exists(steps):
+		DirAccess.remove_absolute(steps)
+	SurvivalTips.file = "user://test_judge_tips_%d.json" % OS.get_process_id()
+	_release_all()
+	InputDevice.reset()
+	if _world:
+		_world.queue_free()
+		await process_frame
+	_world = Node2D.new()
+	root.add_child(_world)
+	PauseMenu.ensure(self)
+	TitleScreen.shown_once = true                     # (or the game would open one of its own as soon as the village stands)
+	change_scene_to_file(str(ProjectSettings.get_setting("application/run/main_scene")))
+	await _idle(5)
+	BossFight.blind = true
+	Judge.on = true
+	Judge.last = ""
+	var t := TitleScreen.open(self)
+	await _idle(3)
+	var page := PauseMenu.trading as JudgePage
+	_check(page != null and page.shown and paused and t._busy(), "opened with that link, the page comes up by itself over the menu")
+	if page == null:
+		Judge.on = false
+		return
+	_check(page.items().map(func(r: Dictionary) -> String: return r["do"]) == ["mammoth", "canyon", "hunt", "map", "story", "board"] and page.focus == 0, "with the mammoth first, and the story from its beginning")
+	_check(Array(page.tabs()) == ["judge", "controls"] and page.items().all(func(r: Dictionary) -> bool: return r["keys"].size() == 1 and not str(r["keys"][0]).contains("Loading")), "everything is here, so every line says how long it takes")
+	page.set_tab("controls")
+	_check(["Tornado", "Vines", "Flask", "Attack"].all(func(n: String) -> bool: return page.items().any(func(r: Dictionary) -> bool: return r["name"] == n)) and Progress.owned.is_empty(), "its second page has the buttons, those of his abilities too")
+	page.back()
+	await _idle(14)
+	_check(not PauseMenu.is_open() and paused and t.rows[0]["id"] == "judge" and t.rows[1]["id"] == "new" and is_zero_approx(t._aside), "Back leads to the main menu, where it is the first line")
+	t.choose("judge")
+	await _idle(2)
+	page = PauseMenu.trading as JudgePage
+	_check(page != null and page.shown, "and leads there again")
+	# survival
+	Growth.reset()
+	Progress.reset()
+	Progress.bring_along()
+	_check(Growth.level == Judge.LEVEL and Vines.known() and Tornado.known(), "in survival Lofi is level 15 there and has everything")
+	Growth.level = 22
+	Progress.bring_along()
+	_check(Growth.level == 22, "but nobody gets weaker")
+	Growth.reset()
+	Progress.reset()
+	# the whole map
+	page.focus = 3
+	page.activate()
+	await _idle(4)
+	var story := t._story() if is_instance_valid(t) else null
+	var lofi := story.lofi if story else null
+	_check(story != null and t.leaving and not paused and Judge.stop == "map" and lofi.global_position.distance_to(Judge.CAMP) < 60.0, "the whole map: he stands at the hunter's camp")
+	_check(Growth.level == Judge.LEVEL and lofi.max_hp == Growth.lofi_health(lofi.tuning.max_hp) and lofi.hp == lofi.max_hp and lofi.flasks == Lofi.flasks_full and Growth.learned == Judge.MORK, "level 15, healthy, with full flasks and some mork")
+	_check(story.fires.values().all(func(f: SaveFire) -> bool: return f.lit) and story.stones.values().all(func(s: RuneStone) -> bool: return s.is_awake()) and VillagePath.step() == "" and is_equal_approx(Seen.share(Seen.LAND), 1.0), "every fire burns, both stones are awake, the map is open, and the village wants nothing of him")
+	await _frames(80)
+	var pm := PauseMenu.instance()
+	PauseMenu.open(self)
+	_check(pm.items().map(func(r: Dictionary) -> String: return r["do"]) == ["resume", "fire", "leave"], "the menu has nothing to save there")
+	pm.close()
+	_check(story.save_here() and SaveLink.off and not FileAccess.file_exists(mine) and not FileAccess.file_exists(steps), "and nothing of it goes into the player's own files")
+	t = TitleScreen.back_to_menu(self)
+	_check(Judge.stop == "" and Progress.file == mine and FirstSteps.file == steps and not SaveLink.off and not story.going and Progress.owned.is_empty(), "back in the menu they are his own again")
+	for i in 600:
+		if not t.coming:
+			break
+		await process_frame
+	await _idle(4)
+	page = PauseMenu.trading as JudgePage
+	_check(page != null and page.shown and page.items()[page.focus]["do"] == "story" and not Progress.has_save(), "the page is there again and points to the next stop")
+	# the mammoth. Its opening scene has to do with what is unpacked first (in the browser all of its pictures take many seconds)
+	BeastView.forget(Mammoth.WHO)
+	await BeastView.warm_first(Mammoth.WHO, MammothScene.SEEN, self)
+	var known: Dictionary = BeastView._cache[Mammoth.WHO]
+	var unpacked := func() -> int: return ["pages", "shadow_pages"].reduce(func(n: int, list: String) -> int: return n + (known[list] as Array).filter(func(p: Variant) -> bool: return p != null).size(), 0)
+	var few: int = unpacked.call()
+	page.focus = 0
+	page.activate()
+	for i in 900:
+		await physics_frame
+		if not is_instance_valid(t):
+			break
+	story = get_first_node_in_group("story") as Story
+	lofi = story.lofi
+	_check(not is_instance_valid(t) and story.boss.gate.here(lofi.global_position) and Growth.level == Judge.LEVEL and not paused, "the mammoth: straight into its canyon")
+	for i in 600:
+		await physics_frame
+		if story.boss.scene != null:
+			break
+	_check(story.boss.scene != null, "first the hunters fight it")
+	for i in 60 * 20:
+		await physics_frame
+		if story.boss.fighting:
+			break
+	_check(known["first"] and not known["whole"] and few < 90 and unpacked.call() <= few + 14, "with a few of its pictures the scene can play (%d of %d, %d when it was over)" % [few, known["pages"].size() + known["shadow_pages"].size(), unpacked.call()])
+	_check(story.boss.fighting and story.boss._tips != null and story.boss._tips._on and SurvivalTips.rows().size() == 6, "then it is his, and he is told the buttons, those of the lent abilities too")
+	lofi._invuln = 0.0
+	lofi.invincible = false
+	lofi.hp = 1
+	story.boss.who._cool = 99.0
+	lofi.take_hit(50, story.boss.who.global_position, Vector2.LEFT)
+	_check(lofi.state == Lofi.State.DEAD, "it beats him")
+	for i in 60 * 12:
+		await physics_frame
+		if i > 60 and not story.busy:
+			break
+	_check(lofi.state != Lofi.State.DEAD and lofi.global_position.distance_to(story.boss.gate.back) < 60.0 and Progress.met.has("mammoth"), "he wakes in front of the canyon, one press from the next try")
+	_check(not FileAccess.file_exists(mine), "still nothing of it in his own file")
+	# and the story as everybody begins it
+	t = TitleScreen.back_to_menu(self)
+	for i in 600:
+		if not t.coming:
+			break
+		await process_frame
+	await _idle(4)
+	page = PauseMenu.trading as JudgePage
+	_check(page != null and page.items()[page.focus]["do"] == "canyon", "after the mammoth it points to the canyon")
+	page.focus = 4
+	page.activate()
+	await _idle(4)
+	_check(Growth.level == 1 and Progress.owned.is_empty() and Growth.learned == 0 and Progress.file == mine and not SaveLink.off, "the story begins at level 1 with nothing bought, and it is his own game")
+	Judge.on = false
+	Judge.last = ""
+	BossFight.blind = false
+	for n in root.get_children():
+		if n is TitleScreen or n is PictureStory:
+			n.queue_free()
+	if current_scene:
+		current_scene.queue_free()
+	await _idle(3)
+	SurvivalTips.file = SurvivalTips.FILE
+	Progress.forget()
+	Growth.reset()
+	paused = false
+
+
 ## In a survival run the Game page offers a new run, and the way out.
 func _test_run_menu() -> void:
 	print("The menu in a survival run")
@@ -6475,6 +6619,108 @@ func _test_mammoth() -> void:
 	m = _story().boss.who
 	_check(m != null and m.state == Mammoth.S.DEAD and m.global_position.distance_to(Vector2(22900, -4700)) < 2.0 and not m.is_in_group("enemies"), "go on with that game and it lies where it fell")
 	BossFight.blind = false
+	Progress.forget()
+
+
+## What lies about in the canyon never holds him up (29 Dec: he got stuck on a broken tusk that looks like a log): straight up or down against the log, a tusk, the cold fire
+## or the ribs he slides off, a click behind them takes him round, and nothing is drawn over him that he stands in front of.
+func _test_canyon_things() -> void:
+	print("What lies about in the canyon")
+	await _setup()
+	Progress.forget()
+	var surv := load("res://scenes/survival/Survival.tscn").instantiate() as Survival
+	surv.set_physics_process(false)                       # no waves
+	_world.add_child(surv)
+	var lofi := surv.lofi
+	for i in 200:
+		await physics_frame
+		if surv.lit:
+			break
+	lofi.resting = false
+	lofi.invincible = true
+	var hung := []
+	var tries := 0
+	# straight up from below and straight down from above, along the whole width of the thing: [name, from x, to x, y below, y above]
+	for t: Array in [["log", 22700, 22864, -5300, -5530], ["left tusk", 21820, 21970, -5000, -5250], ["cold fire", 23760, 23940, -3810, -4060], ["right ribs", 24250, 24450, -4500, -4830], ["hide", 23520, 23750, -5230, -5520]]:
+		for i in 5:
+			var x := lerpf(t[1], t[2], i / 4.0)
+			if t[0] == "cold fire" and absf(x - 23850.0) < 24.0 or t[0] == "right ribs" and absf(x - 24350.0) < 24.0:
+				continue                                          # (dead on the one corner that points at him he may stop)
+			for up in [true, false]:
+				tries += 1
+				lofi.global_position = Vector2(x, t[3] if up else t[4])
+				lofi.velocity = Vector2.ZERO
+				await _frames(3)
+				Input.action_press("move_up" if up else "move_down")
+				var past := false
+				for f in 110:
+					await physics_frame
+					past = lofi.global_position.y < float(t[4]) + 20.0 if up else lofi.global_position.y > float(t[3]) - 20.0
+					if past:
+						break
+				_release_all()
+				if not past:
+					hung.append("%s, %s at %s" % [t[0], "up" if up else "down", lofi.global_position.round()])
+	_check(hung.is_empty(), "straight up or down against the log, the tusk, the fire, the ribs and the hide: he slides off or walks through (%d tries, held up: %s)" % [tries, hung])
+	# in front of a thing he is drawn in front of it
+	var wrong := []
+	var props := {}
+	for p: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/arena.json")) as Dictionary)["props"]:
+		props[p["name"]] = float(p["sort_y"])
+	for t: Array in [["arena_tusk_11_a", 22690, 22885], ["arena_tusk_12_a", 21815, 21995], ["arena_cold_fire_a", 23745, 23820], ["arena_cold_fire_b", 23835, 23955], ["arena_ribs_01_e", 22335, 22435]]:
+		for i in 5:
+			var x := lerpf(t[1], t[2], i / 4.0)
+			for from_below in [true, false]:
+				var y := float(props[t[0]]) + (110.0 if from_below else -110.0)
+				var feet := y + (-200.0 if from_below else 200.0) * lofi._room(Vector2(x, y), Vector2(0, -200.0 if from_below else 200.0))
+				if (feet < props[t[0]] + 1.0) if from_below else (feet > props[t[0]] + 30.0):      # (behind a flat thing his feet may cover its upper edge a little)
+					wrong.append("%s %s it at (%d, %d)" % [t[0], "in front of" if from_below else "behind", x, feet])
+	_check(wrong.is_empty(), "nothing is drawn over him that he stands in front of (wrong: %s)" % [wrong])
+	# the mouse
+	var click := func(from: Vector2, to: Vector2, held: bool, most: int) -> void:
+		_release_all()
+		lofi.fake_cursor = Vector2.INF
+		lofi.global_position = from
+		await _frames(20)
+		lofi.fake_cursor = to
+		Input.action_press("move_mouse")
+		await _frames(2)
+		if not held:
+			Input.action_release("move_mouse")
+		for f in most:
+			if held:
+				lofi.fake_cursor = lofi.global_position + to - from
+			await physics_frame
+	lofi.mouse_enabled = true
+	var short := []
+	for c: Array in [[Vector2(22780, -5280), Vector2(22780, -5540)], [Vector2(22780, -5550), Vector2(22780, -5280)], [Vector2(21900, -5250), Vector2(21900, -4980)], [Vector2(23850, -4070), Vector2(23850, -3800)], [Vector2(24180, -4640), Vector2(24540, -4680)]]:
+		await click.call(c[0], c[1], false, 260)
+		if lofi.global_position.distance_to(c[1]) > 60.0:
+			short.append("%s to %s ends at %s" % [c[0], c[1], lofi.global_position.round()])
+	_check(short.is_empty(), "a click behind a thing: he goes round it and on to the spot (%s)" % ("5 of 5" if short.is_empty() else ", ".join(short)))
+	await click.call(Vector2(22780, -5280), Vector2(22780, -5540), true, 100)
+	_check(lofi.global_position.y < -5450.0, "the button held: round it as well (%s)" % lofi.global_position.round())
+	await click.call(Vector2(22720, -3800), Vector2(22720, -3500), true, 100)
+	var there := lofi.global_position
+	await _frames(120)
+	_check(lofi.global_position.distance_to(there) < 4.0 and not lofi._round.is_finite(), "held against the rocks at the edge he just stands there (%s)" % lofi.global_position.round())
+	_release_all()
+	lofi.fake_cursor = Vector2.INF
+	lofi.global_position = Vector2(22700, -4500)
+	Input.action_press("move_right")
+	await _frames(50)
+	_release_all()
+	var spot := lofi.global_position + Vector2(-400, 0)
+	lofi.fake_cursor = spot
+	Input.action_press("move_mouse")
+	await _frames(2)
+	_release_all()
+	await _frames(150)
+	_check(lofi.global_position.distance_to(spot) < 40.0, "a click behind him while he runs isn't forgotten over the sharp turn (%d px short)" % lofi.global_position.distance_to(spot))
+	lofi.fake_cursor = Vector2.INF
+	# both bays are open now as far as the painted ground goes
+	var spots := _flood(lofi.get_world_2d().direct_space_state, surv.start, 16.0)
+	_check(spots.has(Vector2(22096, -5488)) and spots.has(Vector2(24512, -4560)), "he can go behind the big ribs up to the rock, and all the way round the other ones")
 	Progress.forget()
 
 

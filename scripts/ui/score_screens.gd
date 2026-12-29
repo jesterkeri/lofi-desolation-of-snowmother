@@ -3,8 +3,8 @@ extends CanvasLayer
 ## The end of a survival run, the sign-in list and the leaderboard. They look like the game menu
 ## (PauseMenu): the screen behind dimmed evenly, a title with a thin rule and a list on the left with the chosen
 ## row on the kit's slanted plate, the details on the right, button hints at the bottom. All HUD kit and Crimson Pro.
-##   ScoreScreens.open_board(get_tree()) the leaderboard from anywhere (a menu, the title screen); guests can read it. It has two tabs: the canyon's scores, which are on
-##                                           Sui, and the hunt's times, which are on our server. open_board(tree, "hunt") opens on that one
+##   ScoreScreens.open_board(get_tree()) the leaderboard from anywhere (a menu, the title screen); guests can read it. It has two tabs, both on Sui: the canyon's scores and
+##                                           the hunt's times. open_board(tree, "hunt") opens on that one
 ##   ScoreScreens.open_sign_in(get_tree()) the sign-in list, or who is signed in; account_word() names it in a menu
 ##   show_run(result) the end of a run (GameHud does this)
 ## The game is paused while they show. Nothing here ever waits for the network: every row works while an answer is due.
@@ -16,6 +16,7 @@ signal closed
 const ROW := Rect2(63, 0, 500, 36)                 ## a list row (x, width, height); taller on phones
 const NEEDS_CLICK_LINK := "Your browser won't copy the link for a controller. Click anywhere or press Enter."
 const NEEDS_CLICK := "Your browser won't open the Google window for a controller. Click anywhere or press Enter."
+const NEEDS_CLICK_PROOF := "Your browser won't open a page for a controller. Click anywhere or press Enter."
 const FACE_NAMES := ["Lofi", "Mother", "Elder", "Little one", "Lanky", "Toddler", "Big one", "Hide-scraper", "Wood-carrier", "Club yeti",
 	"Scout", "Frost-touched", "Shaman", "Ullr", "Dire wolf"]    ## the order of art/ui/faces/faces.png (web/tools/make_faces.py)
 const FACE_BACK := Color8(52, 66, 88)               ## behind them (make_faces.py, BACK)
@@ -29,15 +30,20 @@ var view := "":                                    ## "" (hidden), "over", "sign
 			_corner(to == "board")
 		view = to
 var run := {}                                      ## the run on the card: {"score", "waves", "wave", "kills", "time_ms"}
-var rank := -1                                     ## -1 = not sent, 0 = sent but the board did not change
+var rank := -1                                     ## his place on the leaderboard: -1 = not sent, 0 = sent, but it keeps only the best hundred
+var best := false                                  ## this run is his best there
+var lost := ""                                     ## why this run can't go on it at all (SuiLink.words)
+var number := 0                                    ## its number on Sui, 0 = Sui doesn't have all of it (yet)
+var proof := ""                                    ## where it is on Sui: the proof page shows it. "" = nowhere, there was no connection when it began
 var busy := ""                                     ## what we are waiting for, in words
 var note := ""                                     ## the last thing that went wrong, in words
 var focus := 0
-var entries: Array[Dictionary] = []
+var entries: Array[Dictionary] = []                ## the canyon's leaderboard
+var own_entry := {}                                ## the player's own row there, however far down it is
 var board_state := ""                              ## "loading", "ready" or an error in words
 var which := "canyon"                              ## the tab of the board: "canyon" or "hunt"
-var hunts: Array[Dictionary] = []                  ## the hunt's ranking
-var own_hunt := {}                                 ## the player's own row there, however far down it is
+var hunts: Array[Dictionary] = []                  ## the hunt's
+var own_hunt := {}
 var hunts_state := ""
 var _and_back := false                             ## another page only wants a sign-in from us: then this one closes again
 var _trail: Array[String] = []                     ## the views Back returns to, the last one first
@@ -65,12 +71,18 @@ var _back: ColorRect
 var _canvas: Control
 
 
-static func open_board(tree: SceneTree, tab := "canyon") -> ScoreScreens:
+## run_to_prove: somebody has pressed for the proof of this run (HuntPage), with a finger or a controller. A browser opens a page only when the finger is lifted, or for a click or a key.
+static func open_board(tree: SceneTree, tab := "canyon", run_to_prove := "") -> ScoreScreens:
 	var s := ScoreScreens.new()
 	s.which = tab
 	tree.root.add_child(s)
 	s.closed.connect(s.queue_free)
 	s.show_board()
+	if run_to_prove != "":
+		s.proof = run_to_prove
+		s.focus = maxi(s.rows().find_custom(func(r: Dictionary) -> bool: return r["do"] == "proof"), 0)
+		s._at_click = s._show_proof
+		s.note = NEEDS_CLICK_PROOF if InputDevice.scheme() == "pad" else ""
 	return s
 
 
@@ -132,6 +144,9 @@ func _process(delta: float) -> void:
 		_canvas.queue_redraw()
 		if not typing:
 			_walk(MenuSteps.held(delta))                 # the stick, and what is held down
+		_look -= delta
+		if view == "over" and _look <= 0.0:
+			_look_at_the_run()
 	elif _waiting:
 		_look -= delta
 		if _look <= 0.0:
@@ -146,13 +161,34 @@ func _process(delta: float) -> void:
 func show_run(result: Dictionary) -> void:
 	run = result
 	rank = -1
+	best = false
+	lost = ""
+	number = 0
+	proof = ""
 	note = ""
 	busy = ""
 	_run_no += 1
 	_trail.clear()
 	_go("over")
+	_look_at_the_run()
 	if SuiLink.address() != "" and not SuiLink.known():
 		SuiLink.profile()                              # so the card can offer him one
+
+
+## Has Sui heard of all of it by now? Or can it never be ranked, because there was no connection when it began?
+func _look_at_the_run() -> void:
+	_look = 0.5
+	if not SuiLink.available() or number > 0 and rank >= 0:
+		return
+	var is_ := SuiLink.run_state()
+	number = is_["number"] if is_["closed"] else 0
+	var at: String = is_["id"] if is_["lost"] == "" else ""       # (known since the run began, so its line is there from the first moment)
+	if rank < 0 and busy == "" and is_["lost"] != lost or at != proof:
+		var on := str(rows()[clampi(focus, 0, rows().size() - 1)]["do"])
+		if rank < 0 and busy == "":
+			lost = is_["lost"]
+		proof = at
+		focus = maxi(rows().find_custom(func(row: Dictionary) -> bool: return row["do"] == on), 0)      # (a row may have come or gone, and the chosen one stays the chosen one)
 
 
 func show_board() -> void:
@@ -330,12 +366,14 @@ func rows() -> Array[Dictionary]:
 		"over":
 			out.append({"name": "Try again", "do": "retry"})
 			if SuiLink.available():
-				if rank < 0 and int(run.get("score", 0)) > 0:
+				if rank < 0 and lost == "" and int(run.get("score", 0)) > 0:
 					if SuiLink.address() != "":
 						out.append({"name": "Put it on the leaderboard", "do": "send"})
 					else:
 						out.append({"name": "Sign in to put this score on the leaderboard", "do": "sign_in"})
 				out.append({"name": "See the leaderboard", "do": "board"})
+				if proof != "":
+					out.append({"name": "See the proof on Sui", "do": "proof"})
 				if SuiLink.address() != "":
 					var new: bool = SuiLink.known() and SuiLink.me["name"] == ""
 					out.append({"name": "Choose your name and picture" if new else "Your profile", "do": "profile"})
@@ -347,8 +385,10 @@ func rows() -> Array[Dictionary]:
 				out.append({"name": "Take it", "do": "take"})
 			out.append({"name": "Main menu", "do": "leave"})
 		"board":
-			if SuiLink.available() and (SuiLink.ranked_as() if which == "hunt" else SuiLink.address()) == "":
-				out.append({"name": "Sign in to take part", "do": "sign_in"})
+			if SuiLink.available():
+				if SuiLink.address() == "":
+					out.append({"name": "Sign in to take part", "do": "sign_in"})
+				out.append({"name": "See the proof on Sui", "do": "proof"})
 		"sign_in":
 			if SuiLink.address() != "" and busy == "":
 				out.append({"name": "Your profile", "do": "profile"})
@@ -379,7 +419,7 @@ func rows() -> Array[Dictionary]:
 ## `by_pad`: a controller button. Browsers never open a window for one, only for a click, a tap or a key.
 func activate(by_pad := false) -> void:
 	var list := rows()
-	if focus < 0 or focus >= list.size() or _t < HOLD and view == "over" and rank < 0 and busy == "" and note == "":
+	if focus < 0 or focus >= list.size() or _t < HOLD and (view == "over" and rank < 0 and busy == "" and note == "" or view == "board" and list[focus]["do"] == "proof"):
 		return
 	var what := str(list[focus]["do"])
 	if (busy == "" or what in ["retry", "board"]) and not what in ["take", "leave"]:       # (those two have a sound of their own)
@@ -432,6 +472,18 @@ func activate(by_pad := false) -> void:
 		_sign_in(what.trim_prefix("wallet:"), list[focus]["google"])
 	elif what == "wallet_app":
 		SuiLink.show_wallet_app()
+	elif what == "proof" and by_pad:
+		_at_click = _show_proof
+		note = NEEDS_CLICK_PROOF
+	elif what == "proof":
+		_show_proof()
+
+
+## After a run that run, on the leaderboard everybody's.
+func _show_proof() -> void:
+	note = ""
+	_at_click = Callable()
+	SuiLink.show_proof(proof if proof != "" and (view == "over" or _trail.is_empty()) else which)
 
 
 func _sign_in(id: String, google: bool) -> void:
@@ -546,7 +598,7 @@ static func _page_covers() -> bool:
 
 static var _challenge_shown := false
 var _waiting := false
-var _look := 0.0
+var _look := 0.0                                   ## seconds until it looks again: at the page's "Press any key", and at the run on Sui
 
 
 ## Straight into survival, the way the main menu does it.
@@ -668,15 +720,17 @@ func _send() -> void:
 	var mine := _run_no
 	note = ""
 	busy = "Sending your run"
-	var answer := await SuiLink.submit(run)
+	var answer := await SuiLink.rank_run(true)
 	if not is_inside_tree() or mine != _run_no:
 		return
 	busy = ""
 	if answer["ok"]:
 		rank = answer["data"]["rank"]
+		best = answer["data"]["best"]
 		focus = 0
 	else:
 		note = SuiLink.words(answer["error"])
+	_look_at_the_run()
 
 
 ## What the open tab shows.
@@ -689,7 +743,7 @@ func _fetch() -> void:
 
 func _fetch_hunts() -> void:
 	hunts_state = "loading"
-	var answer := await SuiLink.fetch_hunt()
+	var answer := await SuiLink.board("hunt")
 	if not is_inside_tree():
 		return
 	if answer["ok"]:
@@ -706,6 +760,10 @@ func _turn_to(tab: String) -> void:
 		return
 	which = tab
 	focus = 0
+	note = ""
+	_at_click = Callable()
+	if _trail.is_empty():
+		proof = ""                                     # (that was a run of the other kind)
 	Sound.menu("ui_move")
 	if not (hunts_state if tab == "hunt" else board_state) in ["ready", "loading"]:
 		_fetch()
@@ -713,11 +771,12 @@ func _turn_to(tab: String) -> void:
 
 func _fetch_board() -> void:
 	board_state = "loading"
-	var answer := await SuiLink.board()
+	var answer := await SuiLink.board("canyon")
 	if not is_inside_tree():
 		return
 	if answer["ok"]:
 		entries = answer["data"]["entries"]
+		own_entry = answer["data"]["you"]
 		board_state = "ready"
 	else:
 		board_state = SuiLink.words(answer["error"])
@@ -890,7 +949,10 @@ func _draw_run(x: float, top: float) -> void:
 		var left := to_beat - int(run.get("score", 0))
 		_text(Vector2(x, top + 198), versus(left, _whose(to_beat)), 19,
 			PauseMenu.GOLD if left < 0 else Color(PauseMenu.CREAM, 0.9))
-	_draw_status(x, top + (240 if to_beat > 0 else 206))
+	var y := top + (240 if to_beat > 0 else 206)
+	y += _draw_status(x, y)
+	if number > 0 and busy == "":
+		_text(Vector2(x, y + 8), HuntPage.on_sui(number), 16, Color(PauseMenu.CREAM, 0.6))
 
 
 ## How a run did against a friend's score, with `left` points missing.
@@ -1007,30 +1069,35 @@ func _face(r: Rect2, face: int, light := 1.0, yeti := "") -> void:
 	_canvas.draw_texture_rect_region(_tex["faces"], r, Rect2((face % 4) * size, (face / 4) * size, size, size), Color(light, light, light))
 
 
-## Under the details: what we are waiting for, what went wrong, or the place he took.
-func _draw_status(x: float, y: float) -> void:
+## Under the details: what we are waiting for, what went wrong, or the place he took. Returns how high it is.
+func _draw_status(x: float, y: float) -> float:
 	if busy != "":
-		_words(Vector2(x, y), busy + ".".repeat(1 + int(_t * 2.0) % 3), 400)
-	elif note != "":
-		_words(Vector2(x, y), note, 400)
-	elif view == "over" and rank > 0:
-		_words(Vector2(x, y), "You are number %d on the leaderboard." % rank, 400, PauseMenu.GOLD)
-	elif view == "over" and rank == 0:
-		_words(Vector2(x, y), "Sent. The board didn't change: it keeps your best run, and the top %d players." % SuiLink.ON_BOARD, 400)
-	elif view == "over" and SuiLink.available() and SuiLink.address() != "":
-		_words(Vector2(x, y), _who(), 400, Color(PauseMenu.CREAM, 0.75))
+		return _words(Vector2(x, y), busy + ".".repeat(1 + int(_t * 2.0) % 3), 400)
+	if note != "":
+		return _words(Vector2(x, y), note, 400)
+	if view != "over":
+		return 0.0
+	if rank > 0:
+		return _words(Vector2(x, y), ("You are number %d on the leaderboard." if best else "Your best run is number %d on the leaderboard.") % rank, 400, PauseMenu.GOLD)
+	if rank == 0:
+		return _words(Vector2(x, y), "The leaderboard keeps the %d best. This one was not enough yet." % SuiLink.PLACES, 400)
+	if lost != "" and SuiLink.available() and int(run.get("score", 0)) > 0:
+		return _words(Vector2(x, y), SuiLink.words(lost), 400, Color(PauseMenu.CREAM, 0.75))
+	if SuiLink.address() != "":
+		return _words(Vector2(x, y), _who(), 400, Color(PauseMenu.CREAM, 0.75))
+	return 0.0
 
 
 ## Two columns of ten, so the rows stay big enough to read on a phone.
 func _draw_board(s: Vector2) -> void:
 	var step := 40.0
 	var top := maxf(roundf((s.y - 130.0 - step * 10.0) * 0.5) - 24.0, 20.0)
-	_text(Vector2(75, top + 35), "Community leaderboard", 32)
+	_text(Vector2(75, top + 35), "Leaderboard on Sui", 32)
 	_draw_tabs(Vector2(s.x - 75.0, top + 26))
 	var hunt := which == "hunt"
-	var under := "Survival in the canyon. One best run for each player. Scores come from the players' own browsers, so they are not checked."
+	var under := "Survival in the canyon: the most points win. Sui times every run while it is played and adds up its points, so everyone can check them."
 	if hunt:
-		under = "The hunt. One best hunt for each player. Our server keeps the time too, so none of them is longer than it really was."
+		under = "The hunt: whoever holds out the longest wins. Sui's own clock runs along with every hunt, so everyone can check the times."
 	_text(Vector2(75, top + 66), under, 17, Color(PauseMenu.CREAM, 0.75))
 	_canvas.draw_line(Vector2(75, top + 80), Vector2(s.x - 75, top + 80), Color(PauseMenu.CREAM, 0.22), 1.0)
 	_draw_board_button(s)
@@ -1049,8 +1116,7 @@ func _draw_board(s: Vector2) -> void:
 		var x := 75.0 + col * (w + gap)
 		_right(x + w - 116, top + 104, "Wave", 16, dim)      # where he fell, as on the "You died" card
 		_right(x + w - 16, top + 104, "Time" if hunt else "Score", 16, dim)
-		if hunt:
-			_right(x + w - 168, top + 104, "Level", 16, dim)  # Lofi's
+		_right(x + w - 168, top + 104, "Level", 16, dim)      # Lofi's: some come up through the story, others with the judges' link
 		for i in 10:
 			var k := col * 10 + i
 			if k >= list.size():
@@ -1069,12 +1135,11 @@ func _draw_board(s: Vector2) -> void:
 			_text(Vector2(x + 96, y), player, 20, ink)
 			var more: String = "You" if e["you"] else (e["short"] if e["name"] != "" else "")   # names can be taken twice, addresses can't
 			var from := x + 96 + _width(player, 20) + 12
-			if not hunt or from + _width(more, 20 if e["you"] else 15) < x + w - 198:       # (a long name leaves no room beside the level)
+			if from + _width(more, 20 if e["you"] else 15) < x + w - 198:       # (a long name leaves no room beside the level)
 				_text(Vector2(from, y), more, 20 if e["you"] else 15, ink if e["you"] else dim)
 			_right(x + w - 116, y, commas(e["wave"]), 20, ink)
 			_right(x + w - 16, y, Hunt.clock(e["ms"] / 1000.0) if hunt else commas(e["score"]), 20, ink)
-			if hunt:
-				_right(x + w - 168, y, str(e["level"]), 20, ink)
+			_right(x + w - 168, y, str(e["level"]), 20, ink)
 
 
 ## The two tabs, at the right end of the title's line: the open one on the plate, as in the game menu, and the keys that change it on both sides.
@@ -1106,25 +1171,30 @@ func _tag(x: float, y: float, key: String) -> float:
 	return x - w
 
 
-## Bottom left of the board: sign in, or who is signed in. (No Sign out here: a habitual Enter would do it.)
+## Bottom left of the board: sign in, and under it the way to the proof; beside them who is signed in. (No Sign out here: a habitual Enter would do it.)
 func _draw_board_button(s: Vector2) -> void:
-	var about := _who() if SuiLink.address() != "" else ""
-	if which == "hunt" and hunts_state == "ready" and not own_hunt.is_empty() and not hunts.any(func(e: Dictionary) -> bool: return e["you"]):      # not among those above
-		about = "%sYou are number %d with %s." % [about + ". " if about != "" else "", own_hunt["rank"], Hunt.clock(own_hunt["ms"] / 1000.0)]
-	if about != "":
-		_text(Vector2(75, s.y - 42.0), about, 18, Color(PauseMenu.CREAM, 0.75))
 	var list := rows()
-	if list.is_empty():
-		return
-	focus = 0
-	var words := str(list[0]["name"])
-	var h := 46.0 if _touch() else 36.0
-	var r := Rect2(63, s.y - 48.0 - h * 0.5, _width(words, 21) + 74.0, h)
-	_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
-	_plate(r, Color.WHITE)
-	_canvas.draw_texture_rect(_tex["bullet"], Rect2(r.position.x + 18, r.get_center().y - 4.5, 9, 9), false)
-	_text(Vector2(r.position.x + 38, r.get_center().y + 7), words, 21, PauseMenu.GOLD)
-	_hits.append({"r": r.grow(6), "do": "row:0"})
+	focus = clampi(focus, 0, maxi(list.size() - 1, 0))
+	var h := 44.0 if _touch() else 36.0
+	var x := 75.0
+	for i in list.size():
+		var words := str(list[i]["name"])
+		var r := Rect2(63, s.y - 48.0 - h * 0.5 - (list.size() - 1 - i) * (h + 7.0), _width(words, 21) + 74.0, h)
+		if i == focus:
+			_plate(r.grow(2), Color(PauseMenu.GOLD, 0.95))
+			_plate(r, Color.WHITE)
+			_canvas.draw_texture_rect(_tex["bullet"], Rect2(r.position.x + 18, r.get_center().y - 4.5, 9, 9), false)
+		_text(Vector2(r.position.x + 38, r.get_center().y + 7), words, 21, PauseMenu.GOLD if i == focus else Color(PauseMenu.CREAM, 0.9))
+		_hits.append({"r": r.grow(3), "do": "row:%d" % i})
+		x = maxf(x, r.end.x + 24.0)
+	var about := note if note != "" else (_who() if SuiLink.address() != "" else "")
+	var own := own_hunt if which == "hunt" else own_entry
+	if note == "" and int(own.get("rank", 0)) > SuiLink.ON_BOARD:      # not among those above
+		about += ". You are number %d with %s." % [own["rank"], Hunt.clock(own["ms"] / 1000.0) if which == "hunt" else commas(own["score"])]
+	if about != "":
+		var w := s.x - x - 250.0
+		var high := _font.get_multiline_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, w, 18, 2).y
+		_canvas.draw_multiline_string(_font, Vector2(x, s.y - 48.0 - high * 0.5 + 17.0), about, HORIZONTAL_ALIGNMENT_LEFT, w, 18, 2, Color(PauseMenu.CREAM, 0.75))
 
 
 func _draw_hints(s: Vector2) -> void:

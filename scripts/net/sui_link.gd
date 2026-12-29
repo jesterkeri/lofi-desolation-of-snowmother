@@ -1,15 +1,15 @@
 class_name SuiLink
 extends RefCounted
-## The game's side of sign-in and the leaderboard. The work is done by web/sui_bridge.js, which puts `LofiSui` on the
+## The game's side of sign-in and the leaderboards. The work is done by web/sui_bridge.js, which puts `LofiSui` on the
 ## page; this asks it things and checks every answer (names and numbers from outside are not to be trusted).
 ##   if SuiLink.available()... false = no bridge on the page: sign-in off, everything else plays
-##   var answer := await SuiLink.submit(run) {"ok": true, "data": {...}} or {"ok": false, "error": "offline"}
+##   var answer := await SuiLink.board("canyon") {"ok": true, "data": {...}} or {"ok": false, "error": "offline"}
 ##   SuiLink.words(answer["error"]) what to tell the player
-##   SuiLink.hunt_begins(), send_hunt(run), fetch_hunt() the hunt's own ranking, which is on our server and not on the chain
+##   SuiLink.run_begins(), run_wave(), rank_run() a run of survival is written to Sui while it is played (RunNews does the first two)
 ## Outside the browser (editor, tests) a stand-in answers (PretendSui). In a web build there is never a stand-in.
 
-const ON_BOARD := 20
-const HUNTS_KEPT := 500                            ## places in the hunt's ranking (web/lib/hunts.js); its first ON_BOARD are shown
+const ON_BOARD := 20                               ## rows that are shown
+const PLACES := 100                                ## players on each leaderboard (PLACES in move/sources/runs.move)
 const NAME_MIN := 3                                ## as in web/lib/profiles.js, which has the last word
 const NAME_MAX := 16
 const FACES := 15                                  ## the pictures in art/ui/faces/faces.png
@@ -20,7 +20,7 @@ static var me := {}                                ## the signed-in player's pro
 static var _yetis := {}                            ## what yetis() has found, and for whom: {"of", "keys", "frozen", "more"}
 
 static var _js: JavaScriptObject
-static var _looked := false                        ## the page was asked once; its scripts load before the game
+static var _next_look := 0                         ## when the page is asked again: its Sui part loads beside the game, and on a bad connection it may come later
 static var _pretend: PretendSui
 static var _app := ""                              ## wallet_app(), once the page was asked
 static var _open: Array[Reply] = []                ## asked and not answered; JavaScript's callback must be kept that long
@@ -63,8 +63,8 @@ static func pretend() -> PretendSui:
 
 
 static func _page() -> JavaScriptObject:
-	if not _looked:
-		_looked = true
+	if _js == null and Time.get_ticks_msec() >= _next_look:
+		_next_look = Time.get_ticks_msec() + 1000
 		_js = on_page("LofiSui")
 	return _js
 
@@ -249,112 +249,92 @@ static func ask_name(now: String) -> Variant:
 	return JavaScriptBridge.eval("prompt('Your player name (%d to %d letters)', %s)" % [NAME_MIN, NAME_MAX, JSON.stringify(now)], true)
 
 
-## `run` is Survival.result(): {"score", "waves" (cleared), "kills", "time_ms"}. The answer's data: {"rank"}, 0 = the
-## board did not change.
-static func submit(run: Dictionary) -> Dictionary:
-	var a := await _ask(120.0, func(r: Reply) -> void:
-		if _page():
-			_js.submitScore(int(run["score"]), int(run["waves"]), int(run["kills"]), int(run["time_ms"]), r.callback)
-		else:
-			_pretend.submit(run, r.from_page))
-	if a["ok"]:
-		a["data"] = {"rank": clampi(_whole(a["data"].get("rank")), 0, ON_BOARD)}
-	return a
+# --- a run of survival, and the two leaderboards (both on Sui: move/sources/runs.move) --------------------------------------
 
-
-## The board, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "face", "yeti" ("" = none), "you",
-## "score", "wave"}]}. "wave" is the one he fell in: the chain keeps the waves CLEARED, and he always falls in the next.
-static func board() -> Dictionary:
-	var a := await _ask(20.0, func(r: Reply) -> void:
-		if _page():
-			_js.readLeaderboard(r.callback)
-		else:
-			_pretend.read(r.from_page))
-	if not a["ok"]:
-		return a
-	var raw: Variant = a["data"].get("entries")
-	if not raw is Array:
-		return {"ok": false, "error": "failed"}
-	var out: Array[Dictionary] = []
-	for e: Variant in (raw as Array).slice(0, ON_BOARD):
-		if e is Dictionary:
-			var short := _plain(e.get("short", ""), 24)
-			out.append({"rank": out.size() + 1, "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "face": _face(e.get("face"), short), "yeti": _yeti(e.get("yeti")), "you": e.get("you") == true,
-				"score": _whole(e.get("score")), "wave": _whole(e.get("waves")) + 1})
-	return {"ok": true, "data": {"entries": out}}
-
-
-# --- the hunt's ranking: on our own server (web/lib/hunts.js) -------------------------------------------------------------
-
-## A hunt begins. The server notes when, so that nobody can send one that is longer than it really was, and the page keeps that note. Nothing waits
-## for this. Without a connection just now this hunt can't be ranked, and nothing else happens.
-static func hunt_begins() -> void:
+## Survival begins ("canyon" or "hunt"), with a Lofi of this level: Sui opens a run. Nothing waits for this.
+static func run_begins(mode: String, level: int) -> void:
 	if _page():
-		_js.huntBegins()
+		_js.runBegins(mode, level)
 	elif pretend():
-		_pretend.hunt_begins()
+		_pretend.run_begins(mode, level)
 
 
-## `run` is Hunt.result(): {"time_ms", "kills", "level"}. The answer's data: {"rank", "best", "entries", "you"}: the player's place with their best hunt
-## (0 = not among the best 500), whether this one is their best, and the ranking as fetch_hunt gives it. The same hunt may be sent again, it counts once.
-## `pressed`: the player has just asked for this. A wallet that has to sign for them once is only opened then. Otherwise the error is "prove": tell them,
-## and send it again when they press.
-static func send_hunt(run: Dictionary, pressed := false) -> Dictionary:
-	var a := await _ask(120.0, func(r: Reply) -> void:
+## A wave is over: how many of each kind have fallen in it (RunNews.KINDS), how many of them to the slam, and the run's clock. over = Lofi fell in it.
+static func run_wave(fallen: Array[int], slams: int, ms: int, over: bool) -> void:
+	if _page():
+		_js.runWave(JSON.stringify(fallen), slams, ms, over)
+	elif pretend():
+		_pretend.run_wave(fallen.duplicate(), slams, ms, over)
+
+
+## What Sui knows of the last run: {"number" (0 = not opened yet), "id" (where it is on Sui, "" = not opened yet), "waves" (what the game has told), "told" (what Sui knows of it), "closed",
+## "lost"}. lost = an error: this run can't be ranked any more.
+static func run_state() -> Dictionary:
+	var said: Variant = JSON.parse_string(str(_js.runState())) if _page() else (_pretend.run_state() if pretend() else null)
+	if not said is Dictionary:
+		return {"number": 0, "id": "", "waves": 0, "told": 0, "closed": false, "lost": "off"}
+	return {"number": _whole(said.get("number")), "id": _id(said.get("id")), "waves": _whole(said.get("waves")), "told": _whole(said.get("told")), "closed": said.get("closed") is bool and said["closed"],
+		"lost": _plain(said.get("lost", ""), 40)}
+
+
+## The last run is over and wants its place. The answer's data: {"rank", "best"}: the player's place with their best run (0 = not among the best 100), and whether this one is their best.
+## Nothing is sent for one that isn't. The same run may be sent again. `pressed`: the player has just asked for this. A wallet has to sign, and it is only opened then: otherwise the error
+## is "prove". Tell them, and send it again when they press. With Google they notice nothing.
+static func rank_run(pressed := false) -> Dictionary:
+	var a := await _ask(150.0, func(r: Reply) -> void:
 		if _page():
-			_js.sendHunt(int(run["time_ms"]), int(run["kills"]), int(run["level"]), pressed, r.callback)
+			_js.rankRun(pressed, r.callback)
 		else:
-			_pretend.send_hunt(run, pressed, r.from_page))
+			_pretend.rank_run(pressed, r.from_page))
 	if a["ok"]:
-		var said: Dictionary = a["data"]
-		a["data"] = _hunts(said)
-		a["data"]["rank"] = clampi(_whole(said.get("rank")), 0, HUNTS_KEPT)
-		a["data"]["best"] = said.get("best") is bool and said["best"]
+		a["data"] = {"rank": clampi(_whole(a["data"].get("rank")), 0, PLACES), "best": a["data"].get("best") is bool and a["data"]["best"]}
 	return a
 
 
-## The ranking, for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "address", "face", "yeti", "you", "ms", "wave", "kills",
-## "level"}], "you"}: the first 20, and the player's own row however far down it is, {} when they have none. The same time is the same place.
-static func fetch_hunt() -> Dictionary:
+## A leaderboard, "canyon" or "hunt", for guests too. The answer's data: {"entries": [{"rank", "name" ("" = no profile), "short", "address", "face", "yeti" ("" = none), "you", "score",
+## "wave" (the one he fell in), "kills", "ms", "level", "run" (its ID on Sui)}], "you"}: the first 20, and the player's own row however far down it is, {} when they have none.
+static func board(which := "canyon") -> Dictionary:
 	var a := await _ask(20.0, func(r: Reply) -> void:
 		if _page():
-			_js.readHunts(r.callback)
+			_js.readBoard(which, r.callback)
 		else:
-			_pretend.read_hunts(r.from_page))
+			_pretend.read_board(which, r.from_page))
 	if a["ok"]:
 		if not a["data"].get("entries") is Array:
 			return {"ok": false, "error": "failed"}
-		a["data"] = _hunts(a["data"])
+		a["data"] = _rows(a["data"])
 	return a
 
 
-## Whose place a hunt would get, "" = nobody's: they have to sign in first. A sign-in runs out after a day or two, but a browser in which they have signed
-## for their saved game goes on knowing them (SaveLink), and there send_hunt works without signing in again.
-static func ranked_as() -> String:
-	if address() != "":
-		return address()
-	var copies := SaveLink.page()
-	var owner := str(copies.whose()) if copies else ""
-	return owner if owner.begins_with("0x") else ""
-
-
-static func _hunts(said: Dictionary) -> Dictionary:
+static func _rows(said: Dictionary) -> Dictionary:
 	var out: Array[Dictionary] = []
-	var raw: Variant = said.get("entries")
-	if raw is Array:
-		for e: Variant in (raw as Array).slice(0, ON_BOARD):
-			if e is Dictionary:
-				var row := _hunt(e)
-				row["rank"] = clampi(row["rank"], out.back()["rank"] if out else 1, out.size() + 1)
-				out.append(row)
-	return {"entries": out, "you": _hunt(said["you"]) if said.get("you") is Dictionary else {}}
+	for e: Variant in (said["entries"] as Array).slice(0, ON_BOARD):
+		if e is Dictionary:
+			out.append(_row(e))
+			out.back()["rank"] = out.size()
+	return {"entries": out, "you": _row(said["you"]) if said.get("you") is Dictionary else {}}
 
 
-static func _hunt(e: Dictionary) -> Dictionary:
+static func _row(e: Dictionary) -> Dictionary:
 	var short := _plain(e.get("short", ""), 24)
-	return {"rank": clampi(_whole(e.get("rank")), 1, HUNTS_KEPT), "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "address": _plain(e.get("address", ""), 66),
-		"face": _face(e.get("face"), short), "yeti": _yeti(e.get("yeti")), "you": e.get("you") is bool and e["you"], "ms": _whole(e.get("ms")), "wave": maxi(_whole(e.get("wave")), 1), "kills": _whole(e.get("kills")),
-		"level": clampi(_whole(e.get("level")), 1, Growth.TOP)}
+	return {"rank": clampi(_whole(e.get("rank")), 1, PLACES), "name": _plain(e.get("name", ""), NAME_MAX), "short": short, "address": _plain(e.get("address", ""), 66),
+		"face": _face(e.get("face"), short), "yeti": _yeti(e.get("yeti")), "you": e.get("you") is bool and e["you"], "score": _whole(e.get("score")), "wave": maxi(_whole(e.get("wave")), 1),
+		"kills": _whole(e.get("kills")), "ms": _whole(e.get("ms")), "level": clampi(_whole(e.get("level")), 1, Growth.TOP), "run": _plain(e.get("run", ""), 66)}
+
+
+## An object's address on Sui, or "".
+static func _id(v: Variant) -> String:
+	var t := str(v)
+	return t if t.length() == 66 and t.begins_with("0x") and Array(t.substr(2).split("")).all(func(c: String) -> bool: return c in "0123456789abcdef") else ""
+
+
+## Opens the page on which everybody can look at the runs behind a leaderboard (web/public/proof.html), beside the game: `which` = "canyon", "hunt" or one run's ID. Browsers only do
+## that right after a click, a tap or a key.
+static func show_proof(which: String) -> void:
+	if pretend() != null:
+		_pretend.proof_shown.append(which)
+	elif _page():
+		JavaScriptBridge.eval("window.open('proof.html#%s', '_blank')" % which, true)
 
 
 ## Asks, and waits for the answer or for `seconds`, whichever comes first.
@@ -422,16 +402,16 @@ static func words(error: String) -> String:
 			return "Sui doesn't answer right now, so we can't look for Mystic Yetis. Try again in a minute."
 		"wallet_cannot_sign":
 			return "This wallet can't sign for you here. Try another one, or Google."
-		"impossible_run", "run_refused", "bad_run", "bad_ticket", "used_ticket":
+		"run_refused", "bad_run", "bad_ticket":
 			return "The leaderboard did not accept this run."
 		"sign_in":
-			return "Sign in to put your hunt on the leaderboard."
+			return "Sign in to put your run on the leaderboard."
 		"prove":
-			return "Your wallet has to sign once, so that we know the hunt is yours. It costs nothing."
+			return "Your wallet has to sign that this run is yours. It costs nothing."
 		"no_ticket":
-			return "There was no connection when this hunt began, so it can't go on the leaderboard. The next one can."
+			return "There was no connection when this run began, so it can't go on the leaderboard. The next one can."
 		"old_ticket":
-			return "This hunt began too long ago for the leaderboard."
+			return "This run began too long ago for the leaderboard."
 		"expired":
 			return "That took too long. Try again."
 		"no_answer":

@@ -1,11 +1,18 @@
-# Sign-in and the leaderboard, web side
+# Sign-in, runs on Sui and the leaderboards: the web side
 
 The Sui part of the game that is not Godot. The contract is in `../move`. This folder is meant to be the Vercel project's root folder.
 
 | File | What it is |
 |---|---|
-| `sui_bridge.js` | Puts `window.LofiSui` on the page: wallets, Google sign-in, submit a run, read the board |
-| `api/sponsor.js`, `api/execute.js` | The two server functions that let us pay a player's gas |
+| `sui_bridge.js` | Puts `window.LofiSui` on the page: wallets, Google sign-in, telling Sui of a run while it is played, claiming it, reading the leaderboards |
+| `api/run.js`, `lib/runs.js` | A run of survival on Sui: opened, told wave by wave, ended, and taken off a leaderboard (password). The rules, without any package |
+| `api/sponsor.js`, `api/execute.js` | The two server functions with which a player claims a run, and we pay the gas |
+| `lib/chain.js` | What the server does on Sui, as the contract's `referee`: writes the runs, and says who may claim one |
+| `lib/ids.js` | Where everything is on Sui. Public. The server, the page and `proof.html` read the same file |
+| `lib/run_types.js` | The shapes of `../move/sources/runs.move`, for reading them |
+| `public/proof.html`, `proof.js`, `proof.css` | The page on which everybody can look at the runs. It asks Sui's public index and not our server |
+| `lib/check_run.js` | What that page works out again in the visitor's browser |
+| `tools/make_proof_art.py` | Cuts its pictures out of the game's own |
 | `api/profile.js`, `lib/profiles.js` | The players' names and pictures: read, save (signed by the player), take away (password) |
 | `lib/profile_text.js` | The text a player signs for that. The page and the server both build it from here |
 | `lib/verify.js` | Asks a Sui node whether that signature is real |
@@ -13,21 +20,22 @@ The Sui part of the game that is not Godot. The contract is in `../move`. This f
 | `lib/yeti_picture.js` | Makes that small round picture out of the big one. Only this needs the package `sharp` |
 | `api/save.js`, `lib/saves.js` | The players' saved games: a guest's under a random number in a cookie, a profile's under its address |
 | `lib/save_text.js` | The text a player signs once in a browser, so that the saved game goes with the profile |
-| `api/save/hunt.js`, `lib/hunts.js` | The hunt's ranking: the ticket when one begins, the end, the list. On our own server, not on the chain |
 | `../tools/web/index.save.js` | The page's part of that: which copy of a saved game counts. It belongs to the game's export and works without a server too |
 | `session.js` | Is a remembered Google sign-in still good? |
 | `tools/make_faces.py` | Cuts `art/ui/faces/faces.png` from the game's character sheets |
-| `lib/call.js` | The one call we pay for: `submit_score` on our board |
-| `lib/server.js` | The rules of those two: caps, checks, "missing setting = no sponsoring" |
+| `lib/server.js` | What all functions share: settings ("missing = nothing is written or paid"), caps, the counter store |
 | `public/privacy.html` | What the game keeps about a player. Google wants it. Change it when that changes |
 | `public/auth.html` | The empty page Google's window comes back to |
 | `api/play.js`, `api/stats.js`, `lib/players.js` | Counting players and runs, guests too |
 | `public/play_count.js` | The part of that on the page: a random number per browser, nothing else |
-| `public/challenge.js` | "Beat my score": makes and reads the link a player sends to a friend. Survival opens after the story, and a friend who hasn't finished it is told so. `/?survival=open` opens it at once and is remembered in that browser: for reviewers |
+| `public/challenge.js` | "Beat my score": makes and reads the link a player sends to a friend. Survival opens after the story, and a friend who hasn't finished it is told so |
+| `/?judge` (also `/judge`, and `/?survival=open` from before) | Not a file but the judges' link: the game's loader (`tools/web/index.loader.js`) says what there is to see and fetches the mammoth first, and `scripts/story/judge.gd` lends a level 15 Lofi and opens the page with every part of the game. Survival then stays open in that browser |
 | `public/numbers.html` | The page with the numbers, behind a password |
 | `tests/*.test.js` | The rules, each shown refusing the bad case |
 | `tests/local_server.js` | The site on this computer, at http://localhost:3000, with counters in memory |
 | `tests/fake_chain.js` | A pretend Sui with kiosks and yetis in them, for the tests and for that local server |
+| `tests/fake_sui.js`, `seed_runs.js` | A pretend Sui with the hall and some runs in it: the contract's rules once more, in JavaScript |
+| `tests/on_chain.mjs`, `station.js` | The real contract and this server on a real Sui network that runs on this computer. By hand, not part of `npm test` |
 | `tests/signin.html`, `signin.js` | The real sign-in without a survival run first. Local only |
 | `tests/slush.html`, `slush_page.js` | Shows the contract to a wallet, to flag it for review. Local only |
 | `tests/pretend_page.js` | A stand-in wallet for that local server only. Never copy it into `public/` |
@@ -36,9 +44,17 @@ In the game: `scripts/net/save_link.gd` (hands the saved game to the page and ta
 
 ## What has been run, and what has not
 
-Last changed on 27 December 2026. Times are Lagos time (UTC+1).
+Last changed on 29 December 2026. Times are Lagos time (UTC+1).
 
-**On the live site, https://lofi-snowmother.vercel.app:**
+**Runs on Sui, on the live site since 29 December, 22:18:**
+- **Every file** is the one that was built and tested, byte for byte. The engine comes packed (`Content-Encoding: br`), and `/judge` leads to the judges' link.
+- **The referee, through Enoki's sponsor:** a run opened, two waves told, a made-up wave refused because its time was ahead of Sui's clock, the run closed, the same message a second time without harm, and a claim made ready for signing. A request from another website is refused.
+- **Whole runs as a guest,** from the judges' link in hidden Chrome: in the canyon until he fell in wave 5 (3,850 points on the card, on Sui and on the proof page), a longer one until wave 13 (30,850 points, [run 8](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8)), and a hunt until wave 4 (1:37). Sui heard of every wave a moment after it was over, and the proof page says yes to all of it.
+- **The judges' link** by keys, as a phone, and in Safari's engine as an iPhone: the mammoth, the canyon, the hunt, the map, the leaderboard. First visits from Lagos: ready after 17 seconds on a computer, 21 on a phone, 25 in Safari's engine, and up to 45 with three browsers loading at once.
+- **Found there and mended here:** a hunt told Sui Lofi's level before he had it, so such a run says "level 1". And the card after a run had no way to its own proof.
+- **Not yet:** a run claimed by a signed-in player on the live site.
+
+**On the live site before that, https://lofi-snowmother.vercel.app:**
 - **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
 - **A profile saved with Google:** "Jester", read back by everyone.
 - **Counting:** the server logs count players and runs.
@@ -52,17 +68,18 @@ Last changed on 27 December 2026. Times are Lagos time (UTC+1).
 - **27 Dec, 20:27, phones:** held upright it asks to be turned, on the loading screen and in the menu, and lets go as soon as it is. "Sui wallet" in the sign-in list opens the note with the link into Slush's app, in Chrome and in Safari's engine. The yeti lookup, the first yeti picture and both leaderboards as before. No console messages. Not yet: the real Slush app, and a real iPhone.
 
 **On this computer:**
-- `npm test`: 149 pass (server, players, player count, packages, session, profiles, challenge, saved games, the hunt's ranking, Mystic Yetis). `tests/test_sui.gd`: 260 pass. `sui move test`: 28 pass.
-- The hunt's ranking, 25 Dec: from the ticket to a place in it, in hidden Chrome with the whole site, its security policy and a real signature (`tests/test_wallet.js`), and with the connection cut in between. The same from a small exported game that only uses `SuiLink`. Vercel's own build, without deploying anything, makes `/api/save` and `/api/save/hunt` side by side.
+- `npm test`: 144 pass (server, runs on Sui, checking a run again, the page while somebody plays, players, player count, packages, session, profiles, challenge, saved games, Mystic Yetis). `tests/test_sui.gd`: 287 pass. `sui move test`: 75 pass.
+- **Runs on Sui, 29 Dec,** on a real Sui network on this computer (`tests/on_chain.mjs`): the package published as it is on testnet, upgraded, the hall made, runs in the canyon and hunts opened, told and claimed with real signatures, made-up waves refused each for its own reason, a place taken off. Then the whole site against it in a real browser (`node tools/save_probe.mjs runs`), with the security policy, a wallet that signs, and the connection cut in between.
+- **The judges' link, 29 Dec,** on the finished site with its security policy, in Chrome by keys, by controller alone and as a phone, and in Safari's engine (`node tools/web_probe.mjs judge`): the mammoth begins two to five seconds after it is chosen, survival, the whole map, the story and the leaderboard follow, and nothing of it gets into a player's saved game. The first and the second visit, the opening as an iPhone, the boss on the usual way, a phone's thumbs, a saved game over the update from the version before, and Google's window were played again with the new loader.
 - Mystic Yetis, 27 Dec: 36 real holders looked up through this code, 34 of them complete; the other two belong to one collector with more than 80 kiosks, who still gets 93 yetis. Choosing one, with a real signature and the site's own security policy, and seen by a second visitor (`node tools/save_probe.mjs yeti`). The picture tool also ran on Linux, and Vercel's own build packs it into `/api/yeti`.
 - **In Safari's engine, 27 Dec** (Playwright's WebKit, `tools/safari.mjs`; any check of `web_probe.mjs` and `save_probe.mjs` with `--safari`), as an iPhone, an iPad and a Mac: the first tap, menus by touch, keys and controller, signing in, taking a yeti with a real signature, both leaderboards, talks, running and striking with two thumbs, the canyon's first wave, the mammoth's scene and fight, and a saved game after the tab was closed, the browser killed and everything forgotten. That engine has no sound here and says nothing about a phone's memory.
 - The exported game with the stand-in wallet: a profile made and saved with mouse and keyboard, as a phone (the browser's own name box) and with a pretend controller.
 - The remembered sign-in with Enoki's real code and made-up data: comes back after a refresh, is cleared when it has run out or on signing out.
 - A real testnet node accepts a profile signed with an ordinary key and refuses a changed text and another address.
 
-**Contract, published 23 Dec:** package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, board `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49` (first version 1). First score: 100 points from a Slush wallet, on localhost, paid by that wallet (`8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`).
+**Contract:** first version published on 23 Dec (package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, the first leaderboard `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49`; its first score came from a Slush wallet, `8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`). Second version, with `runs` in it: package `0x382fb10a89e91daf5e52c834318eb267a347ba9d7b4057e5fa91069686aec3e9`, hall `0x9358eec4690f03f9cede268f2bfafe886babb336f9c60699ee4c0845aae4f8f9`.
 
-**NOT run:** a hunt sent to the live site by a signed-in player, another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
+**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
 
 ## Saved games
 
@@ -74,27 +91,40 @@ Since 25 December 2026. Three copies: the game's own file in the browser's datab
 - **Taking a game back for a player** who writes to us: `game-before:p<address without 0x>` in the store holds the one they gave up.
 - **Tests:** `tests/saves.test.js` (the rules here), `tests/page_save.test.js` (the page against these rules, with several devices, lost connections and random play), and in real browsers `node tools/save_probe.mjs update|restart|forget|devices|offline` from the game's folder.
 
-## The hunt's ranking
+## Runs on Sui
 
-Since 25 December 2026. How long a player has held out in the hunt. It is on our own server and not on the chain, so there is no transaction and no gas. Each player has one place with their best hunt. The best 500 are kept and the first 20 are shown. Everybody can read it.
+Since 29 December 2026. Both kinds of survival, the canyon and the hunt, are written to Sui while they are played, and both leaderboards are there too. Before that the canyon's scores were sent at the end and believed if they were possible, and the hunt's ranking lay on our own server.
 
-| Request to `/api/save/hunt` | Answer |
+**What happens in a run:**
+
+1. Survival begins, and the page asks `/api/run` for a run. The server opens one on Sui: an object of its own, with Sui's clock as its first second.
+2. After every wave the page says who has fallen. The server passes it on, and the contract adds up the points itself. In the hunt a wave is 25 seconds.
+3. Lofi falls. The page says so, and the run is over on Sui.
+4. A player who wants the place signs that the run is theirs (`/api/sponsor`, `/api/execute`). With Google they notice nothing, a wallet asks them. A run that isn't their best is not signed for at all.
+
+Guests' runs are written down as well, because they may sign in at the end. Nobody's name or address is in a run before that.
+
+| Request | Answer |
 |---|---|
-| `POST { begin: true }` | `{ ticket }` |
-| `PUT { ticket, ms, kills, level }` | `{ rank, best, entries, you }`: the player's place with their best hunt (0 = not among the best 500), and whether this one is their best |
-| `GET` | `{ entries, you }`: rows of `{ rank, address, name, face, ms, wave, kills, level }`. `you` is the row of whoever asks, however far down it is, or null |
-| `DELETE { address }`, with the password of `numbers.html` | `{}` |
+| `POST /api/run { mode, level }` | `{ ticket, run, number, openedAt }` |
+| `PUT /api/run { ticket, first, waves: [{ fallen, slams, ms }], over }` | `{ told, over, score, kills }`: what Sui knows now. `first` = the number of the first of these waves |
+| `POST /api/sponsor { ticket, address }` | `{ bytes, digest }`: the one `claim` for this player to sign |
+| `POST /api/execute { digest, signature }` | `{ digest }` |
+| `DELETE /api/run { address, mode }`, with the password of `numbers.html` | `{}`: that player's run is off the leaderboard. Everybody can see on Sui that it happened. They can put another one there |
+| `GET /api/run` | `{ referee, key }`: the address that writes the runs, and its public key |
 
-- **The ticket:** it says when the hunt began, by our clock, and it is sealed with the store's own token, so there is no new setting in Vercel. No hunt can be longer than the time that has passed since then (2 seconds are let go, because two clocks are never quite the same). A ticket is good for one hunt and for seven hours. The numbers are still what the player's browser says, but whoever makes up half an hour has to wait half an hour first.
-- **Whose hunt it is:** the cookie of the saved games says so. That is why the address lies under `/api/save`. Only a player who has signed once has a place. Somebody who has signed in but not for the saved game in this browser does that on the way: with Google they notice nothing, and a wallet only opens when they have just pressed something. Until then the game gets the error `prove`. A sign-in that has run out is no problem, the cookie goes on for 400 days.
-- **What is refused:** `sign_in` (a guest), `bad_ticket`, `old_ticket`, `used_ticket`, `bad_run` (no whole numbers), `impossible_run` (longer than it can be, over 6 hours, under a second, more beaten enemies than the hunt can send, a level that doesn't exist), `slow_down`, `daily_limit`. The wave isn't sent: the server works it out from the time.
-- **The numbers of the game** that these rules need stand at the top of `lib/hunts.js`. `tests/hunt.test.js` reads them in `scripts/modes/hunt.gd` and fails when somebody changes only one side.
-- **A bad connection:** without one at the beginning the page asks for the ticket twice more in the next seconds. If it never comes, that hunt has no place (`no_ticket`). If it came late, the page waits as long before it sends the hunt. The same hunt may be sent again: it counts once, and the answer is the same.
-- **Limits:** from one network 60 hunts a minute, 2,000 a day and 60 looks at the ranking a minute. One player: 60 hunts a day.
-- **What it costs:** a ticket no store command, a hunt 18 (19 from further down than 20), a look at the ranking 6 for a guest and 7 or 8 for a player with a place.
-- **Taking one off:** on `numbers.html`, with the player's full address. `/api/save/hunt` in a browser shows the addresses. They can send another hunt afterwards.
-- **In the store:** `hunt:board` (address and ms), `hunt:of:<address>` (what belongs to that hunt, and when it was; 400 days after the last hunt it is gone, and the place with it) and `hunt-ticket:<number>` for seven hours. Names and pictures come from the profiles, so a name that is taken away is gone here too.
-- **Tests:** `tests/hunt.test.js` (the rules), `tests/page_hunt.test.js` (the page against these rules: Google, wallets, a bad connection), and in a real browser `node tools/save_probe.mjs hunt` from the game's folder, with the site that `make_site.js` has made.
+- **Who writes:** only the `referee`, an address whose key is made from the store's token (`refereeOf` in `lib/chain.js`), so there is no new secret in Vercel. The hall on Sui knows its public half. If the store's token ever changes, the hall needs the new one: `runs::set_referee`, with the `AdminCap`.
+- **Who may claim:** whoever holds the ticket has played the run. The ticket is the run's ID, sealed by us, and only that page has it. For the claim the referee signs "this run belongs to" that player, and the contract checks that signature and the player's own.
+- **What Sui refuses:** more or stronger enemies than a wave brings, a mammoth before its time, a wave that was cleared faster than anyone can, a time that is ahead of Sui's clock, a wave twice, a wave left out, anything after the end, a run that is claimed twice. The reason stands in our log (`refused`), by the name it has in the contract.
+- **The numbers of the game** that this needs (points, how strong a wave is, how long one lasts) are in the hall on Sui, in `rules`, and every run keeps the ones it began with. `tests/test_sui.gd` compares them with the game. **Whoever changes the waves or the points has to change them on Sui too**, before the new build goes online: `runs::set_rules`, with the `AdminCap`.
+- **The least times** are half of what the fastest robot needs with the strongest Lofi (`tests/wave_times.gd`: 2.7 seconds for one wolf, 13.4 for fourteen enemies).
+- **A bad connection:** the game never waits. Waves pile up and go out together later. The same waves may be sent again, Sui has them once. A run that couldn't be opened in the first ten seconds or so can't be ranked, and says so.
+- **What nobody can prove:** that a person played. A program could tell of a run that never was. But it has to do that live, wave after wave, while Sui's clock is running, and it can't send a score, because nothing takes one.
+- **Limits:** from one network 12 runs a minute and 400 a day, 150 messages a minute, 6 claims a minute. One player: 40 claims a day. Everybody together: 2,000 runs and 1,000 claims a day.
+- **What it costs in the store** (counted in the code): a run 7 commands to open, 3 for every message, 22 to claim. The gas is paid by Enoki, on testnet for nothing.
+- **Tests:** `tests/runs.test.js` (the rules), `tests/page_runs.test.js` (the page against them: Google, wallets, a bad line), `tests/check_run.test.js` (the proof page's checks, with runs somebody has tampered with), and by hand `tests/on_chain.mjs`.
+
+**The proof page** is `/proof.html`, and `/proof.html#<the run's ID>` for one run. It gets the hall, the run and its transactions from Sui's public index (`graphql.testnet.sui.io`), and only the names from us. `lib/check_run.js` then works the run out again in the visitor's browser. While a run goes on, the page looks again every three seconds and adds each new wave. As long as a leaderboard is empty it shows the latest runs.
 
 ## Mystic Yetis as pictures
 
@@ -119,36 +149,32 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 ## Setting it up
 
 1. Four accounts, in this order. Everything here was free on testnet in December 2026, except the Redis store.
-   - **Sui:** publish the contract from `../move` with `sui client publish` on testnet. Note the package ID, the ID of the shared `Leaderboard` object and the version it was shared at. The address that publishes gets the `UpgradeCap` and the `AdminCap`, so keep its recovery phrase. Delete or change `Published.toml` first, because it holds our IDs.
+   - **Sui:** publish the contract from `../move` with `sui client publish` on testnet. Note the package ID. The address that publishes gets the `UpgradeCap` and the `AdminCap`, so keep its recovery phrase. Delete or change `Published.toml` first, because it holds our IDs. The hall comes last, in step 4, because it has to know the server's key.
    - **Google Cloud:** an OAuth client of the type "Web application", audience External. JavaScript origins: your site and `http://localhost:3000`. Redirect addresses: the same two with `/auth.html`. No scopes. The client secret is not used. Keep the client ID for good: players' addresses are made from it. Then publish the app, which needs a homepage and a privacy page.
-   - **Enoki:** an app with that Google client ID and the same two origins. A public key with zkLogin for testnet. A private key with sponsored transactions for testnet, and in its settings switch off "Request allowed addresses" and "Request allowed Move call targets". Under Sponsored Transactions allow exactly `<package ID>::leaderboard::submit_score`.
+   - **Enoki:** an app with that Google client ID and the same two origins. A public key with zkLogin for testnet. A private key with sponsored transactions for testnet, and in its settings switch off "Request allowed addresses" and "Request allowed Move call targets". Under Sponsored Transactions allow exactly these five, with the ID of the newest version of the package: `<package ID>::runs::open`, `::runs::mark`, `::runs::close`, `::runs::claim` and `::runs::remove`.
    - **Vercel:** a project for the site, with an Upstash Redis store connected to it.
-2. Fill in `CONFIG` at the top of `sui_bridge.js`. Those five values are public.
+2. Fill in `CONFIG` at the top of `sui_bridge.js` and the package in `lib/ids.js`. All of it is public.
 3. The server functions read these from Vercel's settings. If one is missing or malformed they refuse everything.
 
 | Name | Type in Vercel | Value |
 |---|---|---|
 | `ENOKI_PRIVATE_KEY` | **Secret** | from the Enoki Portal, pasted straight into Vercel |
-| `SUI_NETWORK` | Config | `testnet` |
-| `LOFI_PACKAGE_ID` | Config | from publishing, full length |
-| `LOFI_BOARD_ID` | Config | from publishing, full length |
-| `LOFI_BOARD_INITIAL_VERSION` | Config | the version the board was shared at |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | set by the Upstash Redis integration | the counters |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | set by the Upstash Redis integration | the counters. The referee's key and all tickets are made from the token |
 | `LOFI_STATS_PASSWORD` | **Secret** | for `numbers.html`, 12 letters or more, your choice |
 
-4. `npm ci --ignore-scripts`, `npm run build`, `npm test`. Commit `package-lock.json`.
+4. Make the hall. `GET /api/run` on the deployed site (a preview is enough) says the referee's public key. Then `sui client call --package <package> --module runs --function create_hall --args <AdminCap> 0x<key>`, and put the hall's ID and the version it was shared at into `lib/ids.js`. Then `npm ci --ignore-scripts`, `npm run build`, `npm test`. Commit `package-lock.json`.
 5. `node make_site.js ../build/web ../build/site_sui` puts the whole site in one folder: the exported game in `public/`, our two page scripts written into its `index.html`, the functions, and `vercel.json` with the security policy. It leaves folders alone that it did not make, and stops if a secret or a stand-in file would get in. It deploys nothing.
-6. Check it at http://localhost:3000 with `node tests/local_server.js ../build/site_sui site`. This serves it with the same headers, but without `/api/sponsor` and `/api/execute`.
+6. Check it at http://localhost:3000 with `node tests/local_server.js ../build/site_sui site`. This serves it with the same headers, and a stand-in for Sui.
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 28 Dec 2026, 06:50 (`index.pck` `1cbc3fbf763685f0`), the story told straight: in the opening and in the chief's talk Lofi wants the gem to save the village only, while Ullr wants the whole world to stay frozen
+Live now: the build of 29 December, 22:18, `index.pck` 49231533368a8c3c. The code here is one step further (223cdfbc14534664): it has the two things mended that are named [above](#what-has-been-run-and-what-has-not).
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 
 ## Calling it from Godot
 
-Use `SuiLink`, not the page directly: `var answer := await SuiLink.submit(run)`. To open the leaderboard from a menu: `ScoreScreens.open_board(get_tree())`.
+Use `SuiLink`, not the page directly: `var answer := await SuiLink.board("canyon")`. A run is told with `RunNews` (`scripts/modes/run_news.gd`). To open the leaderboard from a menu: `ScoreScreens.open_board(get_tree())`.
 
 The page's names are `signIn` and `signOut`, not `connect` and `disconnect`: every Godot object already has functions with those two names, so the page's would never be called.
 
@@ -158,27 +184,25 @@ The page's names are `signIn` and `signOut`, not `connect` and `disconnect`: eve
 | `address()` | the address straight away, `""` for a guest |
 | `signIn(id, callback)` | `{address, short, wallet}` |
 | `signOut(callback)` | `{}` |
-| `submitScore(score, wavesCleared, kills, timeMs, callback)` | `{digest, rank}` |
-| `readLeaderboard(callback)` | `{entries: [...]}` with `name`, `face` and `yeti` (the key to its picture, `""` = none), works for guests. `waves` = cleared; the game shows the wave he fell in, one more |
+| `runBegins(mode, level)` | nothing: the page has a run opened by itself, and nobody waits for it. `mode` = `canyon` or `hunt` |
+| `runWave(fallen, slams, ms, over)` | nothing. `fallen` = JSON text, how many of each kind, in the order of `KINDS` in `lib/run_types.js`. `over` = Lofi fell in this wave |
+| `runState()` | JSON text straight away: `{number, id, waves, told, closed, lost}`. `id` = where the run is on Sui, for `proof.html#<id>`. `lost` = why this run can't be ranked, `""` = it can |
+| `rankRun(pressed, callback)` | `{rank, best, run, number}`: the last run takes its place. `pressed` = the player has just asked for this, so a wallet may open. Without a better run nothing is signed |
+| `readBoard(mode, callback)` | `{entries, you}`, works for guests: rows with `rank`, `name`, `face`, `yeti`, `address`, `short`, `you`, `score`, `wave`, `kills`, `ms`, `level`, `run`. `you` = the player's own row, however far down |
 | `myProfile(callback)` | `{name, face, yeti}`, name `""` when there is none yet. No `yeti` = none chosen |
 | `saveProfile(name, face, yeti, callback)` | the same, as saved. `yeti` here is its number, 0 = none |
 | `myYetis(callback)` | `{yetis: [{n, key}], frozen, more}`: the Mystic Yetis in the player's wallet |
 | `yetiPicture(key, callback)` | `{picture}`: a WebP as base64. Three tries, because the first time it can take a while |
 | `keepGame(callback)` | `{}`: the saved game goes with this profile from now on. A wallet asks the player, Google doesn't |
-| `huntBegins()` | nothing: the page gets a ticket by itself, and nobody waits for it |
-| `sendHunt(ms, kills, level, pressed, callback)` | `{rank, best, entries, you}`. `pressed` = the player has just asked for this, so a wallet may open |
-| `readHunts(callback)` | `{entries, you}`, works for guests. As the server's, and each row has `short` and `you` as well |
 
-Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `impossible_run`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`, `not_your_yeti`, `yeti_frozen`, `yeti_unknown`, and for the hunt `sign_in`, `prove`, `no_ticket`, `old_ticket`. Anything else: "That didn't work, try again."
-
-The time counts from the first 1.2 s wait, which the contract's fastest times count too, but not while the drawings are still loading.
+Errors worth their own words on screen: `cancelled`, `popup_blocked`, `not_signed_in`, `offline`, `slow_down`, `daily_limit`, `game_daily_limit`, `run_refused`, `expired`, `bad_name`, `name_refused`, `profile_limit`, `wallet_cannot_sign`, `not_your_yeti`, `yeti_frozen`, `yeti_unknown`, `sign_in`, `prove` (a wallet has to sign), `no_ticket` (Sui never heard of this run), `old_ticket`. Anything else: "That didn't work, try again."
 
 ## Things to know
 
-- **Made-up scores are possible.** The numbers come from the player's browser. The contract only refuses impossible runs. If someone fills the board with made-up ones, the holder of the `AdminCap` (the address that publishes) can take them off with `remove_entry`. Nobody can write or change a score for someone else.
+- **Nobody can send a score.** Sui adds it up from the waves, and times them. What is left is a program that pretends to play, live ([Runs on Sui](#runs-on-sui)). If one gets onto a leaderboard, `numbers.html` takes it off.
 - **The count began anew on 24 Dec 2026, 17:15** (`BOOK` in `lib/players.js`). What was counted before that were test browsers. Those counts are still in the store, under the old names, and nothing reads them. The tests in `tools/web_probe.mjs` never tell the counter.
-- **The counters cost money, within limits.** Upstash store `lofi-counters`, $0.20 per 100,000 commands. Measured: starting to play costs 13 commands, a survival run 16, a sent score 22, a refused request about 3. `COMMANDS_PER_MONTH` in `lib/server.js` stops everything at 1,000,000 a month ($2); Upstash itself stops at $20. At the limit counting AND submitting stop until the next month, and the game goes on.
-- **Names are not on the chain.** The contract has no room for them, so they are in the same store for 400 days after the last change. Two players can take the same name, so the board shows the short address beside it. A few insults and names like "Admin" are refused; the rest can be taken off on `numbers.html`, and that player can't set a name again. Showing the board costs about 5 commands, saving a profile about 12 (counted in the code, not measured).
+- **The counters cost money, within limits.** Upstash store `lofi-counters`, $0.20 per 100,000 commands. Measured: starting to play costs 13 commands, counting a survival run 16, a refused request about 3; the run on Sui comes on top (above). `COMMANDS_PER_MONTH` in `lib/server.js` stops everything at 1,000,000 a month ($2); Upstash itself stops at $20. At the limit counting and new runs on Sui stop until the next month, and the game goes on.
+- **Names are not on the chain.** They are in the same store for 400 days after the last change. Two players can take the same name, so the board shows the short address beside it. A few insults and names like "Admin" are refused; the rest can be taken off on `numbers.html`, and that player can't set a name again. Showing the board costs about 5 commands, saving a profile about 12 (counted in the code, not measured).
 - **Saved games use the same store.** One game sent costs 11 commands, a visit 6, somebody's first visit nothing. An hour of play is about 150, so the month's limit would be reached at roughly 6,000 hours. Then no more games are sent until the next month, and the copies in the browsers go on.
 - **Controllers can't open Google's window.** Browsers only open one after a click, a tap or a key. The game says so and opens it at the next click or Enter.
 - **Unique players** means browsers, not people, and is right to about 1%.
@@ -188,6 +212,6 @@ The time counts from the first 1.2 s wait, which the contract's fastest times co
 - **Mystic Yetis:** the lookup is tried with real holders, choosing one is only tried with the stand-in wallet. What is missing is somebody who holds one and picks it on the live site.
 - **iPhones:** Google's window and the wallet's app are not tried on a real one yet. In Safari's engine, and by its rule about windows, the window opens by touch, key and mouse, comes back and is closed by the game (`node tools/web_probe.mjs window --safari --iphone`).
 - **Slush's app:** the link opens the game inside it, by Slush's own description. Whether the app turns with the phone, and how the game plays in there, nobody has seen yet.
-- **Content Security Policy:** made by `make_site.js`, checked in Chromium on localhost: the game, survival and the board work, an injected script and an outside address are blocked. It has to allow `unsafe-eval`, because the game itself uses `JavaScriptBridge.eval`. The Google window works with it on the live site.
+- **Content Security Policy:** made by `make_site.js`, checked in Chromium on localhost: the game, survival and the board work, an injected script and an outside address are blocked. It has to allow `unsafe-eval`, because the game itself uses `JavaScriptBridge.eval`. The Google window works with it on the live site. It also names Sui's public index, for `proof.html`.
 - **SuiNS names** are not shown yet, only short addresses.
 - **A Google sign-in is remembered** after a refresh until it runs out, after a day or two. Wallets have to be connected again.

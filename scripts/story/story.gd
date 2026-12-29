@@ -646,7 +646,10 @@ func _wake(dark: CanvasLayer, wait: float) -> void:
 		e.calm()
 	Shuffle.deal(self, false)
 	var fire: SaveFire = fires.get(Progress.last_fire)
-	lofi.revive(fire.stand if fire else _start)
+	var at := fire.stand if fire else _start
+	if Judge.stop == "mammoth" and boss and boss.gate:      # whoever has only come for the fight wakes in front of the canyon
+		at = boss.gate.back
+	lofi.revive(at)
 	lofi.fill_flasks()
 	if boss and boss.gate:
 		boss.gate.gone()

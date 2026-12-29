@@ -5,6 +5,8 @@ extends Node2D
 ## cleft leads back. Built by Story from "boss" in data/story/level1.json: "land" (the arena's own data, like data/levels/pass.json), "gate" (at: the
 ## cleft in the open land, back: where he stands when he comes out again, in: where he stands inside, way: which way he looks there).
 
+signal gone_in                                  ## the picture is dark, and he stands inside
+
 const FETCH := 9000.0                           ## from here on the arena's pictures are fetched, like the boss's own (BossFight)
 const PACK := "arena"
 
@@ -157,7 +159,8 @@ func enter() -> void:
 	await _through(inside, way, func() -> void:
 		for e in story.encounters:                    # whoever hunted him stays outside
 			e.calm()
-		boss.let_in())
+		boss.let_in()
+		gone_in.emit())
 
 
 func leave() -> void:

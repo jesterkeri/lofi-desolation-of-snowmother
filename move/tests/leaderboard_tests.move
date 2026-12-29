@@ -388,3 +388,19 @@ fun refuses_a_board_of_another_version() {
     board.submit_score(100, 0, 1, HOUR_MS, &clock, scenario.ctx());
     abort
 }
+
+/// The game has moved on to `runs`: nobody can send this board anything any more, and it can still be read.
+#[test, expected_failure(abort_code = leaderboard::EWrongVersion)]
+fun a_retired_board_takes_no_more_scores() {
+    let (mut scenario, clock) = start();
+    submit_easy(&mut scenario, &clock, @0x1, 300);
+    scenario.next_tx(PUBLISHER);
+    let cap = scenario.take_from_sender<AdminCap>();
+    let mut board = scenario.take_shared<Leaderboard>();
+    cap.retire(&mut board);
+    ts::return_shared(board);
+    scenario.return_to_sender(cap);
+    assert_eq!(scores(&mut scenario), vector[300]);
+    submit_easy(&mut scenario, &clock, @0x2, 400);
+    abort
+}

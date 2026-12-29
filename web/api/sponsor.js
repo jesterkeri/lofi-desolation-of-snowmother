@@ -1,14 +1,15 @@
-// POST /api/sponsor: builds the one call we pay for and gives it to the player to sign. The rules are in lib/server.js.
+// POST /api/sponsor: a player takes a survival run that is over. Builds the one call they sign, and Enoki pays for it. The rules are in lib/runs.js.
 import { EnokiClient } from '@mysten/enoki/client';
 
-import { buildCall } from '../lib/call.js';
-import { sponsor } from '../lib/server.js';
+import { chain, refusal } from '../lib/chain.js';
+import { claimRun } from '../lib/runs.js';
 
 export function POST(request) {
-	return sponsor(request, {
+	return claimRun(request, {
 		env: process.env,
 		fetch,
-		buildCall,
+		chain,
+		why: refusal,
 		enoki: (config) => new EnokiClient({ apiKey: config.enokiKey }),
 	});
 }

@@ -16,10 +16,6 @@ const id = (byte) => `0x${byte.repeat(32)}`;
 const ENV = {
 	KV_REST_API_URL: 'https://store.test',
 	KV_REST_API_TOKEN: 'only-a-test-value-1111',
-	SUI_NETWORK: 'testnet',
-	LOFI_PACKAGE_ID: id('11'),
-	LOFI_BOARD_ID: id('22'),
-	LOFI_BOARD_INITIAL_VERSION: '42',
 	ENOKI_PRIVATE_KEY: 'only-a-test-value-2222',
 };
 const verify = (_config, text, signature, address) => isValidPersonalMessageSignature(text, signature, { address, offline: true });

@@ -7,3 +7,9 @@ public/*
 !public/numbers.*
 !public/challenge.js
 !public/share.jpg
+!public/proof.*
+!public/foes.webp
+!public/faces.webp
+!public/canyon.webp
+!public/crimson-*.woff
+tests/on_chain.json

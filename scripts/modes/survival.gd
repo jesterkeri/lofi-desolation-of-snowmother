@@ -24,7 +24,7 @@ const ARENA := "res://scenes/levels/BoneCanyon.tscn"
 @export var dagger_points := 250
 @export var shield_points := 300
 @export var slam_bonus := 50
-@export var mammoth_points := 1000                ## (the leaderboard's limit is 400 for every enemy of a run, all counted together)
+@export var mammoth_points := 1000                ## (Sui adds the points up as well, so these stand in move/sources/runs.move too: tests/test_sui.gd compares them)
 @export var wave_points := 250                    ## times the wave number
 
 var score := 0
@@ -32,6 +32,7 @@ var wave := 0
 var kills := 0
 var cleared := 0                                  ## waves cleared: what the leaderboard counts
 var run_time := 0.0                               ## seconds of play, from the first wait (not while the drawings load)
+var news: RunNews                                 ## tells Sui wave by wave what happens; null = this one doesn't count (localhost/?wave=6)
 var over := false
 var lofi: Lofi
 var world: Node2D
@@ -66,6 +67,8 @@ static var from_wave := 1                         ## localhost/?wave=6: it begin
 
 func _ready() -> void:
 	Progress.bring_along()                                # his level and what he has bought in the story
+	if from_wave == 1:
+		news = RunNews.new("canyon")                      # (first of all: Sui should know the run by the time the first wolf comes)
 	LateArt.want("arena")                                 # before everything else the page still fetches: the canyon, and those who come first
 	LateArt.want("wolves")
 	LateArt.want("yeti")
@@ -183,7 +186,7 @@ const MOST_AT_ONCE := 9
 const LEARN := 3                                  ## so many waves are as they come
 
 
-## How many yetis (x) and wolves (y) this wave brings. (The leaderboard takes at most 2n + 6 enemies for wave n: web/lib/server.js.)
+## How many yetis (x) and wolves (y) this wave brings. (Sui knows it too, and refuses more: `wave_strength` in move/sources/runs.move. tests/test_sui.gd compares them.)
 static func who_comes(waves: Array, n: int) -> Vector2i:
 	var def: Dictionary = waves[mini(n, waves.size()) - 1]
 	var past := maxi(n - waves.size(), 0)
@@ -372,7 +375,7 @@ func _bring_the_mammoth(at: Vector2) -> void:
 			pair.join(_giants[0])
 		_giants[0].pair.join(m)
 	m.died.connect(func(who: Mammoth, by_slam: bool) -> void:
-		_on_kill(mammoth_points, by_slam)
+		_on_kill("mammoth", by_slam)
 		FLOW.send(world, who.global_position, 200, lofi, false)
 		_gap_t = minf(_gap_t, 1.5)
 		_after(4.2, func() -> void:
@@ -441,6 +444,8 @@ func _wave_cleared() -> void:
 	_leave_the_giants()
 	cleared += 1
 	score += wave_points * wave
+	if news:
+		news.wave_over(run_time)
 	if lofi.hp < lofi.max_hp:
 		lofi.aura.burst()                              # the healing light (heal_aura.gd)
 	lofi.heal(ceili(lofi.max_hp * heal_per_wave / 100.0))
@@ -490,7 +495,7 @@ func _bring(kind: String, at: Vector2, runs: bool) -> void:
 		e.run_speed *= _speed_scale
 		e.coat = randi_range(-1, 1)                    # brown, grey or white
 	e.connect("died", func(who: Node2D, by_slam: bool) -> void:
-		_on_kill(worth(kind), by_slam)
+		_on_kill(kind, by_slam)
 		FLOW.send(world, who.global_position, int(Growth.WORTH[kind]), lofi, false))      # (green lights fly to him: points_flow.gd)
 	world.add_child(e)
 	e.set("_t", 1.0 if runs else 0.0)                  # (else it only appears during its first half second)
@@ -591,16 +596,20 @@ func worth(kind: String) -> int:
 	return {"wolf": wolf_points, "yeti": yeti_points, "dagger": dagger_points, "shield": shield_points, "clubber": hunter_points, "spearman": hunter_points, "mammoth": mammoth_points}[kind]
 
 
-func _on_kill(points: int, by_slam: bool) -> void:
+func _on_kill(kind: String, by_slam: bool) -> void:
 	if over:
 		return                                        # the run ended when he fell
 	kills += 1
-	score += points + (slam_bonus if by_slam else 0)
+	score += worth(kind) + (slam_bonus if by_slam else 0)
+	if news:
+		news.fell(kind, by_slam)
 	hud.show_survival(score, wave)
 
 
 func _on_lofi_died() -> void:
 	over = true
+	if news:
+		news.run_over(run_time)
 	if hud.story:
 		hud.story.boss = ""
 	game_over.emit(score, wave, kills)
@@ -608,8 +617,7 @@ func _on_lofi_died() -> void:
 	_after(1.6, func() -> void: hud.show_game_over(result()))
 
 
-## The run in numbers, for the card and the leaderboard. Its limits are in move/sources/leaderboard.move and
-## web/lib/server.js; tests/test_sui.gd checks that every run this mode can produce fits them.
+## The run in numbers, for the card. (Sui adds up its own, from what RunNews has told: tests/test_sui.gd checks that they are the same.)
 func result() -> Dictionary:
 	return {"score": score, "wave": wave, "waves": cleared, "kills": kills, "time_ms": roundi(run_time * 1000.0)}
 

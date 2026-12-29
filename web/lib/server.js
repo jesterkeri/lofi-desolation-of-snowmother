@@ -1,22 +1,23 @@
-// The rules behind /api/sponsor and /api/execute. Nothing here imports a package, so the rules can
-// be tested with plain Node: node --test tests/server.test.js
+// What all of our server functions share: settings, the counter store, limits, reading a request and answering it. And /api/execute.
+// Nothing here imports a package, so it can be tested with plain Node: node --test tests/server.test.js
 //
-// The flow: the browser sends only numbers and an address -> we build the one call we pay for -> the player signs
-// those exact bytes -> Enoki pays the gas and runs it. We never sponsor anything the browser wrote.
+// How a player signs something we pay for: the browser sends a ticket and an address -> we build the one call (lib/runs.js, claimRun) -> the player signs those exact bytes ->
+// Enoki pays the gas and runs it (execute, below). We never sponsor anything the browser wrote.
 
 import { createHmac } from 'node:crypto';
 
-/** What one person may cost us. A day is a UTC day. */
+import { IDS } from './ids.js';
+
+/** What one person may cost us by signing. A day is a UTC day. */
 export const CAPS = {
-	ipPerMinute: 6,       // requests to either endpoint
-	ipPerDay: 40,
-	addressPerDay: 10,    // runs that were signed and sent
-	everyonePerDay: 300,
+	ipPerMinute: 12,      // requests to /api/sponsor and /api/execute
+	ipPerDay: 200,
+	addressPerDay: 40,    // runs that were signed for and sent
+	everyonePerDay: 1_000,
 };
 
 export const DAY = 86_400;
-const PENDING_SECONDS = 600; // how long a player has to sign
-const SPONSOR_BODY_MAX = 1_000;
+export const PENDING_SECONDS = 600; // how long a player has to sign
 const EXECUTE_BODY_MAX = 10_000; // a Google (zkLogin) signature is long
 
 export class Refusal extends Error {
@@ -29,7 +30,7 @@ export class Refusal extends Error {
 
 // --- Settings: anything missing or malformed stops everything ---------------------------------------------------
 
-const ID = /^0x[0-9a-f]{64}$/;
+export const ID = /^0x[0-9a-f]{64}$/;
 
 /** Only the counter store: all that counting players needs (lib/players.js). */
 export function readStore(env, bad = []) {
@@ -49,52 +50,16 @@ function refuseIfBad(bad) {
 	throw new Refusal(503, 'not_set_up');
 }
 
-export function readConfig(env) {
-	const get = (name) => (env[name] ?? '').trim();
-	const config = {
-		network: get('SUI_NETWORK'),
-		packageId: get('LOFI_PACKAGE_ID').toLowerCase(),
-		boardId: get('LOFI_BOARD_ID').toLowerCase(),
-		boardVersion: get('LOFI_BOARD_INITIAL_VERSION'),
-		enokiKey: get('ENOKI_PRIVATE_KEY'),
-	};
+/** Everything that writing to Sui needs. Where things are there is public (lib/ids.js); only Enoki's key and the store's are secrets, and they live in Vercel. */
+export function readConfig(env, ids = IDS) {
+	const enokiKey = (env.ENOKI_PRIVATE_KEY ?? '').trim();
 	const bad = [];
-	if (!['testnet', 'mainnet'].includes(config.network)) bad.push('SUI_NETWORK');
-	if (!ID.test(config.packageId)) bad.push('LOFI_PACKAGE_ID');
-	if (!ID.test(config.boardId)) bad.push('LOFI_BOARD_ID');
-	if (!/^[1-9]\d{0,18}$/.test(config.boardVersion)) bad.push('LOFI_BOARD_INITIAL_VERSION');
-	if (config.enokiKey.length < 16) bad.push('ENOKI_PRIVATE_KEY');
-	return { ...config, ...readStore(env, bad) }; // refuses for everything in `bad` too
-}
-
-// --- The run: the same limits as move/sources/leaderboard.move ---------------------------------------------------
-// Checked here too, so we never pay for a call the contract will refuse. Change both together.
-
-const mostEnemiesThrough = (waves) => waves * (waves + 1) + 6 * waves;
-
-export const maxScore = (waves, kills) => kills * 400 + (250 * waves * (waves + 1)) / 2;
-
-export function minTimeMs(waves, kills) {
-	if (kills === 0) return 0;
-	return Math.floor(((Math.max(waves, 1) * 3200 - 1200 + (kills - 1) * 400) * 90) / 100);
-}
-
-export function readRun(body) {
-	const { address, score, waves, kills, timeMs } = body;
-	if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
-	for (const n of [score, waves, kills, timeMs]) {
-		if (!Number.isSafeInteger(n) || n < 0) throw new Refusal(400, 'bad_run');
-	}
-	const possible =
-		timeMs > 0 &&
-		score > 0 &&
-		waves <= 100 &&
-		kills >= waves &&
-		kills <= mostEnemiesThrough(waves + 1) &&
-		score <= maxScore(waves, kills) &&
-		timeMs >= minTimeMs(waves, kills);
-	if (!possible) throw new Refusal(400, 'impossible_run');
-	return { address, score, waves, kills, timeMs };
+	if (enokiKey.length < 16) bad.push('ENOKI_PRIVATE_KEY');
+	if (!['testnet', 'mainnet', 'localnet'].includes(ids.network)) bad.push('network in lib/ids.js');
+	if (!ID.test(ids.package)) bad.push('package in lib/ids.js');
+	if (!ID.test(ids.hall)) bad.push('hall in lib/ids.js');
+	if (!/^[1-9]\d{0,18}$/.test(ids.hallVersion)) bad.push('hallVersion in lib/ids.js');
+	return { network: ids.network, node: ids.node, packageId: ids.package, hallId: ids.hall, hallVersion: ids.hallVersion, enokiKey, ...readStore(env, bad) }; // refuses for everything in `bad` too
 }
 
 // --- The counters (Upstash Redis over REST) ----------------------------------------------------------------------
@@ -158,7 +123,7 @@ export async function count(config, fetch, counters, now, more = []) {
 	return results.slice(counters.length * 2);
 }
 
-async function countIp(config, fetch, now, ip) {
+export async function countIp(config, fetch, now, ip) {
 	await count(config, fetch, [
 		{ key: `ip-min:${Math.floor(now / 60_000)}:${ip}`, seconds: 120, max: CAPS.ipPerMinute, code: 'slow_down' },
 		{ key: `ip-day:${today(now)}:${ip}`, seconds: 2 * DAY, max: CAPS.ipPerDay, code: 'daily_limit' },
@@ -231,60 +196,26 @@ export async function answer(name, work, failed = 'sponsor_failed') {
 		return json(200, body, headers);
 	} catch (error) {
 		const refused = error instanceof Refusal;
-		// Enoki's error says why in `code` (EnokiClientError). The message never goes to the browser.
-		console.error(JSON.stringify({ ...log, result: refused ? error.code : 'failed', why: refused ? undefined : (error?.code ?? error?.message) }));
+		// Enoki's error says why in `code` and in words (EnokiClientError). Neither goes to the browser.
+		console.error(JSON.stringify({ ...log, result: refused ? error.code : 'failed', why: refused ? undefined : [error?.code, error?.errors?.[0]?.message ?? error?.message].filter(Boolean).join(': ').slice(0, 300) }));
 		return json(refused ? error.status : 502, { error: refused ? error.code : failed });
 	}
 }
 
-/**
- * POST /api/sponsor { address, score, waves, kills, timeMs } -> { bytes, digest }
- *
- * `buildCall(config, run)` gives the base64 kind bytes of our one call. `enoki(config)` gives an EnokiClient.
- */
-export function sponsor(request, { env, fetch, now = Date.now(), buildCall, enoki }) {
-	return answer('sponsor', async (log) => {
-		const config = readConfig(env);
-		const ip = (log.ip = hashIp(config, request));
-		await countIp(config, fetch, now, ip);
-		const run = readRun(await readBody(request, SPONSOR_BODY_MAX));
-		log.address = run.address;
-
-		// Only looked at here and counted in execute(), once the player has signed. Otherwise anyone could use up
-		// someone else's runs by typing their address.
-		const [mine, all] = await store(config, fetch, [
-			['GET', `address:${today(now)}:${run.address}`],
-			['GET', `all:${today(now)}`],
-		], now);
-		if (Number(mine ?? 0) >= CAPS.addressPerDay) throw new Refusal(429, 'daily_limit');
-		if (Number(all ?? 0) >= CAPS.everyonePerDay) throw new Refusal(429, 'game_daily_limit');
-
-		const { bytes, digest } = await enoki(config).createSponsoredTransaction({
-			network: config.network, // Enoki uses MAINNET when this is left out
-			transactionKindBytes: await buildCall(config, run),
-			sender: run.address,
-			// No allowedMoveCallTargets: the Portal's fixed list decides, with the per-request option switched off.
-		});
-		if (!bytes || !DIGEST.test(digest)) throw new Error('unexpected answer from Enoki');
-		await store(config, fetch, [['SET', `pending:${digest}`, run.address, 'EX', PENDING_SECONDS]], now);
-		return { bytes, digest };
-	});
-}
-
 /** The digest goes into Enoki's URL, so it must be a digest and nothing else. */
-const DIGEST = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export const DIGEST = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 /** POST /api/execute { digest, signature } -> { digest } */
-export function execute(request, { env, fetch, now = Date.now(), enoki }) {
+export function execute(request, { env, fetch, now = Date.now(), enoki, ids = IDS }) {
 	return answer('execute', async (log) => {
-		const config = readConfig(env);
+		const config = readConfig(env, ids);
 		const ip = (log.ip = hashIp(config, request));
 		await countIp(config, fetch, now, ip);
 		const { digest, signature } = await readBody(request, EXECUTE_BODY_MAX);
 		if (typeof digest !== 'string' || !DIGEST.test(digest)) throw new Refusal(400, 'bad_digest');
 		if (typeof signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) throw new Refusal(400, 'bad_signature');
 
-		// Only a transaction /api/sponsor made, and only once.
+		// Only a transaction that /api/sponsor made, and only once.
 		const [address] = await store(config, fetch, [['GETDEL', `pending:${digest}`]], now);
 		if (typeof address !== 'string') throw new Refusal(410, 'expired');
 		log.address = address;

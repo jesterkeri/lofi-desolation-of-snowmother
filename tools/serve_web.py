@@ -19,6 +19,8 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm"}
 
     def end_headers(self):
+        if self.path.split("?")[0].endswith(".br"):  # the engine, squeezed beforehand (tools/squeeze_wasm.mjs)
+            self.send_header("Content-Encoding", "br")
         self.send_header("Cache-Control", "no-store, must-revalidate")
         self.send_header("Expires", "0")
         super().end_headers()

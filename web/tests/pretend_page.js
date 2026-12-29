@@ -1,29 +1,48 @@
 // A stand-in for sui_bridge.js, served by tests/local_server.js only when it is started with "pretend". It never goes
-// into public/, so it can't reach the real site. Same names and answers as the real one.
+// into public/, so it can't reach the real site. Same names and answers as the real one. Runs go through the real /api/run, to the stand-in Sui behind it (fake_sui.js).
 (() => {
 	let address = '';
-	const others = Array.from({ length: 6 }, (_, i) => ({ player: `0x${'beef'}${String(i).repeat(60)}`, score: 9000 - i * 1500, waves: 6 - i }));
-	const board = new URLSearchParams(location.search).has('alone') ? [] : [...others]; // ?alone: nobody else is on the two lists
+	const others = ['be', 'c3', 'd4', 'e5', 'f6', '9b', '7c'].map((byte) => `0x${byte.repeat(32)}`); // (seed_runs.js, local_server.js)
+	const alone = new URLSearchParams(location.search).has('alone'); // ?alone: nobody else is on the two lists
 	const inTheWallet = 'p'; // only the pretend wallet holds yetis (local_server.js says which), Google doesn't
 	let wallet = '';
 	const ask = async (path) => {
 		const response = await fetch(path);
 		return response.ok ? response : Promise.reject((await response.json()).error);
 	};
-	const profiles = { [others[0].player]: { name: 'Snow Tusk', face: 5 }, [others[2].player]: { name: 'Tobi', face: 9 } };
+	const profiles = { [others[0]]: { name: 'Snow Tusk', face: 5 }, [others[2]]: { name: 'Tobi', face: 9 } };
 	const reply = (callback, data) => setTimeout(() => callback(JSON.stringify({ ok: true, data })), 500);
 	const refuse = (callback, error) => setTimeout(() => callback(JSON.stringify({ ok: false, error })), 500);
 	const keys = new Map(); // yeti -> the key to its picture
-	const hunts = board.slice(0, 5).map((e, i) => ({ address: e.player, ms: 412_300 - i * 71_900, kills: 47 - i * 9, level: 11 - i * 2 }));
-	let began = 0; // when the hunt that runs now began, 0 = none has
-	let asks = false; // a wallet that hasn't signed for the saved game yet
-	const huntBoard = () => {
-		const entries = hunts.map((h) => ({ ...h, rank: hunts.filter((o) => o.ms > h.ms).length + 1, wave: 1 + Math.floor(h.ms / 25_000), name: '', face: -1, ...profiles[h.address], short: short(h.address), you: h.address === address }));
-		return { entries, you: entries.find((e) => e.you) ?? null };
+	let run = null; // { mode, ticket, id, number, waves, told, over, lost, sending }
+	const send = async (method, path, body) => {
+		const response = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		const answer = await response.json();
+		return response.ok ? answer : Promise.reject(answer.error);
+	};
+	/** All that the game has told and Sui hasn't heard yet. */
+	const tell = async (it) => {
+		if (it.sending) return it.sending;
+		it.sending = (async () => {
+			await it.opening;
+			while (!it.lost && it.told < it.waves.length) {
+				const waves = it.waves.slice(it.told);
+				await send('PUT', '/api/run', { ticket: it.ticket, first: it.told + 1, waves, over: it.over }).then(
+					({ told }) => (it.told = told),
+					(error) => (error === 'too_early' ? new Promise((ok) => setTimeout(ok, 1000)) : (it.lost = error)),
+				);
+			}
+		})().finally(() => (it.sending = null));
+		return it.sending;
+	};
+	const board = async (mode) => {
+		const all = (await (await ask('/pretend_hall')).json())[mode].filter((p) => !alone || p.player === address);
+		const entries = all.map((p, i) => ({ rank: i + 1, name: '', face: -1, ...profiles[p.player], address: p.player, short: short(p.player), you: p.player === address, score: p.score, wave: p.wave, kills: p.kills, ms: p.time_ms, level: p.level, run: p.run }));
+		return { entries: entries.slice(0, 20), you: entries.find((e) => e.you) ?? null };
 	};
 	const short = (a) => `${a.slice(0, 6)}\u2026${a.slice(-4)}`;
 	// somebody else on the board has a yeti as well
-	ask(`/api/yetis?of=0x${'a1'.repeat(32)}`).then((response) => response.json()).then(({ yetis }) => (profiles[others[3].player] = { name: 'Winter Mane', face: 2, yeti: yetis[4]?.key }), () => {});
+	ask(`/api/yetis?of=0x${'a1'.repeat(32)}`).then((response) => response.json()).then(({ yetis }) => (profiles[others[3]] = { name: 'Winter Mane', face: 2, yeti: yetis[4]?.key }), () => {});
 	window.LofiSui = Object.freeze({
 		// ?nowallet: a browser without one, as on every phone
 		listWallets: () => JSON.stringify([{ id: 'g', name: 'Sign in with Google', google: true }, { id: 'p', name: 'Pretend wallet', google: false }].slice(0, new URLSearchParams(location.search).has('nowallet') ? 1 : 2)),
@@ -33,7 +52,6 @@
 			console.log('pretend sign-in', id, 'window allowed:', navigator.userActivation?.isActive);
 			address = `0x${'a1'.repeat(32)}`;
 			wallet = id;
-			asks = id === 'p' && window.LofiSave?.whose() !== address;
 			reply(callback, { address });
 		},
 		signOut(callback) {
@@ -42,7 +60,6 @@
 		},
 		keepGame(callback) {
 			console.log('pretend signature for the saved game');
-			asks = false;
 			window.LofiSave.signIn({ address, at: window.LofiSave.time(), signature: 'cHJldGVuZA==' }).then(() => reply(callback, {}));
 		},
 		myProfile: (callback) => reply(callback, profiles[address] ?? { name: '', face: -1 }),
@@ -64,31 +81,32 @@
 				reply(callback, { picture: btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')) });
 			}, () => refuse(callback, 'no_picture'));
 		},
-		submitScore(score, waves, kills, timeMs, callback) {
-			console.log('pretend submit', JSON.stringify({ score, waves, kills, timeMs }));
-			board.push({ player: address, score, waves });
-			board.sort((a, b) => b.score - a.score);
-			reply(callback, { rank: board.findIndex((e) => e.player === address) + 1 });
+		runBegins(mode, level) {
+			const it = (run = { mode, id: '', number: 0, waves: [], told: 0, over: false, lost: '' });
+			it.opening = send('POST', '/api/run', { mode, level }).then((made) => Object.assign(it, { ticket: made.ticket, id: made.run, number: made.number }), () => (it.lost = 'no_ticket'));
+			console.log('pretend run', mode, level);
 		},
-		huntBegins() {
-			console.log('pretend ticket');
-			began = performance.now();
+		runWave(fallen, slams, ms, over) {
+			if (!run || run.over) return;
+			console.log('pretend wave', run.waves.length + 1, fallen, slams, ms, Boolean(over));
+			run.waves.push({ fallen: JSON.parse(fallen), slams, ms });
+			run.over = Boolean(over);
+			tell(run);
 		},
-		sendHunt(ms, kills, level, pressed, callback) {
-			console.log('pretend hunt', JSON.stringify({ ms, kills, level, pressed }));
-			if (!began) return refuse(callback, 'no_ticket');
+		runState: () => JSON.stringify(run ? { number: run.number, id: run.id, waves: run.waves.length, told: run.told, closed: run.over && run.told === run.waves.length, lost: run.lost } : { number: 0, id: '', waves: 0, told: 0, closed: false, lost: 'no_ticket' }),
+		async rankRun(pressed, callback) {
+			const it = run;
+			if (it) await tell(it);
+			if (!it || it.lost) return refuse(callback, it?.lost ?? 'no_ticket');
 			if (!address) return refuse(callback, 'sign_in');
-			if (asks && !pressed) return refuse(callback, 'prove');
-			if (ms > performance.now() - began + 2000) return refuse(callback, 'impossible_run');
-			asks = false;
-			const mine = hunts.find((h) => h.address === address) ?? hunts[hunts.push({ address, ms: 0 }) - 1];
-			const best = ms >= mine.ms;
-			if (best) Object.assign(mine, { ms, kills, level });
-			hunts.sort((a, b) => b.ms - a.ms);
-			const now = huntBoard();
-			reply(callback, { rank: now.you.rank, best, ...now });
+			if (wallet === 'p' && !pressed) return refuse(callback, 'prove');
+			const worth = (e) => (it.mode === 'hunt' ? e.ms : e.score);
+			const old = (await board(it.mode)).you;
+			const { rank } = await send('POST', '/pretend_claim', { run: it.id, player: address });
+			const now = (await board(it.mode)).you;
+			console.log('pretend claim', it.number, rank);
+			reply(callback, { rank: now.rank, best: !old || worth(now) > worth(old), run: it.id, number: it.number });
 		},
-		readHunts: (callback) => reply(callback, huntBoard()),
-		readLeaderboard: (callback) => reply(callback, { entries: board.map((e) => ({ ...e, name: '', face: -1, ...profiles[e.player], short: short(e.player), you: e.player === address })) }),
+		readBoard: (mode, callback) => void board(mode).then((all) => reply(callback, all), () => refuse(callback, 'offline')),
 	});
 })();

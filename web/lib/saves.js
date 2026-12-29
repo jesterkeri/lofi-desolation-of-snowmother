@@ -10,7 +10,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { saveText } from './save_text.js';
-import { answer, count, DAY, hashIp, ourPage, readBody, readConfig, readStore, Refusal, store, today } from './server.js';
+import { IDS } from './ids.js';
+import { answer, count, DAY, hashIp, ourPage, readBody, readStore, Refusal, store, today } from './server.js';
 
 export const GAME_MAX = 24_000; // letters of a whole game: one with everybody on the trail beaten has about 4,000
 // (a whole room, or a mobile network, may share one internet address)
@@ -33,7 +34,7 @@ const seal = (config, id) => createHmac('sha256', config.storeToken).update(`who
 /** Tells the page whether two answers are about the same owner: a profile's address (that browser has signed for it), and for a guest some letters that say nothing. */
 const mark = (config, id) => (id[0] === 'p' ? `0x${id.slice(1)}` : createHmac('sha256', config.storeToken).update(`mark: ${id}`).digest('hex').slice(0, 12));
 
-/** The id in this browser's cookie, "" = none, or one that we didn't make. The hunt's ranking asks it too (hunts.js). */
+/** The id in this browser's cookie, "" = none, or one that we didn't make. */
 export function whose(config, request) {
 	const sent = (request.headers.get('cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${NAME}=`));
 	const [id, sealed = ''] = (sent ?? '').slice(NAME.length + 1).split('.');
@@ -141,7 +142,7 @@ export function login(request, { env, fetch, now = Date.now(), verify }) {
 	return answer(
 		'game-login',
 		async (log, headers) => {
-			const config = readConfig(env);
+			const config = { ...readStore(env), network: IDS.network };
 			const ip = (log.ip = hashIp(config, request));
 			await count(config, fetch, [
 				{ key: `game-in-min:${Math.floor(now / 60_000)}:${ip}`, seconds: 120, max: SAVE_CAPS.loginsPerMinute, code: 'slow_down' },

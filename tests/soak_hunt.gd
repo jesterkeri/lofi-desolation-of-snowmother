@@ -1,6 +1,6 @@
 extends SceneTree
 ## A robot is hunted (scripts/modes/hunt.gd): how long does it hold out, who beats it, does anybody get stuck, does anything break?
-##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--wave=15] [--vines] [--tornado] [--tell]
+##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--wave=15] [--vines] [--tornado] [--tell] [--real=80] [--news=<file>] (--news, --real: soak_waves.gd)
 ## It runs from fire to fire, fights whoever is close, rolls out of the way of the blows it sees coming (skill = how often), and drinks when it is hurt.
 
 class Me extends Node2D:
@@ -60,7 +60,8 @@ func _run() -> void:
 	var worst := 0
 	var most := int(_arg("most", "600"))
 	var tell := "--tell" in OS.get_cmdline_user_args()
-	while lofi.state != Lofi.State.DEAD and hunt.t < most:
+	var end := Time.get_ticks_msec() + int(_arg("real", "100000")) * 1000
+	while lofi.state != Lofi.State.DEAD and hunt.t < most and Time.get_ticks_msec() < end:
 		_play(ways)
 		var b := Time.get_ticks_usec()
 		await physics_frame
@@ -88,6 +89,8 @@ func _run() -> void:
 					still[k] = s
 					if s[1] == 8:
 						stuck.append([(e as Node2D).global_position.round(), named(e)])
+	if _arg("news", "") != "":
+		SuiLink.pretend().write_down(_arg("news", ""))
 	print("%s after %s | level %d, wave %d | %d beaten | flasks left %d | health taken by %s | stood still for 8 s: %s | longest step %d ms" % ["FELL" if lofi.state == Lofi.State.DEAD else "HELD OUT", Hunt.clock(hunt.t), Growth.level, hunt.foe(), hunt.kills, lofi.flasks, taken, stuck, worst / 1000])
 	for a in MOVES + ["attack", "roll", "flask", "vine", "tornado"]:
 		if Input.is_action_pressed(a):

@@ -13,7 +13,7 @@ const NOON = Date.UTC(2026, 11, 26, 12);
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const id = (byte) => `0x${byte.repeat(32)}`;
-const ENV = { KV_REST_API_URL: 'https://store.test', KV_REST_API_TOKEN: 'only-a-test-value-1111', SUI_NETWORK: 'testnet', LOFI_PACKAGE_ID: id('11'), LOFI_BOARD_ID: id('22'), LOFI_BOARD_INITIAL_VERSION: '42', ENOKI_PRIVATE_KEY: 'only-a-test-value-2222' };
+const ENV = { KV_REST_API_URL: 'https://store.test', KV_REST_API_TOKEN: 'only-a-test-value-1111', ENOKI_PRIVATE_KEY: 'only-a-test-value-2222' };
 const ADA = id('a1');
 const BOLA = id('b2');
 const API = { GET: readSave, PUT: writeSave, POST: login, DELETE: logout };

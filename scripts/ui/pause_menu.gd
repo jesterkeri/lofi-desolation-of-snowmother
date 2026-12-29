@@ -19,7 +19,7 @@ static var trading: PauseMenu              ## the open trade page (TradePage), a
 const DIM := Color(0.02, 0.031, 0.051, 0.6)  ## the even dim over the game
 const CREAM := Color("ece4d5")
 const GOLD := Color("c7a77a")
-const TAB_NAMES := {"game": "Game", "map": "Map", "lofi": "Lofi", "controls": "Controls", "settings": "Settings", "trade": "Trade", "fire": "The fire", "travel": "Travel", "hunt": "The hunt", "saves": "Two games"}
+const TAB_NAMES := {"game": "Game", "map": "Map", "lofi": "Lofi", "controls": "Controls", "settings": "Settings", "trade": "Trade", "fire": "The fire", "travel": "Travel", "hunt": "The hunt", "saves": "Two games", "judge": "For judges"}
 const ROW_H := 47.0                        ## list spacing (the design's 70 px at 1080p)
 const TAG_H := 26.0  ## key tag height
 
@@ -162,6 +162,12 @@ func _game_rows() -> Array:
 	elif get_tree().current_scene is Survival:
 		rows.append(_line("Start again", "again", "A new run from wave 1. This run and its score are lost.", "Start again", "Start again?  Press once more"))
 		rows.append(_line("Main menu", "leave", "Leave this run. The run and its score are lost.", "Leave", "Leave?  Press once more"))
+	elif story and Judge.stop != "":                     # the lent Lofi of the judges' link: there is nothing to save
+		if Judge.stop == "map":
+			var out := story.can_save()
+			rows.append(_line("Back to the last fire", "fire", "You wake at the fire you rested at last. Everyone you beat is back." if out else "Not while you are hunted. Beat them or get away first.", "Go back", "Go back?  Press once more"))
+			rows[-1]["off"] = not out
+		rows.append(_line("Main menu", "leave", "Back to the page for judges.", "Leave"))
 	elif story:
 		var free := story.can_save()
 		var why := "Not while you are hunted. Beat them or get away first."
@@ -758,7 +764,7 @@ func _draw_detail(row: Dictionary, s: Vector2) -> void:
 		c.draw_texture_rect(tex, Rect2(Vector2(tx, ty - h * 0.5), Vector2(w, h)), false, CREAM)
 		tx += icon_w
 	c.draw_string(_font, Vector2(tx, ty + fs * 0.34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CREAM)
-	if tab in ["game", "settings", "trade", "fire", "hunt", "saves"]:
+	if tab in ["game", "settings", "trade", "fire", "hunt", "saves", "judge"]:
 		_hits.append({"r": r, "do": "select"})
 
 

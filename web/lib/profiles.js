@@ -7,7 +7,8 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { digest } from './players.js';
 import { profileText } from './profile_text.js';
-import { answer, count, DAY, hashIp, readBody, readConfig, readStore, Refusal, store, today } from './server.js';
+import { IDS } from './ids.js';
+import { answer, count, DAY, hashIp, readBody, readStore, Refusal, store, today } from './server.js';
 import { checkAgain, claimYeti, isYeti, sealed, shownYeti, yetiKey } from './yetis.js';
 
 export const FACES = 15; // web/tools/make_faces.py
@@ -60,7 +61,7 @@ export function saveProfile(request, { env, fetch, now = Date.now(), verify }) {
 	return answer(
 		'profile',
 		async (log) => {
-			const config = readConfig(env);
+			const config = { ...readStore(env), network: IDS.network };
 			const ip = (log.ip = hashIp(config, request));
 			await count(config, fetch, [
 				{ key: `profile-min:${Math.floor(now / 60_000)}:${ip}`, seconds: 120, max: PROFILE_CAPS.perMinute, code: 'slow_down' },
@@ -120,7 +121,7 @@ export function readProfiles(request, { env, fetch, now = Date.now() }) {
 	);
 }
 
-/** Only for us: the numbers page's password, and then the address that something is to be taken from. Tries are counted, so nobody can guess it. */
+/** Only for us: the numbers page's password, and then what the page sends: { address } of whoever something is to be taken from, and maybe more. Tries are counted, so nobody can guess it. */
 export async function askedByUs(config, request, { env, fetch, now }) {
 	const password = (env.LOFI_STATS_PASSWORD ?? '').trim();
 	if (password.length < 12) throw new Refusal(503, 'not_set_up');
@@ -129,9 +130,9 @@ export async function askedByUs(config, request, { env, fetch, now }) {
 	], now);
 	const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
 	if (!timingSafeEqual(digest(given), digest(password))) throw new Refusal(401, 'wrong_password');
-	const { address } = await readBody(request, 200);
-	if (typeof address !== 'string' || !ID.test(address)) throw new Refusal(400, 'bad_address');
-	return address;
+	const body = await readBody(request, 200);
+	if (typeof body.address !== 'string' || !ID.test(body.address)) throw new Refusal(400, 'bad_address');
+	return body;
 }
 
 /** DELETE /api/profile { address }, with the numbers page's password: takes a name away and keeps it away. */
@@ -140,7 +141,8 @@ export function removeProfile(request, { env, fetch, now = Date.now() }) {
 		'profile-remove',
 		async (log) => {
 			const config = readStore(env);
-			const address = (log.address = await askedByUs(config, request, { env, fetch, now }));
+			const { address } = await askedByUs(config, request, { env, fetch, now });
+			log.address = address;
 			await store(config, fetch, [
 				['DEL', profileKey(address)],
 				['DEL', yetiKey(address)],

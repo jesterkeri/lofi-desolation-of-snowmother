@@ -33,6 +33,7 @@ var fighting := false
 var _asked := false
 var gate: BossGate                              ## the way into its own canyon; null = it stands in the open land and begins when he comes near
 var _open := false                              ## he has been let in
+var _tips: SurvivalTips                         ## only with the judges' link
 
 
 ## Is it in this game at all? (Its moves are Astra's; until they are drawn two yetis stand at the end of the trail.)
@@ -59,7 +60,7 @@ func beaten() -> bool:
 
 
 func drawings() -> bool:
-	return blind or LateArt.has(Mammoth.WHO) and BeastView.at_hand(Mammoth.WHO)
+	return blind or LateArt.has(Mammoth.WHO) and (BeastView.at_hand(Mammoth.WHO) or Judge.stop == "mammoth" and BeastView.begun(Mammoth.WHO))
 
 
 ## Are the hunters of the scene unpacked? (If their file cannot be had, the mammoth fights alone: better than a shut door.)
@@ -163,6 +164,20 @@ func fight() -> void:
 	story.room.wide = PULL_BACK
 	who.begin()
 	_bar()
+	if Judge.stop != "":
+		_tell()
+
+
+## Whoever comes here with the judges' link hasn't had a single lesson: he gets the tips of survival's first run.
+func _tell() -> void:
+	if _tips == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 19                             # over the world and the night, under the HUD
+		add_child(layer)
+		_tips = SurvivalTips.new()
+		layer.add_child(_tips)
+		_tips.bind(story.lofi)
+	_tips.start()
 
 
 ## Between the two of them, a little towards Lofi: something this big would keep running out of the picture.
@@ -210,6 +225,8 @@ func _leave() -> void:
 		story.room.guest = Vector2.INF
 	fighting = false
 	_open = false
+	if _tips:
+		_tips.stop()
 	story.room.wide = 1.0
 	_away = 0.0
 	_bar()
@@ -224,6 +241,8 @@ func _leave() -> void:
 func _on_died(_who: Mammoth, _by_slam: bool) -> void:
 	Progress.done[id] = [roundf(who.global_position.x), roundf(who.global_position.y), snappedf(Mammoth._screen(who._floor_dir()).angle(), 0.01)]
 	fighting = false
+	if _tips:
+		_tips.stop()
 	if story.room.hud:
 		story.room.hud.boss_health = 0.0
 	won.emit()

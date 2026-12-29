@@ -79,6 +79,48 @@ body {
 	pointer-events: none;
 }
 
+/* the judges' link: what there is to see, under the logo, where the menu's words are afterwards */
+#load-judge {
+	position: absolute;
+	z-index: 1;
+	left: 50%;
+	top: 40%;
+	transform: translateX(-52%);
+	width: max-content;
+	max-width: min(92vw, calc(var(--u) * 112));
+	font-size: calc(var(--u) * 2.5);
+	text-shadow: 0 0 calc(var(--u) * 0.7) #0a1020, 0 calc(var(--u) * 0.2) calc(var(--u) * 0.4) #0a1020;
+}
+
+#load-judge[hidden] {
+	display: none;
+}
+
+#load-judge h1 {
+	margin: 0;
+	font: 600 calc(var(--u) * 4.2) / 1.2 'Crimson Pro', Georgia, serif;
+	color: #e6c68c;
+}
+
+#load-judge p {
+	margin: 0 0 calc(var(--u) * 1.2);
+}
+
+#load-judge dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: calc(var(--u) * 0.35) calc(var(--u) * 2.4);
+	margin: 0;
+}
+
+#load-judge dt {
+	color: #e6c68c;
+}
+
+#load-judge dd {
+	margin: 0;
+}
+
 #load-foot {
 	position: absolute;
 	left: 0;

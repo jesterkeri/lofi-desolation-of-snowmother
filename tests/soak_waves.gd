@@ -1,6 +1,7 @@
 extends SceneTree
 ## A robot that can fall plays survival: which wave does it reach at which level?
-##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_waves.gd -- --seed=1 [--skill=0.7] [--level=1] [--vines] [--tornado] [--most=900]
+##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_waves.gd -- --seed=1 [--skill=0.7] [--level=1] [--vines] [--tornado] [--most=900] [--real=80] [--news=<file>]
+## --news writes down what the run has told Sui, for web/tests/robot_runs.mjs. --real = seconds until it stops, however far it is.
 ## (tests/soak.gd is the other one: its robot can't fall and looks for faults.)
 
 const ROBOT := preload("res://tests/robot.gd")
@@ -39,7 +40,8 @@ func _run() -> void:
 	var t := 0
 	var when := []
 	var was := 0
-	while lofi.state != Lofi.State.DEAD and t < int(_arg("most", "900")) * 60:
+	var end := Time.get_ticks_msec() + int(_arg("real", "100000")) * 1000
+	while lofi.state != Lofi.State.DEAD and t < int(_arg("most", "900")) * 60 and Time.get_ticks_msec() < end:
 		t += 1
 		if run.wave != was:
 			was = run.wave
@@ -47,6 +49,8 @@ func _run() -> void:
 		robot.play(run.start)
 		await physics_frame
 	robot.let_go()
+	if _arg("news", "") != "":
+		SuiLink.pretend().write_down(_arg("news", ""))
 	print("%s in wave %d after %d:%02d, %d beaten | level %s, skill %s, health %d | waves began at %s" % ["FELL" if lofi.state == Lofi.State.DEAD else "STILL STANDING", run.wave, t / 3600, (t / 60) % 60, run.kills, _arg("level", "1"), _arg("skill", "0.7"), lofi.max_hp, ", ".join(when)])
 	Progress.forget()
 	quit()

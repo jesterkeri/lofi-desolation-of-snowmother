@@ -849,6 +849,7 @@ func _click_move(input: Vector2) -> Vector2:
 		if state != State.ATTACK and state != State.FLASH_STEP:
 			_set_goal(global_position + _to_cursor())
 	if not _goal.is_finite():
+		_round = Vector2.INF
 		return Vector2.ZERO
 	var to := _goal - global_position
 	var floor_dist := Vector2(to.x, to.y / ISO_Y).length()
@@ -856,12 +857,17 @@ func _click_move(input: Vector2) -> Vector2:
 		if not _click_armed:
 			_goal = Vector2.INF               # arrived
 		return Vector2.ZERO
-	# No pathfinding (PoE2 walks round walls): a spot he stops getting closer to is out of reach, so he gives up on it
+	var by := _way_round(to)
+	if by.is_finite():
+		_goal_stall = 0.0
+		_goal_best = INF
+		return Vector2(by.x, by.y / tuning.vertical_speed_scale).normalized()
+	# No pathfinding beyond that one corner: a spot he stops getting closer to is out of reach, so he gives up on it
 	# instead of running on the spot against a wall or a cliff. Held, the button keeps him pushing like a key would.
 	if floor_dist < _goal_best - 2.0:
 		_goal_best = floor_dist
 		_goal_stall = 0.0
-	elif state == State.RUN or state == State.IDLE:
+	elif (state == State.RUN or state == State.IDLE) and _move_tr != "turn":      # (a sharp turn first brakes for 0.4 s: until 29 Dec that alone lost him the click)
 		_goal_stall += get_physics_process_delta_time()
 		if _goal_stall > tuning.click_give_up and not _click_armed:
 			_goal = Vector2.INF
@@ -870,10 +876,130 @@ func _click_move(input: Vector2) -> Vector2:
 	return Vector2(to.x, to.y / tuning.vertical_speed_scale).normalized()
 
 
+## Something small lies between him and the spot, and he stands against it: he goes to one corner beside it, on the shorter side, and on from
+## there. Only the mouse does this (keys and sticks mean a direction, not a place), and only once he really stands still. INF = straight on.
+const ROUND_AFTER := 0.1                ## seconds he has to stand there first
+const ROUND_MOST := 1.8                 ## seconds one corner may take
+const ROUND_FAR := 480.0                ## px: a corner further away than that belongs to a wall of the world
+const ROUND_LOOK := 240.0               ## px that have to be free behind the corner while the button is held
+var _round := Vector2.INF               ## the corner he is on his way to
+var _round_t := 0.0
+var _round_want := Vector2.ZERO         ## the way he wanted when he set out
+var _round_side := 0.0                  ## which side he took; kept for a moment, so he never goes to and fro
+var _round_side_t := 0.0
+var _stands := 0.0                      ## seconds he has been standing against something
+
+
+func _way_round(to: Vector2) -> Vector2:
+	var delta := get_physics_process_delta_time()
+	_round_side_t = maxf(_round_side_t - delta, 0.0)
+	if state != State.RUN and state != State.IDLE:
+		_round = Vector2.INF
+		_stands = 0.0
+		return Vector2.INF
+	var no_nearer := get_real_velocity().length() < 60.0 or not _click_armed and _goal_stall > 0.1
+	_stands = _stands + delta if get_slide_collision_count() > 0 and no_nearer else 0.0
+	var on := to.limit_length(ROUND_LOOK) if _click_armed else to.limit_length(maxf(to.length() - 12.0, 1.0))
+	if _round.is_finite():
+		_round_t += delta
+		var left := _round - global_position
+		if left.length() > 14.0 and _round_t < ROUND_MOST and _stands < 0.15 and (not _click_armed or absf(_round_want.angle_to(to)) < 0.7) and not _free(global_position, on, 4.0):
+			return left
+		_round = Vector2.INF
+		_stands = 0.0
+		return Vector2.INF
+	if _stands < ROUND_AFTER:
+		return Vector2.INF
+	_stands = -0.25                       # nothing found: not again in the next quarter of a second
+	if _free(global_position, on, -1.5):  # it is an enemy he stands against
+		return Vector2.INF
+	if not _ground_behind(to.normalized(), 40.0 if _click_armed else on.length(), 420.0 if _click_armed else on.length()):      # a wall of the world: he stays there, like with a key
+		return Vector2.INF
+	var most := 15 if _click_armed else 19                        # (held: never back the way he came)
+	var reach := 340.0 if _click_armed else ROUND_FAR
+	var keep := _round_side if _round_side_t > 0.0 else 0.0
+	var best := INF
+	for n in range(2, 2 * most + 2):      # 1, -1, 2, -2 and so on: small turns first
+		@warning_ignore("integer_division")
+		var i := n / 2 * (1 if n % 2 == 0 else -1)
+		if keep * i < 0.0:
+			continue
+		var way := to.normalized().rotated(deg_to_rad(7.0 * i))
+		var room := _room(global_position, way * reach, -1.5) * reach
+		var far := 30.0
+		while far <= room:
+			var rest := on if _click_armed else on - way * far
+			var length := _on_floor(way * far) + _on_floor(rest)
+			if length < best and _free(global_position + way * far, rest, 2.0):
+				best = length
+				_round = global_position + way * far
+				_round_side = signf(i)
+			far += 30.0
+	if not _round.is_finite():
+		return Vector2.INF
+	_stands = 0.0
+	_round_t = 0.0
+	_round_want = to
+	_round_side_t = 2.5
+	return _round - global_position
+
+
+## Is there ground again behind what he stands against, or does the world end here? The edge of the ground is made of lines: an odd number of them on the way
+## means beyond it. (Solid things are whole shapes and don't count.) Looks from `far` to `last` px away.
+func _ground_behind(dir: Vector2, far: float, last: float) -> bool:
+	var space := get_world_2d().direct_space_state
+	var from := global_position + Ground.FEET
+	var lines := 0
+	var at := 0.0
+	while far <= last:
+		while at < far:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(from + dir * at, from + dir * far, 1))
+			if hit.is_empty():
+				break
+			var who := hit["collider"] as CollisionObject2D
+			if who and who.shape_owner_get_shape(who.shape_find_owner(hit["shape"]), 0) is ConcavePolygonShape2D:
+				lines += 1
+			at = from.distance_to(hit["position"]) + 0.5
+		at = far
+		if lines % 2 == 0 and _free(global_position + dir * far, Vector2.ZERO):
+			return true
+		far += 20.0
+	return false
+
+
+static func _on_floor(v: Vector2) -> float:
+	return Vector2(v.x, v.y / ISO_Y).length()
+
+
+## How much of this way his body has free (0 to 1); walls only, not enemies.
+func _room(from: Vector2, way: Vector2, wider := 0.0) -> float:
+	var own := $CollisionShape2D as CollisionShape2D
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = own.shape
+	if wider != 0.0:
+		var c := CapsuleShape2D.new()
+		c.radius = (own.shape as CapsuleShape2D).radius + wider
+		c.height = (own.shape as CapsuleShape2D).height + 2.0 * wider
+		q.shape = c
+	q.collision_mask = 1
+	q.transform = Transform2D(own.rotation, from + own.position)
+	var space := get_world_2d().direct_space_state
+	if not space.intersect_shape(q, 1).is_empty():      # (asked before the way is set: with it, it means the whole way)
+		return 0.0
+	q.motion = way
+	return space.cast_motion(q)[0]
+
+
+func _free(from: Vector2, way: Vector2, wider := 0.0) -> bool:
+	return _room(from, way, wider) >= 1.0
+
+
 func _set_goal(p: Vector2) -> void:
 	if not _goal.is_finite() or p.distance_to(_goal) > 24.0:
 		_goal_best = INF                      # a new spot: count his progress afresh
 		_goal_stall = 0.0
+		_round = Vector2.INF
+		_round_side_t = 0.0
 	_goal = p
 
 

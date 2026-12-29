@@ -1,6 +1,6 @@
 extends SceneTree
-## Tests of the leaderboard side of the game: the run's numbers against the contract's limits, the end-of-run card,
-## sign-in and the board, all with the stand-in (PretendSui). Run: tools as in run_tests.ps1, or
+## Tests of the leaderboard side of the game: what a run tells Sui against what the contract believes, the end-of-run card,
+## sign-in and the boards, all with the stand-in (PretendSui). Run: tools as in run_tests.ps1, or
 ##   <godot console> --headless --fixed-fps 60 --path. --script res://tests/test_sui.gd
 ## -- --part=2/3 runs a third of them, so three side by side do them all; -- --only=yeti_faces just those with that in their name
 
@@ -39,7 +39,7 @@ func _run() -> void:
 	# (each group stands on its own; within one the order counts, and the last test of all leaves the run for good)
 	var groups: Array[Array] = [
 		[_test_clock, _test_run_result, _test_guest_signs_in_and_sends, _test_signed_in, _test_errors, _test_no_answer, _test_touch, _test_board_alone, _test_sign_in_from_menus, _test_wallet_app, _test_controller_sign_in, _test_game_goes_with_profile, _test_menu_steps, _test_profile, _test_yeti_faces, _test_yeti_pictures, _test_challenge, _test_hunt_ranking, _test_hunt_screens],
-		[_test_limits, _test_tips, _test_outside_text],
+		[_test_rules, _test_sui_adds_up, _test_news_of_a_hunt, _test_tips, _test_outside_text],
 		[_test_run_result, _test_first_wave, _test_mammoths, _test_yetis, _test_back_to_menu]]
 	var all: Array[Callable] = []
 	for g in groups.size():
@@ -313,6 +313,7 @@ func _names() -> Array:
 
 ## The card as it is after a fall, past the moment in which presses don't count.
 func _card(score := 1500) -> void:
+	sui.ran("canyon", {"score": score, "wave": 3, "kills": 5, "ms": 65_000})
 	screens.show_run({"score": score, "wave": 3, "waves": 2, "kills": 5, "time_ms": 65_000})
 	await _frames(50)
 
@@ -328,56 +329,132 @@ func _test_clock() -> void:
 	_check(absf(surv.run_time - before - 0.5) < 0.04, "counts play time from the first wait (%.2f s in half a second)" % (surv.run_time - before))
 
 
-## Every run the game can produce must fit the contract, which can't be changed once it is out. The limits are read from
-## its source, the waves from the game itself.
-func _test_limits() -> void:
-	print("The contract's limits against today's waves and points")
-	var src := FileAccess.get_file_as_string("res://move/sources/leaderboard.move")
-	var limit := func(name: String) -> int:
-		var m := RegEx.create_from_string("const %s: u64 = ([\\d_]+);" % name).search(src)
-		return int(m.get_string(1).replace("_", ""))
-	var per_kill: int = limit.call("MAX_POINTS_PER_KILL")
-	var per_wave: int = limit.call("POINTS_PER_WAVE")
-	var least_wave: int = limit.call("LEAST_WAVE_MS")
-	var first_less: int = limit.call("FIRST_BREAK_SAVES_MS")
-	var least_enemy: int = limit.call("LEAST_ENEMY_MS")
-	var slack: int = limit.call("TIME_SLACK_PERCENT")
-	var many := func(w: int) -> int: return int(limit.call("ENEMIES_PER_WAVE_NUMBER")) * w * (w + 1) / 2 + int(limit.call("ENEMIES_IN_EVERY_WAVE")) * w
-	_check(per_kill == 400 and per_wave == 250, "the limits are found in the source (%d a kill, %d a wave)" % [per_kill, per_wave])
+## What move/sources/runs.move believes: the numbers in its `create_hall`.
+func _rules() -> Dictionary:
+	var src := FileAccess.get_file_as_string("res://move/sources/runs.move")
+	src = src.substr(src.find("public fun create_hall("))
+	src = src.left(src.find("opened: 0"))
+	var out := {}
+	for m in RegEx.create_from_string("(\\w+): ([\\d_]+|vector\\[[\\d_, ]+\\]),").search_all(src):
+		var text := m.get_string(2).replace("_", "")
+		out[m.get_string(1)] = JSON.parse_string(text.trim_prefix("vector")).map(func(n: float) -> int: return int(n)) if text.begins_with("vector") else int(text)
+	return out
 
-	var least := func(waves: int, k: int) -> float:       # min_time_ms() in the contract
-		return (maxi(waves, 1) * least_wave - first_less + (k - 1) * least_enemy) * slack / 100.0
-	var kills := 0
-	var score := 0
-	var ms := 1200.0                                     # the first wait
+
+## Sui adds up the points itself and refuses what can't be. So it has to know the same game as this one. Whoever changes the waves or the points changes the rules on Sui as well:
+## `runs::set_rules` (web/README.md).
+func _test_rules() -> void:
+	print("What Sui believes against today's waves and points")
+	var rules := _rules()
+	var worth := RunNews.KINDS.map(func(k: String) -> int: return surv.worth(k))
+	_check(rules["points"] == worth and rules["points"] == PretendSui.POINTS and rules["slam_points"] == surv.slam_bonus and rules["slam_points"] == PretendSui.SLAM and rules["wave_points"] == surv.wave_points and rules["wave_points"] == PretendSui.WAVE,
+		"every enemy, a slam and a wave are worth the same there (%s)" % [worth])
+	_check(rules["strength"] == RunNews.KINDS.map(func(k: String) -> int: return int(Survival.STRENGTH.get(k, 0))), "and count for as much when a wave is made up")
+	var strength_of := func(n: int) -> int:
+		var written: Array = rules["wave_strength"]
+		return written[n - 1] if n <= written.size() else written.back() + (n - written.size()) * int(rules["more_strength"])
 	var bad := []
+	var tight := 0
 	var tightest := INF
+	var ms := 1200.0                                     # the first wait
+	var giants := 0
 	for n in range(1, 101):
+		var who := Survival.who_comes(surv._waves, n)
+		if who.x * 2 + who.y > int(strength_of.call(n)):
+			bad.append([n, who])
+		tight += int(who.x * 2 + who.y == int(strength_of.call(n)))
 		surv.wave = n - 1
 		surv._start_wave()
-		ms += 300.0 + 500.0                              # its first wait, and until anybody can be at the first one (_test_yard_holds in run_tests.gd: they come from far off)
-		var who := surv._to_spawn.duplicate()
-		for i in who.size():
-			ms += surv._gap * 1000.0 if i > 0 else 0.0
-			kills += 1
-			score += surv.worth(who[i]) + surv.slam_bonus
-			# he falls right after this kill, at the fastest anyone could get here
-			var cleared := n - 1
-			var fastest: float = least.call(cleared, kills)
-			tightest = minf(tightest, ms / fastest)
-			if kills > int(many.call(n)) or kills < cleared or score > kills * per_kill + per_wave * cleared * n / 2 or ms < fastest:
-				bad.append([n, kills, score, int(ms)])
-		score += surv.wave_points * n
-		tightest = minf(tightest, ms / float(least.call(n, kills)))
-		if score > kills * per_kill + per_wave * n * (n + 1) / 2 or ms < least.call(n, kills):
-			bad.append([n, "cleared", score])
-		ms += surv.wave_break * 1000.0
-	_check(bad.is_empty(), "the best and fastest run through 100 waves is accepted at every kill %s" % [bad.slice(0, 3)])
-	_check(tightest > 1.1, "with time to spare (the fastest run takes %.2f times the least)" % tightest)
+		var came := surv._to_spawn.duplicate()
+		giants += came.count("mammoth")
+		@warning_ignore("integer_division")
+		if giants > n / 10 * int(rules["mammoths"]) or came.reduce(func(sum: int, k: String) -> int: return sum + int(Survival.STRENGTH.get(k, 0)), 0) > int(strength_of.call(n)):
+			bad.append([n, came])
+		# he beats each of them the moment it is there
+		var fastest := ms + 300.0 + 500.0 + (came.size() - 1) * surv._gap * 1000.0
+		tightest = minf(tightest, fastest / (int(rules["least_wave_ms"]) + (came.size() - 1) * int(rules["least_enemy_ms"])))
+		ms = surv.wave_break * 1000.0
+	_check(bad.is_empty() and tight > 50, "no wave is stronger than Sui takes it to be, and most are just as strong %s" % [bad.slice(0, 3)])
+	_check(tightest > 1.25, "whoever is as fast as one can be is still believed (%.2f times the least time)" % tightest)
+	_check(int(Hunt.WAVE * 1000.0) == rules["hunt_wave_ms"], "a wave of the hunt lasts as long there")
+	var most: int = Hunt.PARTIES.map(func(p: Array) -> int: return p[1].size()).max()
+	var often := 25.0 / ((5.5 + 1.2 * 2) / 2.0)          # (the shortest wait, and it goes by twice as fast when he hides from the mammoths)
+	_check(rules["hunt_most"] > ceili(often) * most + 10, "and no more can fall in one than Sui takes (%d at the very most)" % (ceili(often) * most + 10))
+	var src := FileAccess.get_file_as_string("res://move/sources/runs.move")
+	_check(src.contains("const TOP_LEVEL: u8 = %d;" % Growth.TOP) and src.contains("const PLACES: u64 = %d;" % SuiLink.PLACES) and src.contains("const MAMMOTH: u64 = %d;" % RunNews.KINDS.find("mammoth")), "levels, places and the mammoth's number are the same")
 	surv.wave = 0
 	surv._to_spawn.clear()
 	surv._in_break = true
 	surv._break_t = 60.0
+
+
+## A whole run, wave after wave, told as it is played: what Sui has added up in the end is what the game shows.
+func _test_sui_adds_up() -> void:
+	print("Sui adds up the same")
+	var was := [surv.score, surv.kills, surv.cleared, surv.run_time, surv.over, surv.news]
+	surv.score = 0
+	surv.kills = 0
+	surv.cleared = 0
+	surv.over = false
+	surv.news = RunNews.new("canyon")
+	_check(sui.run["mode"] == "canyon" and sui.run["level"] == Growth.level and SuiLink.run_state() == {"number": sui.opened, "id": "0x%064x" % sui.opened, "waves": 0, "told": 0, "closed": false, "lost": ""}, "a run begins: Sui opens one, with Lofi's level")
+	var slams := 0
+	var wrong := []
+	for n in range(1, 23):
+		surv.wave = n - 1
+		surv._start_wave()
+		surv.run_time = n * 20.0
+		for kind: String in surv._to_spawn.duplicate():
+			var slam := randf() < 0.3
+			slams += int(slam)
+			surv._on_kill(kind, slam)
+		surv._to_spawn.clear()
+		surv._wave_cleared()
+		if sui.run["score"] != surv.score or sui.run["kills"] != surv.kills or sui.run["wave"] != n or sui.run["ms"] != n * 20_000:
+			wrong.append([n, sui.run, surv.result()])
+	_check(wrong.is_empty() and surv.score > 50_000 and slams > 20, "after every wave it has the same points, enemies and time (%s points in 22 waves) %s" % [ScoreScreens.commas(surv.score), wrong.slice(0, 1)])
+	surv.wave = 23
+	surv._on_kill("wolf", false)
+	surv._on_kill("shield", true)
+	surv.run_time = 451.234
+	surv.lofi.state = Lofi.State.IDLE
+	surv._on_lofi_died()
+	var r := surv.result()
+	_check(sui.run["closed"] and sui.run["score"] == r["score"] and sui.run["kills"] == r["kills"] and sui.run["ms"] == r["time_ms"] and sui.run["wave"] == 23, "and he falls in the middle of the next: what he had beaten in it counts, the wave doesn't")
+	surv.news.fell("wolf")
+	surv.news.wave_over(500.0)
+	_check(sui.run["wave"] == 23 and sui.run["score"] == r["score"], "after that nothing more is told")
+	Engine.time_scale = 1.0
+	await _until(surv.hud.is_game_over_showing)
+	_check(screens.number == sui.opened and screens.lost == "", "his card knows the run's number on Sui (%d)" % screens.number)
+	screens.close()
+	surv.score = was[0]
+	surv.kills = was[1]
+	surv.cleared = was[2]
+	surv.run_time = was[3]
+	surv.over = was[4]
+	surv.news = was[5]
+	surv.wave = 0
+	surv._in_break = true
+	surv._break_t = 60.0
+
+
+## The hunt tells its waves by the clock.
+func _test_news_of_a_hunt() -> void:
+	print("What a hunt tells Sui")
+	var h := Hunt.new()                                    # (only its clock and its counting: it never enters the tree)
+	h.news = RunNews.new("hunt")
+	for step: Array in [[10.0, "wolf", false], [24.9, "yeti", true], [25.01, "", false], [40.0, "mammoth", false], [76.0, "clubber", false]]:
+		h.t = step[0]
+		h._tell_waves()
+		if step[1] != "":
+			h._one_more(step[1], step[2])
+	_check(sui.run["wave"] == 3 and sui.run["ms"] == 76_000 and sui.run["kills"] == 3 and h.kills == 4, "every 25 seconds a wave, and whoever fell in it (%s)" % [sui.run])
+	h.t = 80.5
+	h._tell_waves()
+	h.news.run_over(h.t)
+	_check(sui.run["closed"] and sui.run["wave"] == 4 and sui.run["ms"] == 80_500 and sui.run["kills"] == 4 and sui.run["score"] == 0, "and the end. Time counts there, so it has no points")
+	h.free()
 
 
 func _test_run_result() -> void:
@@ -388,14 +465,14 @@ func _test_run_result() -> void:
 	surv.cleared = 0
 	surv._wave_cleared()
 	surv._break_t = 60.0
-	surv._on_kill(200, true)
+	surv._on_kill("yeti", true)
 	surv.run_time = 12.3456
 	var r := surv.result()
 	_check(r["waves"] == 1 and r["wave"] == 2 and r["kills"] == 1 and r["score"] == 750 and r["time_ms"] == 12346, "score, waves CLEARED, kills and time (%s)" % r)
 	surv.lofi._invuln = 0.0
 	surv.lofi.invincible = false
 	surv.lofi.take_hit(999, surv.lofi.global_position + Vector2(100, 0), Vector2.LEFT)
-	surv._on_kill(200, false)
+	surv._on_kill("yeti", false)
 	_check(surv.result()["score"] == 750, "a kill after he fell doesn't count")
 	Engine.time_scale = 1.0
 	await _until(surv.hud.is_game_over_showing)
@@ -409,7 +486,13 @@ func _test_run_result() -> void:
 func _test_guest_signs_in_and_sends() -> void:
 	print("A guest")
 	await _card(9100)
-	_check(_names() == ["Try again", "Sign in to put this score on the leaderboard", "See the leaderboard", "Main menu"], "is offered to sign in, never to send")
+	_check(_names() == ["Try again", "Sign in to put this score on the leaderboard", "See the leaderboard", "See the proof on Sui", "Main menu"], "is offered to sign in, never to send")
+	sui.proof_shown.clear()
+	screens.focus = 3
+	screens._t = 1.0
+	_action("ui_accept")
+	_check(sui.proof_shown == ["0x%064x" % sui.opened] and screens.view == "over", "and can look at the proof of the very run they have just had, without an account")
+	screens.focus = 0
 	_action("ui_down")
 	_action("ui_accept")
 	_check(screens.view == "sign_in" and _names() == ["Google", "Slush"], "sees Google and his wallets")
@@ -433,7 +516,7 @@ func _test_signed_in() -> void:
 	_action("attack")
 	_action("attack")
 	await _until(func() -> bool: return screens.rank >= 0)
-	_check(screens.rank == 0, "a run below his best leaves the board alone")
+	_check(screens.rank == 6 and not screens.best and sui.signed.size() == 1, "a run below his best leaves the board alone: he reads where his best one is, and nothing is signed for it")
 	screens.focus = _names().find("See the leaderboard")
 	_action("ui_accept")
 	await _until(func() -> bool: return screens.board_state == "ready")
@@ -448,7 +531,7 @@ func _test_signed_in() -> void:
 func _test_errors() -> void:
 	print("When something goes wrong")
 	await _card(9900)
-	for code in ["cancelled", "popup_blocked", "not_signed_in", "offline", "slow_down", "daily_limit", "game_daily_limit", "month_full", "impossible_run", "expired", "something_new"]:
+	for code in ["cancelled", "popup_blocked", "not_signed_in", "offline", "slow_down", "daily_limit", "game_daily_limit", "month_full", "run_refused", "expired", "something_new"]:
 		sui.fail = code
 		screens.focus = 1
 		_action("ui_accept")
@@ -456,6 +539,12 @@ func _test_errors() -> void:
 		_check(screens.note == SuiLink.words(code) and screens.rank == -1 and _names()[1] == "Put it on the leaderboard",
 			"%s: \"%s\"" % [code, screens.note])
 	_check(SuiLink.words("something_new") != SuiLink.words("offline"), "each has its own words")
+	sui.fail = "offline"                                    # there was no connection when it began
+	sui.ran("canyon", {"score": 9900, "wave": 3})
+	screens.show_run({"score": 9900, "wave": 3, "waves": 2, "kills": 5, "time_ms": 65_000})
+	_check(not _names().any(func(n: String) -> bool: return n.contains("leaderboard") and n != "See the leaderboard") and screens.lost == "no_ticket" and screens.number == 0 and SuiLink.words("no_ticket").contains("no connection when this run began"),
+		"a run that Sui never heard of can't be ranked: nothing offers it, and he reads why")
+	await _card(9900)
 	var touched := TouchControls.active
 	TouchControls.active = true
 	_check(SuiLink.words("popup_blocked").contains("Safari or Chrome itself"), "a phone's app that opens no window: he is told where it works")
@@ -512,12 +601,35 @@ func _test_touch() -> void:
 
 func _test_board_alone() -> void:
 	print("The board from a menu")
+	sui.proof_shown.clear()
 	await SuiLink.sign_out()
 	_check(SuiLink.address() == "", "signed out")
 	var b := ScoreScreens.open_board(self)
 	_check(b.view == "board" and paused, "opens on its own, for guests")
 	await _until(func() -> bool: return b.board_state == "ready")
 	_check(b.entries.size() == 13 and b.entries.all(func(e: Dictionary) -> bool: return not e["you"]), "a guest reads every row")
+	_check(b.rows().map(func(row: Dictionary) -> String: return row["name"]) == ["Sign in to take part", "See the proof on Sui"], "and can sign in, or look at the proof")
+	_action("ui_down")
+	_action("ui_accept")
+	_check(sui.proof_shown.is_empty(), "not with a press he was still making")
+	b._t = 1.0
+	_action("ui_accept")
+	_check(sui.proof_shown == ["canyon"] and b.view == "board", "which opens beside the game")
+	_action("ui_right")
+	b._t = 1.0
+	b.focus = 1
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	root.push_input(a, true)
+	_check(sui.proof_shown.size() == 1 and b.note == ScoreScreens.NEEDS_CLICK_PROOF, "a controller's button can't open a page, so the game says what to do")
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = Vector2(640, 300)
+		click.pressed = down
+		root.push_input(click, true)
+	_check(sui.proof_shown == ["canyon", "hunt"], "then a click anywhere does it, for the tab that is open")
 	b.back()
 	await _frames(3)
 	_check(not is_instance_valid(b) and not paused, "Back closes it and the game goes on")
@@ -539,9 +651,10 @@ func _test_sign_in_from_menus() -> void:
 	_check(ScoreScreens.account_word() == "Profile", "and the menu entry says so")
 	pick.call("board")
 	_check(a.view == "board", "the board opens from there")
-	await _until(func() -> bool: return a.board_state == "ready")
+	sui.proof_shown.clear()
 	a.activate()
-	_check(a.rows().is_empty() and SuiLink.address() != "", "a habitual Enter on the board doesn't sign him out")
+	await _until(func() -> bool: return a.board_state == "ready")
+	_check(a.rows().size() == 1 and sui.proof_shown.is_empty() and SuiLink.address() != "", "a habitual Enter on the board doesn't sign him out, and opens nothing")
 	a.back()
 	pick.call("sign_out")
 	await _until(func() -> bool: return SuiLink.address() == "" and a.view == "sign_in")
@@ -633,6 +746,7 @@ func _test_game_goes_with_profile() -> void:
 	SuiLink.me = {}
 	sui.address = ""
 	sui.kept = 0
+	sui.ran("canyon", {"score": 900, "wave": 3, "kills": 9, "ms": 60_000})
 	screens.show_run({"score": 900, "waves": 2, "wave": 3, "kills": 9, "time_ms": 60000})
 	screens._ask_sign_in(true)
 	screens._sign_in("slush", false)
@@ -781,7 +895,7 @@ func _test_profile() -> void:
 	screens.show_board()
 	await _until(func() -> bool: return screens.board_state == "ready")
 	var mine := screens.entries.filter(func(e: Dictionary) -> bool: return e["you"])
-	_check(screens.entries[0]["wave"] == int(sui.entries[0]["waves"]) + 1, "with the wave each one fell in, not the waves cleared")
+	_check(screens.entries[0]["wave"] == sui.entries[0]["wave"], "with the wave each one fell in")
 	_check(mine.size() == 1 and mine[0]["name"] == "Snow Tusk" and mine[0]["face"] == 14, "the board shows his name and picture")
 	_check(screens.entries.all(func(e: Dictionary) -> bool: return e["face"] >= 0 and e["face"] < SuiLink.FACES), "and everyone else has a picture too")
 	screens.close()
@@ -1001,11 +1115,12 @@ func _test_yeti_faces() -> void:
 	a._save_profile()
 	await _until(func() -> bool: return a.busy == "")
 	_check(sui.profiles[slush] == {"name": "Tester", "face": 4, "yeti": key.call(1418)} and SuiLink.me["yeti"] == key.call(1418) and SuiLink.me["face"] == 4 and not _saves(a), "saved: the yeti, and our picture for where it can't be shown")
-	await SuiLink.submit({"score": 9_999, "waves": 7, "kills": 40, "time_ms": 400_000})
-	SuiLink.hunt_begins()
-	await SuiLink.send_hunt({"time_ms": 310_000, "kills": 31, "level": 7, "wave": 13}, true)
+	sui.ran("canyon", {"score": 9_999, "wave": 8, "kills": 40, "ms": 400_000})
+	await SuiLink.rank_run(true)
+	sui.ran("hunt", {"wave": 13, "kills": 31, "ms": 310_000})
+	await SuiLink.rank_run(true)
 	var mine: Array = (await SuiLink.board())["data"]["entries"].filter(func(e: Dictionary) -> bool: return e["you"])
-	var hunt: Dictionary = (await SuiLink.fetch_hunt())["data"]["you"]
+	var hunt: Dictionary = (await SuiLink.board("hunt"))["data"]["you"]
 	_check(mine.size() == 1 and mine[0]["yeti"] == key.call(1418) and mine[0]["face"] == 4 and hunt["yeti"] == key.call(1418), "both leaderboards know it")
 	for tab: String in ["canyon", "hunt"]:
 		var b := ScoreScreens.open_board(self, tab)
@@ -1205,80 +1320,63 @@ func _test_challenge() -> void:
 ## The hunt has a ranking of its own, on our server. Its rules are tested in web/tests/hunt.test.js, and the page in page_hunt.test.js. This is the game's
 ## side: what it asks, what it believes, and what the player reads.
 func _test_hunt_ranking() -> void:
-	print("The hunt's ranking")
+	print("Ranking a run")
 	await SuiLink.sign_out()
 	var google := "0x%064x" % 0xa11ce
-	var slush := "0x%064x" % 0x51054
-	var run := {"time_ms": 300_000, "kills": 31, "level": 7, "wave": 13}
 	sui.profiles = {google: {"name": "Tester", "face": 2}}
-	sui.signed = {}
 	sui.fail = "offline"
-	SuiLink.hunt_begins()
-	var none := await SuiLink.send_hunt(run)
-	_check(not sui.ticket and none == {"ok": false, "error": "no_ticket"} and SuiLink.words("no_ticket").contains("no connection when this hunt began"), "without a connection at the beginning it has no place, and says why")
-	SuiLink.hunt_begins()
-	_check(sui.ticket, "a hunt begins: the server hears of it, and nothing waits")
-	_check(SuiLink.ranked_as() == "" and await SuiLink.send_hunt(run) == {"ok": false, "error": "sign_in"}, "a guest has to sign in first")
+	SuiLink.run_begins("hunt", 7)
+	var none := await SuiLink.rank_run()
+	_check(SuiLink.run_state()["lost"] == "no_ticket" and none == {"ok": false, "error": "no_ticket"} and SuiLink.words("no_ticket").contains("no connection when this run began"), "without a connection at the beginning it has no place, and says why")
+	sui.ran("hunt", {"wave": 13, "kills": 31, "ms": 300_000})
+	_check(SuiLink.run_state() == {"number": sui.opened, "id": "0x%064x" % sui.opened, "waves": 13, "told": 13, "closed": true, "lost": ""}, "with one, Sui knows all of it")
+	_check(await SuiLink.rank_run() == {"ok": false, "error": "sign_in"}, "a guest has to sign in first")
 	await SuiLink.sign_in("google")
-	var first := await SuiLink.send_hunt(run)
-	var d: Dictionary = first["data"]
-	_check(first["ok"] and d["rank"] == 5 and d["best"] and d["you"]["address"] == google and d["entries"].size() == 13, "then the hunt they have just had gets its place: number %d" % d["rank"])
-	run["time_ms"] = 200_000
-	var worse: Dictionary = (await SuiLink.send_hunt(run))["data"]
-	_check(worse["rank"] == 5 and not worse["best"] and worse["you"]["ms"] == 300_000, "a shorter one is not their best, and they stay where they are")
-	sui.hunts[5]["ms"] = 300_000
-	var all: Dictionary = (await SuiLink.fetch_hunt())["data"]
+	var first := await SuiLink.rank_run()
+	_check(first == {"ok": true, "data": {"rank": 5, "best": true}}, "then the hunt they have just had gets its place (%s)" % [first])
+	sui.ran("hunt", {"wave": 9, "kills": 12, "ms": 200_000})
+	sui.signed.clear()
+	_check(await SuiLink.rank_run() == {"ok": true, "data": {"rank": 5, "best": false}} and sui.signed.is_empty(), "a shorter one is not their best: they stay where they are, and nothing is signed for it")
+	var all: Dictionary = (await SuiLink.board("hunt"))["data"]
 	var mine: Array = all["entries"].filter(func(e: Dictionary) -> bool: return e["you"])
-	_check(mine.size() == 1 and mine[0] == all["you"] and mine[0] == {"rank": 5, "name": "Tester", "short": "0x0000...11ce", "address": google, "face": 2, "yeti": "", "you": true, "ms": 300_000, "wave": 13, "kills": 31, "level": 7},
-		"the ranking says who, how long, up to which wave, how many and with which level (%s)" % [mine[0]])
-	_check(all["entries"].map(func(e: Dictionary) -> int: return e["rank"]).slice(3, 8) == [4, 5, 5, 7, 8], "as long as somebody else is the same place")
+	_check(mine.size() == 1 and mine[0] == all["you"] and mine[0] == {"rank": 5, "name": "Tester", "short": "0x0000...11ce", "address": google, "face": 2, "yeti": "", "you": true, "score": 0, "wave": 13, "kills": 31, "ms": 300_000, "level": 7, "run": google},
+		"the leaderboard says who, how long, up to which wave, how many and with which level (%s)" % [mine[0]])
 	_check(all["entries"].all(func(e: Dictionary) -> bool: return e["face"] >= 0 and e["face"] < SuiLink.FACES), "and everyone has a picture")
 	for i in 30:
-		sui.hunts.push_front({"address": "0x%064x" % (0xcafe00 + i), "ms": 500_000 + i * 1000, "kills": 60, "level": 15})
-	all = (await SuiLink.fetch_hunt())["data"]
+		sui.hunts.push_front({"address": "0x%064x" % (0xcafe00 + i), "score": 0, "wave": 21, "kills": 60, "ms": 500_000 + i * 1000, "level": 15})
+	all = (await SuiLink.board("hunt"))["data"]
 	_check(all["entries"].size() == SuiLink.ON_BOARD and all["you"]["rank"] == 35 and all["entries"].all(func(e: Dictionary) -> bool: return not e["you"]), "twenty are shown, and further down they still find themselves (number %d)" % all["you"]["rank"])
 	await SuiLink.sign_out()
-	_check((await SuiLink.fetch_hunt())["data"]["you"] == {}, "a guest reads it too, and has no row")
+	_check((await SuiLink.board("hunt"))["data"]["you"] == {}, "a guest reads it too, and has no row")
 	# a wallet
 	await SuiLink.sign_in("slush")
-	SuiLink.hunt_begins()
-	_check(await SuiLink.send_hunt(run) == {"ok": false, "error": "prove"} and SuiLink.words("prove").contains("has to sign once"), "a wallet has to sign once: it is not opened before they press, and they hear why")
-	_check((await SuiLink.send_hunt(run, true))["data"]["rank"] == 39 and (await SuiLink.send_hunt(run))["ok"], "then it goes through, and from then on without a question")
-	# a browser that still knows them, though the sign-in has run out
+	sui.ran("hunt", {"wave": 9, "kills": 12, "ms": 200_000})
+	_check(await SuiLink.rank_run() == {"ok": false, "error": "prove"} and SuiLink.words("prove").contains("has to sign"), "a wallet has to sign: it is not opened before they press, and they hear why")
+	_check(await SuiLink.rank_run(true) == {"ok": true, "data": {"rank": 40, "best": true}}, "then it goes through, behind whoever has held out just as long")
 	await SuiLink.sign_out()
-	var copies := PretendCopies.new()
-	SaveLink.pretend = copies
-	copies.owner = "3f9a77c0b1d2"
-	var guest := SuiLink.ranked_as()
-	copies.owner = slush
-	_check(guest == "" and SuiLink.ranked_as() == slush, "who has signed for their saved game here is known without signing in")
-	SaveLink.pretend = null
 	# what comes from outside
-	var odd := SuiLink._hunts({"entries": [{"rank": -4.0, "address": "0x1\n" + "a".repeat(200), "short": "0xab...cdef", "name": "a\nb\u202Ec" + "x".repeat(99), "face": 99.0, "ms": -5.0, "wave": 0.0, "kills": "many", "level": 77.0, "you": "yes"},
+	var odd := SuiLink._rows({"entries": [{"rank": -4.0, "address": "0x1\n" + "a".repeat(200), "short": "0xab...cdef", "name": "a\nb\u202Ec" + "x".repeat(99), "face": 99.0, "ms": -5.0, "wave": 0.0, "kills": "many", "level": 77.0, "you": "yes"},
 		"nonsense", {"rank": 900.0}, {}] + range(40).map(func(_i: int) -> Dictionary: return {"rank": 1.0}), "you": "me"})
 	var e: Dictionary = odd["entries"][0]
 	_check(odd["entries"].size() == 19 and odd["you"] == {} and e["rank"] == 1 and e["address"].length() == 65 and e["name"].length() == 14 and e["face"] == SuiLink._face(-1, "cdef") and not e["you"], "whatever comes from outside is cut to what can be shown (%d rows, %s)" % [odd["entries"].size(), e["name"]])
-	_check([e["ms"], e["wave"], e["kills"], e["level"], odd["entries"][1]["rank"], odd["entries"][2]["rank"], odd["entries"][18]["rank"]] == [0, 1, 0, Growth.TOP, 2, 2, 2], "and numbers stay in their bounds")
-	_check(SuiLink._hunts({}) == {"entries": [], "you": {}}, "nothing at all is an empty ranking")
+	_check([e["ms"], e["wave"], e["kills"], e["level"], odd["entries"][1]["rank"], odd["entries"][18]["rank"]] == [0, 1, 0, Growth.TOP, 2, 19], "and numbers stay in their bounds")
+	_check(SuiLink._rows({"entries": []}) == {"entries": [], "you": {}}, "nothing at all is an empty leaderboard")
 	var told := {}
-	for code in ["sign_in", "prove", "no_ticket", "old_ticket", "used_ticket", "daily_limit", "slow_down", "offline", "not_signed_in", "month_full", "no_answer"]:
+	for code in ["sign_in", "prove", "no_ticket", "old_ticket", "run_refused", "daily_limit", "slow_down", "offline", "not_signed_in", "month_full", "no_answer"]:
 		sui.fail = code
-		var a := await SuiLink.fetch_hunt()
+		var a := await SuiLink.board("hunt")
 		told[SuiLink.words(a["error"])] = code
 	_check(told.size() == 11 and not told.has(SuiLink.words("something_new")), "each thing that can go wrong has words of its own")
-	_check(["bad_ticket", "used_ticket", "bad_run", "impossible_run"].all(func(c: String) -> bool: return SuiLink.words(c) == "The leaderboard did not accept this run."), "a hunt that can't be is simply not accepted")
-	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return not h["address"] in [google, slush])
+	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return not (h["address"] in [google, "0x%064x" % 0x51054] or str(h["address"]).contains("cafe")))
 
 
 ## What the player sees of it: the hunt's own page at the end, and its tab on the leaderboard.
 func _test_hunt_screens() -> void:
 	print("The hunt's page and its tab")
-	sui.hunts = sui.hunts.filter(func(h: Dictionary) -> bool: return not str(h["address"]).contains("cafe"))      # (the test before this one)
 	await SuiLink.sign_out()
 	Hunt.from_wave = 1
 	var google := "0x%064x" % 0xa11ce
 	sui.profiles = {google: {"name": "Tester", "face": 2}}
-	sui.signed = {}
 	var over := Node.new()                                  # (stands for the hunt that is over)
 	root.add_child(over)
 	var run := {"time_ms": 300_000, "kills": 31, "level": 7, "wave": 13, "best_ms": 300_000, "record": true}
@@ -1289,12 +1387,48 @@ func _test_hunt_screens() -> void:
 	var choose := func(p: HuntPage, what: String) -> void:
 		p.focus = p.items().find_custom(func(r: Dictionary) -> bool: return r["do"] == what)
 		p.activate()
+	var ran := func(ms: int) -> void: sui.ran("hunt", {"wave": 1 + floori(ms / 25_000.0), "kills": 31, "ms": ms})
 	# a guest
-	SuiLink.hunt_begins()
+	ran.call(300_000)
 	var page := HuntPage.show_run(over, run)
 	await _frames(20)
-	_check(names.call(page) == ["Once more", "Put it on the leaderboard", "See the leaderboard", "Main menu"] and page.place == -1 and page.about()[0] == "", "a guest can play on, or put it on the leaderboard: nothing is sent for them")
-	_check(page.items()[1]["text"].begins_with("Sign in once"), "and reads that they sign in for it")
+	_check(names.call(page) == ["Once more", "Put it on the leaderboard", "See the leaderboard", "See the proof on Sui", "Main menu"] and page.place == -1 and page.about()[0] == "", "a guest can play on, or put it on the leaderboard: nothing is sent for them")
+	_check(page.items()[1]["text"].begins_with("Sign in once") and page.number == sui.opened, "and reads that they sign in for it, and the run's number on Sui")
+	var this := "0x%064x" % sui.opened
+	sui.proof_shown.clear()
+	choose.call(page, "proof")
+	_check(sui.proof_shown == [this] and other.call() == null and page.visible, "with a key or the mouse the proof of this very hunt opens at once")
+	for by: String in ["touch", "pad"]:
+		TouchControls.active = by == "touch"
+		InputDevice.family = "pad" if by == "pad" else "kbm"
+		sui.proof_shown.clear()
+		choose.call(page, "proof")
+		await _frames(2)
+		var board: ScoreScreens = other.call()
+		_check(board != null and sui.proof_shown.is_empty() and board.note == (ScoreScreens.NEEDS_CLICK_PROOF if by == "pad" else ""), "%s: browsers don't open a page for that press%s" % [by, ", so it asks for a click" if by == "pad" else ""])
+		for down: bool in ([true, false] if by == "pad" else [false]):
+			var ev: InputEvent = InputEventMouseButton.new() if by == "pad" else InputEventScreenTouch.new()
+			if ev is InputEventMouseButton:
+				ev.button_index = MOUSE_BUTTON_LEFT
+			ev.position = Vector2(640, 300)
+			ev.pressed = down
+			root.push_input(ev, true)
+		_check(sui.proof_shown == [this], "%s: %s it does" % [by, "with the click" if by == "pad" else "when the finger is lifted"])
+		for down: bool in [true, false]:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.position = Vector2(640, 300)
+			ev.pressed = down
+			root.push_input(ev, true)
+		_check(sui.proof_shown.size() == 1, "%s: and only once" % by)
+		board._t = 1.0
+		board.activate()
+		_check(sui.proof_shown == [this, this], "%s: its own line there leads to this hunt too" % by)
+		board.back()
+		await _frames(3)
+		_check(page.visible and paused and other.call() == null, "%s: Back leads to the hunt's page again" % by)
+	TouchControls.active = false
+	InputDevice.reset()
 	page.focus = 1
 	choose.call(page, "sign_in")
 	await _frames(3)
@@ -1310,12 +1444,12 @@ func _test_hunt_screens() -> void:
 	s.activate()                                            # Google
 	await _until(func() -> bool: return page.place > 0)
 	_check(page.place == 5 and page.best and page.visible and paused and other.call() == null, "signed in: it closes by itself, and the hunt they have just had is on its way (number %d)" % page.place)
-	_check(page.about() == ["Number 5 on the leaderboard", PauseMenu.GOLD] and names.call(page) == ["Once more", "See the leaderboard", "Main menu"], "the page says which place they took, and doesn't ask again")
+	_check(page.about() == ["Number 5 on the leaderboard", PauseMenu.GOLD] and names.call(page) == ["Once more", "See the leaderboard", "See the proof on Sui", "Main menu"], "the page says which place they took, and doesn't ask again")
 	# the board, on the hunt's tab
 	choose.call(page, "board")
 	await _frames(30)
 	s = other.call()
-	_check(s.view == "board" and s.which == "hunt" and s.hunts_state == "ready" and s.hunts.size() == 13 and s.board_state == "" and s.rows().is_empty(), "from there the leaderboard opens on the hunt")
+	_check(s.view == "board" and s.which == "hunt" and s.hunts_state == "ready" and s.hunts.size() == 13 and s.board_state == "" and s.rows().size() == 1, "from there the leaderboard opens on the hunt")
 	var key := func(event: InputEvent) -> void:
 		root.push_input(event, true)
 	var rb := InputEventJoypadButton.new()
@@ -1350,16 +1484,16 @@ func _test_hunt_screens() -> void:
 	page.close()
 	await _frames(2)
 	# the next one, shorter
-	SuiLink.hunt_begins()
+	ran.call(200_000)
 	page = HuntPage.show_run(over, run.merged({"time_ms": 200_000, "wave": 9, "record": false}, true))
-	page.focus = 2
-	_check(page.sending and page.about()[0].begins_with("Sending it") and names.call(page) == ["Once more", "See the leaderboard", "Main menu"], "who is signed in has nothing to do: it is on its way at once")
+	page.focus = 3
+	_check(page.sending and page.about()[0].begins_with("Sending it") and names.call(page) == ["Once more", "See the leaderboard", "See the proof on Sui", "Main menu"], "who is signed in has nothing to do: it is on its way at once")
 	await _until(func() -> bool: return page.place > 0)
 	_check(page.about()[0] == "Your best hunt is number 5 on the leaderboard" and page.items()[page.focus]["do"] == "leave", "a shorter one changes nothing there, and the chosen row stays the chosen one")
 	page.close()
 	await _frames(2)
 	# a bad connection
-	SuiLink.hunt_begins()
+	ran.call(250_000)
 	sui.fail = "offline"
 	page = HuntPage.show_run(over, run)
 	await _until(func() -> bool: return page.error != "")
@@ -1369,16 +1503,16 @@ func _test_hunt_screens() -> void:
 	_check(page.place == 5, "and then it goes")
 	page.close()
 	sui.fail = "offline"
-	SuiLink.hunt_begins()
+	ran.call(300_000)
 	page = HuntPage.show_run(over, run)
 	await _until(func() -> bool: return page.error != "")
-	_check(page.error == "no_ticket" and names.call(page) == ["Once more", "See the leaderboard", "Main menu"] and page.about()[0].contains("The next one can"), "a hunt that began without a connection can't: it says why, and offers nothing that wouldn't help")
+	_check(page.error == "no_ticket" and page.number == 0 and names.call(page) == ["Once more", "See the leaderboard", "Main menu"] and page.about()[0].contains("The next one can"), "a hunt that began without a connection can't: it says why, and offers nothing that wouldn't help")
 	page.close()
 	await _frames(2)
 	# a wallet
 	await SuiLink.sign_out()
 	await SuiLink.sign_in("slush")
-	SuiLink.hunt_begins()
+	ran.call(300_000)
 	page = HuntPage.show_run(over, run)
 	await _until(func() -> bool: return page.error != "")
 	_check(page.error == "prove" and page.items()[1]["do"] == "send" and page.items()[1]["tag"]["text"] == "Go on", "a wallet is not opened behind their back: they press for it")
@@ -1390,7 +1524,7 @@ func _test_hunt_screens() -> void:
 	# somebody who has never been here: a name first, then the hunt
 	await SuiLink.sign_out()
 	sui.profiles = {}
-	SuiLink.hunt_begins()
+	ran.call(310_000)
 	page = HuntPage.show_run(over, run)
 	choose.call(page, "sign_in")
 	await _frames(3)
@@ -1407,7 +1541,7 @@ func _test_hunt_screens() -> void:
 	await _frames(2)
 	# far down
 	for i in 30:
-		sui.hunts.push_front({"address": "0x%064x" % (0xcafe00 + i), "ms": 500_000 + i * 1000, "kills": 60, "level": 15})
+		sui.hunts.push_front({"address": "0x%064x" % (0xcafe00 + i), "score": 0, "wave": 21, "ms": 500_000 + i * 1000, "kills": 60, "level": 15})
 	s = ScoreScreens.open_board(self, "hunt")
 	await _frames(30)
 	_check(s.hunts.size() == 20 and s.own_hunt["rank"] == 35 and not s.hunts.any(func(e: Dictionary) -> bool: return e["you"]), "further down than the twenty the board still knows where they are (number %d)" % s.own_hunt["rank"])
@@ -1472,4 +1606,6 @@ func _test_outside_text() -> void:
 	_check(SuiLink._plain("a\nb\u202Ec[url]" + "x".repeat(99), 24).length() <= 24, "names are cut short")
 	_check(SuiLink._plain("a\nb\u202Ec", 24) == "abc", "and lose hidden characters")
 	_check(SuiLink._whole("99") == 0 and SuiLink._whole(-5.0) == 0 and SuiLink._whole(7.0) == 7, "numbers must be numbers")
+	var id := "0x" + "0b".repeat(32)
+	_check(SuiLink._id(id) == id and ["", null, 7, id + "0", id.to_upper(), "0x" + "-1".repeat(32), "0x');alert(1);('" + "0".repeat(48)].all(func(v: Variant) -> bool: return SuiLink._id(v) == ""), "and an object's address is nothing but that")
 	_check(ScoreScreens.commas(1234567) == "1,234,567" and ScoreScreens.commas(999) == "999", "big scores get commas")

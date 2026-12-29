@@ -7,11 +7,8 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { isValidPersonalMessageSignature } from '@mysten/sui/verify';
 import sharp from 'sharp';
 
-import { beginHunt, endHunt, readHunts } from '../lib/hunts.js';
 import { profileText } from '../lib/profile_text.js';
 import { readProfiles, removeProfile, saveProfile } from '../lib/profiles.js';
-import { login } from '../lib/saves.js';
-import { saveText } from '../lib/save_text.js';
 import { forgetPictures, listYetis, readPicture, sealed, stillHas, YETI_CAPS, yetiKey, yetisOf } from '../lib/yetis.js';
 import { smallPicture } from '../lib/yeti_picture.js';
 import { fakeChain, yetiId } from './fake_chain.js';
@@ -24,10 +21,6 @@ const ENV = {
 	KV_REST_API_URL: 'https://store.test',
 	KV_REST_API_TOKEN: 'only-a-test-value-1111',
 	LOFI_STATS_PASSWORD: 'only-a-test-password',
-	SUI_NETWORK: 'testnet',
-	LOFI_PACKAGE_ID: id('11'),
-	LOFI_BOARD_ID: id('22'),
-	LOFI_BOARD_INITIAL_VERSION: '42',
 	ENOKI_PRIVATE_KEY: 'only-a-test-value-2222',
 };
 const CONFIG = { storeToken: ENV.KV_REST_API_TOKEN };
@@ -192,18 +185,6 @@ test('one reader looks again for one player, the others do not wait', async () =
 	const asked = chain.asked;
 	await Promise.all(Array.from({ length: 5 }, (_, i) => read(ADA, NOON + 2 * DAY, `7.7.7.${i}`)));
 	assert.equal(chain.asked - asked, 2);
-});
-
-test("the hunt's ranking shows the yeti as well", async () => {
-	chain.kiosk(ADA, [44]);
-	await save(ada, { yeti: 44 });
-	const at = NOON;
-	const { signature } = await ada.signPersonalMessage(new TextEncoder().encode(saveText({ address: ADA, at })));
-	const cookie = (await call(login, { body: { address: ADA, at, signature }, raw: true })).headers.get('set-cookie').split(';')[0];
-	const { ticket } = await call(beginHunt, { body: { begin: true } });
-	const done = await call(endHunt, { body: { ticket, ms: 60_000, kills: 3, level: 2 }, cookie, now: NOON + 61_000 });
-	assert.deepEqual([done.rank, done.you.yeti, done.you.face], [1, sealed(CONFIG, 44), 3]);
-	assert.equal((await call(readHunts)).entries[0].yeti, sealed(CONFIG, 44));
 });
 
 // --- The pictures ----------------------------------------------------------------------------------------------------------

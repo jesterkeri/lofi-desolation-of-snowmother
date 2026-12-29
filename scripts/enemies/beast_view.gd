@@ -21,31 +21,67 @@ var _t := 0.0
 var _dir := 0                           ## 0..31; even where a move only has the sixteen
 var _angle := 0.0                       ## the exact screen angle, for moves that only have the eight main directions
 var _len := 0.0                         ## seconds this move is stretched to (0 = as made)
+var _known: Dictionary                  ## (as in _cache)
 var _data: Dictionary
-var _pages: Array
-var _spages: Array
 var _body: Sprite2D
 var _shade: Sprite2D
 var flies := 0.0                        ## px from the ground to the middle of its body while something carries it off its feet; 0 = it stands
 
-static var _cache := {}
+static var _cache := {}                 ## name -> {"data", "dir", "pages" and "shadow_pages": the pictures, null as long as nobody has needed one, "first", "whole"}
 static var _line: Array[String] = []    ## who is being unpacked slowly, and who comes after
 
 
 ## Loads an animal's drawings ahead of time. In the browser that takes seconds, so do it while a level loads, never when
 ## the first one jumps out (22 Dec: the game froze for about ten seconds as the first wolf appeared).
 static func warm(name_: String) -> void:
-	if _cache.has(name_):
-		return
-	var dir := "res://art/characters/%s/" % name_
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + name_ + ".json"))
-	_cache[name_] = {"data": d, "pages": (d["pages"] as Array).map(func(p: String) -> Texture2D: return load(dir + p)),
-		"shadow_pages": (d["shadow_pages"] as Array).map(func(p: String) -> Texture2D: return load(dir + p))}
+	var c := _begin(name_)
+	for list: String in ["pages", "shadow_pages"]:
+		for i in (c[list] as Array).size():
+			_page(c, list, i)
+	c["whole"] = true
+
+
+## What is known of its drawings, without a single picture yet.
+static func _begin(name_: String) -> Dictionary:
+	if not _cache.has(name_):
+		var dir := "res://art/characters/%s/" % name_
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + name_ + ".json"))
+		var c := {"data": d, "dir": dir, "pages": [], "shadow_pages": [], "first": false, "whole": false}
+		for list: String in ["pages", "shadow_pages"]:
+			(c[list] as Array).resize((d[list] as Array).size())
+		_cache[name_] = c
+	return _cache[name_]
+
+
+## One of its pictures. Whoever is shown before all of them are unpacked gets the one he needs at once.
+static func _page(c: Dictionary, list: String, i: int) -> Texture2D:
+	if c[list][i] == null:
+		c[list][i] = load(c["dir"] + c["data"][list][i])
+	return c[list][i]
 
 
 ## Are its drawings unpacked? In the browser nobody should be put into the world before: he would hold everything up for a second.
 static func at_hand(name_: String) -> bool:
-	return _cache.has(name_) or not OS.has_feature("web")
+	return not OS.has_feature("web") or _cache.has(name_) and _cache[name_]["whole"]
+
+
+## Are those here that it is seen in first (warm_first)?
+static func begun(name_: String) -> bool:
+	return at_hand(name_) or _cache.has(name_) and _cache[name_]["first"]
+
+
+## Only these moves, seen from these sides: {move: [views]}. The rest can come while it is on already (warm_slowly).
+static func warm_first(name_: String, seen: Dictionary, tree: SceneTree) -> void:
+	var c := _begin(name_)
+	var sides := {"pages": c["data"]["regions"], "shadow_pages": c["data"]["shadows"]["l"]}
+	for list: String in sides:
+		for m: String in seen:
+			for view: String in seen[m]:
+				for r: Array in (sides[list].get(view, {}) as Dictionary).get(m, []):
+					var i := int(r[0])
+					if c[list][i] == null:
+						c[list][i] = await Gently.picture(c["dir"] + c["data"][list][i], tree)
+	c["first"] = true
 
 
 ## Lets an animal's drawings go again (they take a lot of memory). Whoever is on screen keeps his.
@@ -56,10 +92,10 @@ static func forget(name_: String) -> void:
 ## The same, a page every few frames, so the picture keeps moving meanwhile (Gently), and one animal after the other: whoever was asked for
 ## first is there first (the wolves, in a survival run). Await it.
 static func warm_slowly(name_: String, tree: SceneTree) -> void:
-	if _cache.has(name_):
+	if _whole(name_):
 		return
 	if name_ in _line:                         # already asked for: wait for it, don't unpack it twice
-		while name_ in _line and not _cache.has(name_):
+		while name_ in _line and not _whole(name_):
 			await tree.process_frame
 		return
 	_line.append(name_)
@@ -70,25 +106,24 @@ static func warm_slowly(name_: String, tree: SceneTree) -> void:
 
 
 static func _warm_now(name_: String, tree: SceneTree) -> void:
-	if _cache.has(name_):
-		return
-	var dir := "res://art/characters/%s/" % name_
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + name_ + ".json"))
-	var got := {"pages": [], "shadow_pages": []}
-	for list in got:
-		for p in d[list]:
-			got[list].append(await Gently.picture(dir + p, tree))
-			if _cache.has(name_):              # somebody needed them all at once meanwhile
+	var c := _begin(name_)
+	for list: String in ["pages", "shadow_pages"]:
+		for i in (c[list] as Array).size():
+			if c["whole"]:                     # somebody needed them all at once meanwhile
 				return
-	_cache[name_] = {"data": d, "pages": got["pages"], "shadow_pages": got["shadow_pages"]}
+			if c[list][i] == null:
+				c[list][i] = await Gently.picture(c["dir"] + c["data"][list][i], tree)
+	c["whole"] = true
+
+
+static func _whole(name_: String) -> bool:
+	return _cache.has(name_) and _cache[name_]["whole"]
 
 
 func _ready() -> void:
 	var dir := "res://art/characters/%s/" % who
-	warm(who)
-	_data = _cache[who]["data"]
-	_pages = _cache[who]["pages"]
-	_spages = _cache[who]["shadow_pages"]
+	_known = _begin(who)
+	_data = _known["data"]
 	_shade = _sprite("Shade", float(_data["shadow_px_per_m"]))
 	_shade.material = CastShadow.material_for("sprite")       # hard-edged navy, never twice as dark in the world's shade
 	_shade.z_as_relative = false
@@ -260,13 +295,13 @@ func _show(i: int) -> void:
 	var m := move
 	if flip and m.begins_with("prowl"):    # a mirrored drawing looks the other way
 		m = "prowl_r" if m == "prowl_l" else "prowl_l"
-	_put(_body, _pages, _data["regions"][view][m][i], flip)
+	_put(_body, "pages", _data["regions"][view][m][i], flip)
 	var side := sun if not flip else ("l" if sun == "r" else "r")
-	_put(_shade, _spages, _data["shadows"][side][view][m][i], flip)
+	_put(_shade, "shadow_pages", _data["shadows"][side][view][m][i], flip)
 
 
-func _put(s: Sprite2D, pages: Array, r: Array, flip: bool) -> void:
-	s.texture = pages[int(r[0])]
+func _put(s: Sprite2D, list: String, r: Array, flip: bool) -> void:
+	s.texture = _page(_known, list, int(r[0]))
 	s.region_rect = Rect2(r[1], r[2], r[3], r[4])
 	s.flip_h = flip
 	s.offset = Vector2(-float(r[5]) - float(r[3]) if flip else float(r[5]), r[6])

@@ -5,6 +5,8 @@ extends Node2D
 ## be cut off at every moment. Without the hunters' drawings the mammoth is alone: it staggers, bleeds, sees Lofi, and roars.
 
 const BAND := ["human_spearman", "human_clubber"]
+## What the scene shows of the mammoth, and from which sides: enough to begin with (BeastView.warm_first). A few drawings of its turns are missing, those come as they are needed.
+const SEEN := {"idle": ["ese"], "tusk": ["ese"], "flinch": ["ese"], "brace": ["d11"], "charge": ["d11"], "skid": ["e"], "walk": ["d34"]}
 const PX := BeastView.PX_PER_M
 const LOOK := Vector2(-110, -175)               ## where the camera looks, from its feet: its back and the hunters before it are both in the picture
 const BARS := 0.105                              ## the dark bars at the top and the bottom, as a share of the screen
@@ -410,10 +412,12 @@ func _hurl(i: int) -> void:
 	who.look_at_spot(m.global_position)
 	who.once(["throw_spear", "thrust"])
 	Sound.at("yeti_swing", who, 0.9, 1.3)
+	var his := who.get_instance_id()                      # (whoever skips the scene sends him away while his spear still flies)
 	var hurts := func() -> void:
 		if _ending or not is_instance_valid(m):
 			return
-		var from := who.global_position if is_instance_valid(who) else m.global_position + Vector2(0, 300)
+		var he := instance_from_id(his) as Node2D if is_instance_id_valid(his) else null
+		var from := he.global_position if he else m.global_position + Vector2(0, 300)
 		m.perform("flinch")
 		Blood.splash(m.get_parent(), m.near_point(from), from - m.global_position, 1.4)
 		Sound.at("yeti_hurt", m, 1.4, 0.5)

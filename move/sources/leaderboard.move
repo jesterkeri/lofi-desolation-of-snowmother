@@ -1,4 +1,5 @@
-/// The survival leaderboard of "Lofi: Desolation of Snowmother".
+/// The FIRST survival leaderboard of "Lofi: Desolation of Snowmother". Since 30 December 2026 the game uses both of
+/// those in `runs`, where Sui itself keeps the time of every run and adds up its points.
 ///
 /// One shared board keeps the best 20 runs, one per player. Anyone may submit a run for their own address.
 ///
@@ -195,6 +196,12 @@ public fun remove_entry(_: &AdminCap, board: &mut Leaderboard, player: address) 
     assert!(index.is_some(), ENotOnTheBoard);
     let entry = board.entries.remove(index.destroy_some());
     event::emit(EntryRemoved { board: object::id(board), player, score: entry.score });
+}
+
+/// Shuts this board for good, for old versions of the code too: from here on it takes no more scores. It believed what
+/// a player's browser said, and the boards in `runs` don't. What stands on it can still be read.
+public fun retire(_: &AdminCap, board: &mut Leaderboard) {
+    board.version = 0;
 }
 
 // === The checks ===

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="index.icon.png">
+<title>Lofi: Desolation of Snowmother, the proof behind every run</title>
+<meta name="description" content="Every survival run of the game is on Sui, wave by wave. Your browser checks it again here.">
+<meta property="og:title" content="The proof behind every run">
+<meta property="og:description" content="Every survival run of Lofi: Desolation of Snowmother is on Sui, wave by wave. Your browser checks it again here.">
+<meta property="og:image" content="https://lofi-snowmother.vercel.app/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="proof.css">
+<header>
+	<p><a href="/">Back to the game</a></p>
+	<h1>Check any run yourself</h1>
+	<p class="lead">Both leaderboards of Lofi: Desolation of Snowmother are on Sui, a public blockchain. So is every run of survival, from its first second to its last. This page gets them from Sui and not from our server, and your browser works each one out again.</p>
+</header>
+<main>
+	<section class="lists" aria-label="Runs">
+		<div class="tabs" role="tablist">
+			<button role="tab" id="tab-canyon" data-list="canyon" aria-controls="list">The canyon</button>
+			<button role="tab" id="tab-hunt" data-list="hunt" aria-controls="list">The hunt</button>
+			<button role="tab" id="tab-latest" data-list="latest" aria-controls="list">Latest runs</button>
+		</div>
+		<p class="about" id="about"></p>
+		<ol id="list" role="tabpanel" tabindex="-1"></ol>
+		<p class="note" id="list-note" role="status"></p>
+	</section>
+	<article id="run" aria-live="polite" tabindex="-1">
+		<p class="note" id="run-note" role="status"></p>
+		<div id="found" hidden>
+			<h2 id="who"></h2>
+			<p class="worth"><strong id="worth"></strong> <span id="how"></span></p>
+			<ul id="checks"></ul>
+			<h3>Wave by wave</h3>
+			<div class="trail-head" aria-hidden="true"><span>Wave</span><span>Fallen</span><span id="points-head">Points</span><span>Game clock</span><span>Sui's clock</span></div>
+			<ol id="trail"></ol>
+			<p class="links"><a id="on-suiscan" target="_blank" rel="noopener">This run on Suiscan</a> <button id="copy" type="button">Copy the link to this proof</button></p>
+		</div>
+	</article>
+</main>
+<footer>
+	<h2>What this can't show</h2>
+	<p>That a person was playing. What happens in a run comes from the player's browser, and somebody could write a program that makes it up. That program would have to do it live, wave after wave, while Sui's clock is running. It could never send a score: nothing takes one, because Sui adds the points up itself.</p>
+	<p class="links"><a id="hall" target="_blank" rel="noopener">Both leaderboards on Suiscan</a> <a href="https://github.com/jesterkeri/lofi-desolation-of-snowmother/blob/main/move/sources/runs.move" target="_blank" rel="noopener">The contract that decides all this</a> <a href="https://github.com/jesterkeri/lofi-desolation-of-snowmother/blob/main/web/lib/check_run.js" target="_blank" rel="noopener">What your browser checks</a></p>
+</footer>
+<script type="module" src="proof.js"></script>
+</html>

@@ -1,9 +1,10 @@
-// The rules of the sponsor, each shown refusing the bad case. No packages and no network:
+// What all server functions share, and the second half of a player's signature (/api/execute), each rule shown refusing the bad case. No packages and no network:
 //     node --test tests/server.test.js
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { CAPS, COMMANDS_PER_MONTH, execute, maxScore, minTimeMs, readRun, sponsor } from '../lib/server.js';
+import { claimRun, makeTicket } from '../lib/runs.js';
+import { CAPS, COMMANDS_PER_MONTH, execute } from '../lib/server.js';
 
 const ALICE = `0x${'a1'.repeat(32)}`;
 const BOB = `0x${'b0'.repeat(32)}`;
@@ -11,16 +12,15 @@ const DIGEST = 'A'.repeat(43);
 const SIGNATURE = 'c2lnbmF0dXJl';
 const NOON = Date.UTC(2026, 11, 26, 12);
 
+const IDS = { network: 'testnet', package: `0x${'11'.repeat(32)}`, hall: `0x${'22'.repeat(32)}`, hallVersion: '42' };
 const ENV = {
-	SUI_NETWORK: 'testnet',
-	LOFI_PACKAGE_ID: `0x${'11'.repeat(32)}`,
-	LOFI_BOARD_ID: `0x${'22'.repeat(32)}`,
-	LOFI_BOARD_INITIAL_VERSION: '42',
 	ENOKI_PRIVATE_KEY: 'only-a-test-value-0000',
 	KV_REST_API_URL: 'https://store.test',
 	KV_REST_API_TOKEN: 'only-a-test-value-1111',
 };
-const RUN = { address: ALICE, score: 450, waves: 1, kills: 2, timeMs: 20_000 };
+const RUN = { id: `0x${'33'.repeat(32)}`, version: '7', mode: 'canyon', openedAt: NOON };
+/** The ticket of a run that began at noon that day. */
+const ticket = (openedAt = NOON) => makeTicket({ storeToken: ENV.KV_REST_API_TOKEN }, { ...RUN, openedAt });
 
 /** A tiny Redis that knows the commands we use. */
 let data;
@@ -75,16 +75,16 @@ function request(body, { ip = '1.2.3.4', origin = 'https://lofi.test' } = {}) {
 }
 
 async function call(handler, body, { env = ENV, now = NOON, ...from } = {}) {
-	const buildCall = async (config, run) => JSON.stringify([config.packageId, config.boardId, run]);
-	const response = await handler(request(body, from), { env, now, fetch, enoki, buildCall });
+	const chain = (config) => ({ claim: async (run, player) => JSON.stringify([config.packageId, config.hallId, run, player]) });
+	const response = await handler(request(body, from), { env, now, fetch, enoki, chain, why: () => '', ids: IDS });
 	return { status: response.status, ...(await response.json()) };
 }
 
-const askToSponsor = (run = {}, from) => call(sponsor, { ...RUN, ...run }, from);
+const askToSponsor = (body = {}, from) => call(claimRun, { address: ALICE, ticket: ticket(from?.now), ...body }, from);
 const askToExecute = (body = {}, from) => call(execute, { digest: DIGEST, signature: SIGNATURE, ...body }, from);
 const created = () => calls.filter(([name]) => name === 'create').length;
 
-test('a good run goes through, with the player as the sender', async () => {
+test('a claim goes through, with the player as the sender', async () => {
 	assert.deepEqual(await askToSponsor(), { status: 200, bytes: 'Ynl0ZXM=', digest: DIGEST });
 	const [, input] = calls[0];
 	assert.equal(input.sender, ALICE);
@@ -95,11 +95,11 @@ test('a good run goes through, with the player as the sender', async () => {
 });
 
 test('extra fields are ignored: package, function, network and bytes come from the server only', async () => {
-	await askToSponsor({ packageId: BOB, target: '0x2::coin::burn', network: 'mainnet', bytes: 'AAAA', sender: BOB });
+	await askToSponsor({ packageId: BOB, target: '0x2::coin::burn', network: 'mainnet', bytes: 'AAAA', sender: BOB, run: BOB });
 	const [, input] = calls[0];
 	assert.equal(input.sender, ALICE);
 	assert.equal(input.network, 'testnet');
-	assert.deepEqual(JSON.parse(input.transactionKindBytes), [ENV.LOFI_PACKAGE_ID, ENV.LOFI_BOARD_ID, RUN]);
+	assert.deepEqual(JSON.parse(input.transactionKindBytes), [IDS.package, IDS.hall, RUN, ALICE]);
 });
 
 for (const name of Object.keys(ENV)) {
@@ -120,7 +120,7 @@ test('when the counters are down nothing is sponsored', async () => {
 	assert.equal(calls.length, 0);
 });
 
-test('the 11th run of a day from one address is refused, and the next day is fine', async () => {
+test('one more run than an address may send in a day is refused, and the next day is fine', async () => {
 	for (let i = 0; i < CAPS.addressPerDay; i++) {
 		const from = { ip: `10.0.0.${i}` };
 		assert.equal((await askToSponsor({}, from)).status, 200);
@@ -131,8 +131,8 @@ test('the 11th run of a day from one address is refused, and the next day is fin
 	assert.equal((await askToSponsor({}, { ip: '10.0.0.99', now: NOON + 86_400_000 })).status, 200);
 });
 
-test('asking many times before signing does not get past the 10 a day', async () => {
-	data.set(`address:2026-12-26:${ALICE}`, '10');
+test('asking many times before signing does not get past the day\'s limit', async () => {
+	data.set(`address:2026-12-26:${ALICE}`, String(CAPS.addressPerDay));
 	data.set(`pending:${DIGEST}`, ALICE);
 	assert.deepEqual(await askToExecute(), { status: 429, error: 'daily_limit' });
 	assert.equal(calls.length, 0);
@@ -207,7 +207,7 @@ test('the digest can not reach another address at Enoki', async () => {
 	assert.equal(calls.length, 0);
 });
 
-test('a guest can not submit: no address, no sponsoring', async () => {
+test('a guest can not claim: no address, no sponsoring', async () => {
 	for (const address of [undefined, '', '0x', '0x1', 'guest', ALICE.slice(2), `${ALICE}00`]) {
 		assert.deepEqual(await askToSponsor({ address }, { ip: `ip-${address}` }), { status: 400, error: 'bad_address' });
 	}
@@ -218,35 +218,8 @@ test('other pages, no origin, no IP, broken and oversized requests are refused',
 	assert.equal((await askToSponsor({}, { origin: 'https://evil.test' })).status, 403);
 	assert.equal((await askToSponsor({}, { origin: null })).status, 403);
 	assert.equal((await askToSponsor({}, { ip: null })).status, 400);
-	assert.equal((await call(sponsor, '{nope')).status, 400);
-	assert.equal((await call(sponsor, 'null')).status, 400);
-	assert.equal((await call(sponsor, JSON.stringify({ ...RUN, x: 'y'.repeat(2000) }), { ip: '9.9.9.9' })).status, 413);
+	assert.equal((await call(claimRun, '{nope')).status, 400);
+	assert.equal((await call(claimRun, 'null')).status, 400);
+	assert.equal((await call(claimRun, JSON.stringify({ x: 'y'.repeat(2000) }), { ip: '9.9.9.9' })).status, 413);
 	assert.equal(calls.length, 0);
-});
-
-// The same numbers as in move/tests/leaderboard_tests.move, so the two can't drift apart unnoticed.
-test('the limits match the contract', () => {
-	assert.equal(maxScore(1, 2), 1_050);
-	assert.equal(maxScore(1, 18), 7_450);
-	assert.equal(maxScore(5, 20), 11_750);
-	const least = [[0, 0, 0], [0, 1, 1_800], [1, 2, 2_160], [2, 5, 6_120], [5, 20, 20_160], [6, 27, 25_560], [100, 5_150, 2_140_560]];
-	for (const [waves, kills, ms] of least) assert.equal(minTimeMs(waves, kills), ms);
-});
-
-test('impossible runs are refused before anything is paid', () => {
-	const good = { ...RUN, score: 1_050, timeMs: 2_160 };
-	assert.deepEqual(readRun(good), good);
-	const bad = [
-		{ score: 1_051 },
-		{ timeMs: 2_159 },
-		{ timeMs: 0 },
-		{ score: 0 },
-		{ kills: 0 },
-		{ kills: 19 },
-		{ waves: 101, kills: 5_252 },
-	];
-	for (const change of bad) assert.throws(() => readRun({ ...good, ...change }), { code: 'impossible_run' });
-	for (const score of [-1, 1.5, NaN, Infinity, '450', null, 2 ** 60]) {
-		assert.throws(() => readRun({ ...good, score }), { code: 'bad_run' });
-	}
 });

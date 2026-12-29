@@ -33,6 +33,11 @@
 //        ice by controller alone: over the frozen lake and back, "Break the ice", one press
 //        boss by controller alone: in through the cleft at the end of the trail, the scene with the hunters, and half a minute of the fight
 //                (--url=...?weak=1: one blow is enough, and it goes on to the last page and the menu)
+//        judge the judges' link: the loading screen with what there is to see, the page, and its stops one after another, each with pictures and how long it took to begin:
+//                --stops=mammoth,canyon,hunt,map,story,board (all of them if left out). By keys, by controller alone with --pad, by touch with --phone
+//        run a whole run in the canyon from the judges' link, as a guest (--hunt: in the hunt): he strikes for --for=60 seconds, then stands still until he falls. Does "See the
+//                proof on Sui" open the proof of that very run, and what does it say? By keys, by controller alone with --pad, by touch with --phone. Also on the live site, where
+//                every run is written down on Sui like anybody's: --most=400 --url=https://lofi-snowmother.vercel.app/ (on localhost the server of ranking, with ... site)
 //        roll a dodge roll on the snowfield, and a flash step from the same spot
 //        fight starts on the road before the wolves and measures frames while they come
 //        tornado he lets the tornado loose on the wolves in the forest: how long does a frame take while it spins? Four pictures of it
@@ -142,6 +147,8 @@ setTimeout(() => {
 }, Number(opt('most', 100)) * 1000);
 
 const problems = [];
+const born = Date.now(), first = new Map(); // when each of them came for the first time
+problems.push = (text) => { if (!first.has(text)) first.set(text, (Date.now() - born) / 1000); return Array.prototype.push.call(problems, text); };
 const said = []; // everything the game wrote, and when (the 'land' probe: with "args":["--verbose"] in the page it names each file as it loads)
 let step = 'loading'; // the last picture taken: where in the run a message came
 let ws, session, targetId; // Chrome's
@@ -962,8 +969,8 @@ try {
 			await wait(2500);
 			await picture('5_saved');
 			// a run and a hunt of theirs, so that both boards have a row with the yeti
-			await js("LofiSui.submitScore(7600, 6, 40, 300000, () => {}); LofiSui.huntBegins(); LofiSui.sendHunt(1500, 3, 4, true, () => {}); 1", false);
-			await wait(900);
+			await js("(async () => { for (const mode of ['canyon', 'hunt']) { LofiSui.runBegins(mode, 4); await new Promise((ok) => setTimeout(ok, 3500)); LofiSui.runWave('[1,0,0,0,0,0,0]', 0, 3000, true); await new Promise((ok) => LofiSui.rankRun(true, ok)); } window.__ran = 1; })(); 1", false);
+			for (let i = 0; i < 60 && !(await js('window.__ran || 0', false)); i += 1) await wait(250);
 			if (PHONE) await line(3, 95); else { for (let i = 0; i < 3; i += 1) await go(1); await yes(); }           // See the leaderboard
 			await wait(3000);
 			await picture('6_the_canyon');
@@ -1003,7 +1010,59 @@ try {
 		if (BYPAD) await hit(4); else await key('q', 'KeyQ', 81);
 		await wait(2500);
 		await picture('7_the_canyon');
-		console.log('page:', await js("fetch('/api/save/hunt').then((r) => r.json()).then((a) => JSON.stringify({ rows: a.entries.length, first: a.entries[0] && [a.entries[0].rank, a.entries[0].ms, a.entries[0].wave, a.entries[0].level], you: a.you && a.you.rank }))"));
+		console.log('the run:', await js('LofiSui.runState()', false));
+		console.log('page:', await js("new Promise((ok) => LofiSui.readBoard('hunt', ok)).then((text) => { const a = JSON.parse(text).data; return JSON.stringify({ rows: a.entries.length, first: a.entries[0] && [a.entries[0].rank, a.entries[0].ms, a.entries[0].wave, a.entries[0].level], you: a.you && a.you.rank }); })"));
+	}
+	if (what === 'run') {
+		const hunt = args.includes('--hunt'), u = H / 720;
+		const heard = async () => JSON.parse(await js('LofiSound.state()', false)).heard || {};
+		const told = async () => JSON.parse(await js('LofiSui.runState()', false));
+		const down = async (n) => { for (let i = 0; i < n; i += 1) await (BYPAD ? hit(13, 60) : key('ArrowDown', 'ArrowDown', 40)); };
+		await send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const real = window.fetch; window.fetch = (to, how) => { if (String(to).endsWith('/api/run') && how?.method === 'POST') window.__begun = how.body; return real(to, how); }; }" }); // (what the page asks our server for)
+		await start(`${URL_}?judge`, BYPAD);
+		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await wait(600);
+		if (PHONE) await press(...row(hunt ? 2 : 1, 6));
+		else { await down(hunt ? 2 : 1); await (BYPAD ? hit(0) : key('Enter', 'Enter', 13)); }
+		for (let i = 0; i < 300 && !(await told()).number; i += 1) await wait(200);
+		const { number, id } = await told();
+		console.log(`run number ${number} is open on Sui: ${await js('window.__begun', false)}, ${id}`);
+		const until = Date.now() + Number(opt('for', 60)) * 1000;
+		for (let i = 0; Date.now() < until && !(await heard()).you_died; i += 1) {
+			if (PHONE) await press(W - 149 * u, 574 * u);
+			else if (BYPAD) await hit(2, 60);
+			else {
+				const [k, code, vk] = [['d', 'KeyD', 68], ['w', 'KeyW', 87], ['a', 'KeyA', 65], ['s', 'KeyS', 83]][Math.floor(i / 4) % 4];
+				await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk });
+				await key('j', 'KeyJ', 74);
+				await wait(150);
+				await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+				if (i % 9 === 4) await key('r', 'KeyR', 82); // vines
+				if (i % 24 === 8) await key('t', 'KeyT', 84); // tornado
+			}
+			if (i % 60 === 59) await picture(`1_plays_${(i + 1) / 60}`);
+		}
+		const stood = Date.now();
+		while (!(await heard()).you_died && Date.now() - stood < 240000) await wait(400);
+		console.log((await heard()).you_died ? `he fell ${((Date.now() - stood) / 1000).toFixed(0)} s after he stopped` : 'HE STILL STANDS');
+		await wait(2600);
+		await picture('2_he_fell');
+		// "See the proof on Sui" is the fourth line, for a guest. The browser opens it beside the game: right away for a key or a finger, for a controller after one click
+		if (PHONE) await press(...row(3, hunt ? 5 : 6));
+		else { await down(3); await (BYPAD ? hit(0) : key('Enter', 'Enter', 13)); }
+		await wait(700);
+		if (BYPAD) { await picture('3_asks_for_a_click'); await press(W / 2, H * 0.8); }
+		await wait(2500);
+		await picture('4_behind_it');
+		const windows = SAFARI ? (await send('Lofi.windows')).windows : (await fetch(`http://127.0.0.1:${new URL(ws.url).port}/json/list`).then((r) => r.json())).filter((t) => t.type === 'page').map((t) => t.url);
+		console.log(windows.some((w) => w.includes(`proof.html#${id}`)) ? 'the proof of this very run has opened beside the game' : `THE PROOF DID NOT OPEN: ${windows.join(' , ')}`);
+		for (let i = 0; i < 60 && !(await told()).closed; i += 1) await wait(500);
+		console.log('the page says:', JSON.stringify(await told()));
+		if (!SAFARI) await send('Page.bringToFront'); // (the new page lies over it)
+		await send('Page.navigate', { url: `${URL_}proof.html#${id}` });
+		await wait(6000);
+		await picture('5_proof');
+		console.log('the proof page:', await js("[document.getElementById('worth')?.textContent + document.getElementById('how')?.textContent, ...[...document.querySelectorAll('#checks li')].map((l) => l.textContent.trim())].join(' | ')", false));
 	}
 	if (what === 'wave') {
 		await start(URL_);
@@ -1199,6 +1258,95 @@ try {
 		}
 		const all = [...self.values()].reduce((a, b) => a + b, 0);
 		for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, Number(opt('top', 34)))) console.log(`${((v / all) * 100).toFixed(1).padStart(5)}%  ${k}`);
+	}
+	if (what === 'judge') {
+		const STOPS = ['mammoth', 'canyon', 'hunt', 'map', 'story', 'board'];
+		const NEEDS = { mammoth: ['late_arena.pck', 'late_mammoth.pck', 'late_band.pck'], canyon: ['late_arena.pck', 'late_wolves.pck'], hunt: ['late_road.pck', 'late_open.pck', 'late_wolves.pck'], map: ['late_road.pck', 'late_open.pck', 'late_villagers.pck'], story: ['late_story.pck', 'late_villagers.pck'], board: [] };
+		const song = async () => JSON.parse(await js('LofiMusic.state()', false)).want;
+		// a line of the page (its block is centred on the height, 47 px from line to line)
+		const go = async (id) => {
+			const i = STOPS.indexOf(id);
+			if (PHONE) return press(...row(i, STOPS.length));
+			if (BYPAD) {
+				for (let n = 0; n < STOPS.length; n += 1) await hit(12, 40); // up to the first line ...
+				for (let n = 0; n < STOPS.length; n += 1) await hit(12, 40);
+			}
+			return press(...row(i, STOPS.length));
+		};
+		const choose = async (id, on) => {
+			let at = on; // which line it points to
+			const i = STOPS.indexOf(id);
+			while (!PHONE && at !== i) {
+				if (BYPAD) await hit(13, 60);
+				else await key('ArrowDown', 'ArrowDown', 40);
+				at = (at + 1) % STOPS.length;
+			}
+			if (PHONE) await go(id);
+			else if (BYPAD) await hit(0);
+			else await key('Enter', 'Enter', 13);
+		};
+		const early = setTimeout(() => picture('0_loading').catch(() => {}), Number(opt('early', 1200)));
+		await start(`${URL_}${URL_.includes('?') ? '&' : '?'}judge`, BYPAD);
+		clearTimeout(early);
+		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await wait(600);
+		await picture('1_page');
+		if (!PHONE) {
+			if (BYPAD) await hit(5);
+			else await key('e', 'KeyE', 69);
+			await picture('2_controls');
+			if (BYPAD) await hit(4);
+			else await key('q', 'KeyQ', 81);
+		}
+		let on = 0;
+		for (const id of opt('stops', STOPS.join(',')).split(',')) {
+			const t = Date.now();
+			const was = await js(`Math.round(100 * LofiLoader.part(${JSON.stringify(NEEDS[id])}))`, false);
+			await choose(id, on);
+			on = (STOPS.indexOf(id) + 1) % STOPS.length;
+			if (NEEDS[id].length && was < 100) await picture(`${id}_waits`);
+			const sung = { mammoth: 'boss', canyon: 'fight', hunt: '', map: 'explore', story: 'story', board: 'title' }[id];
+			let files = 0; // when all of them were there
+			for (let i = 0; i < 400; i += 1) {
+				const here = NEEDS[id].length ? await js(`LofiLoader.part(${JSON.stringify(NEEDS[id])}) >= 1`, false) : true;
+				if (here) files ||= Date.now();
+				if (here && (!sung || String(await song()).startsWith(sung))) break;
+				await wait(150);
+			}
+			console.log(`${id}: ${was}% of its files were here, all of them after ${((files - t) / 1000).toFixed(1)} s, it began after ${((Date.now() - t) / 1000).toFixed(1)} s (music: ${await song()})`);
+			for (let i = 1; i <= Number(opt('looks', 3)); i += 1) {
+				await wait(Number(opt('every', 2500)));
+				await picture(`${id}_${i}`);
+			}
+			if (id === 'board') {
+				if (BYPAD) await hit(1);
+				else if (PHONE) await press(W - 60 * (H / 720), H - 62 * (H / 720));
+				else await key('Escape', 'Escape', 27);
+				await wait(900);
+				await picture('board_back');
+				continue;
+			}
+			if (id === 'story') break; // (his own game begins: that is what the other checks are for)
+			// back: the game's menu, its last line, which asks once more in a run. A phone has its own buttons for all of it (a key would tell the game that there is a keyboard)
+			const u = H / 720, inRun = ['canyon', 'hunt'].includes(id);
+			if (id === 'mammoth') { // out of the scene first
+				if (BYPAD) await hit(1);
+				else if (PHONE) await press(W - 71 * u, 48 * u);
+				else await key('Escape', 'Escape', 27);
+				await wait(2500);
+				await picture('mammoth_fight');
+			}
+			if (BYPAD) await hit(9);
+			else if (PHONE) await press(W - 177 * u, 52 * u);
+			else await key('Escape', 'Escape', 27);
+			await wait(500);
+			await picture(`${id}_menu`);
+			if (BYPAD) await hit(12);
+			else if (!PHONE) await key('ArrowUp', 'ArrowUp', 38);
+			for (let i = 0; i < (inRun ? 2 : 1); i += 1) await (BYPAD ? hit(0) : PHONE ? press(...row(inRun ? 2 : 1, inRun ? 3 : 2)) : key('Enter', 'Enter', 13));
+			await wait(3500);
+			await picture(`${id}_back`);
+		}
 	}
 	if (what === 'boss') {
 		const push = (x, y) => js(`__pad.axes[0] = ${x}; __pad.axes[1] = ${y}; __pad.timestamp = performance.now(); 1`, false);
@@ -1581,5 +1729,5 @@ try {
 }
 if (opt('say', '')) console.log(said.filter((x) => x[1].includes(opt('say', ''))).map((x) => `${((x[0] - said[0][0]) / 1000).toFixed(1)} s: ${x[1]}`).slice(0, Number(opt('lines', 60))).join('\n') || `nothing with "${opt('say', '')}" in the console`); // --say=FOX: what the game itself wrote
 if (away) console.log(`the player counter was ${await js("fetch('/api/play').then((r) => 'NOT blocked, it answered ' + r.status, () => 'never told')", false)}`); // (a GET counts nobody)
-console.log(problems.length ? `console: ${problems.length} messages\n  ${[...new Set(problems)].slice(0, Number(opt('lines', 12))).join('\n  ')}` : 'console: clean');
+console.log(problems.length ? `console: ${problems.length} messages\n  ${[...first].slice(0, Number(opt('lines', 12))).map(([text, at]) => `${text}${problems.length > first.size ? ` (${problems.filter((p) => p === text).length} times, first after ${at.toFixed(0)} s)` : ''}`).join('\n  ')}` : 'console: clean');
 goAway(0);

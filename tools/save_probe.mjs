@@ -6,8 +6,9 @@
 //        devices he signs in on one device and then on another; then he plays on both, one of them without a connection
 //        left he leaves the page open on the phone, plays on on the laptop, and comes back to the phone (takes a minute and a half)
 //        wallet the whole site as it goes online (--site), with its real sign-in code, its security policy and a real signature (web/tests/test_wallet.js)
-//        hunt the whole site again: a hunt from its beginning to its place in the ranking (web/lib/hunts.js), as a guest, with a wallet, with the connection gone in between
-//        yeti the whole site again: a wallet that holds Mystic Yetis takes one as its picture, and somebody else sees it (web/lib/yetis.js). Its yetis are made up, their pictures real
+//        runs the whole site again, with a real Sui network behind it: survival written down wave by wave (web/lib/runs.js), as a guest, claimed with a wallet, with the connection gone in
+//                 between, and the proof of it. Needs that network on this computer first: web/tests/on_chain.mjs, with "keep"
+//        yeti the same site and network: a wallet that holds Mystic Yetis takes one as its picture, and somebody else sees it (web/lib/yetis.js). Its yetis are made up, their pictures real
 //        offline no server there at all: the game goes on as before
 // --safari: all of it in Safari's engine instead of Chrome's (tools/safari.mjs).
 // Each has its own server (web/tests/local_server.js, saved games in memory) and its own browsers, so they can run side by side. Nobody's browser or game is touched.
@@ -20,7 +21,8 @@ const args = process.argv.slice(2);
 const which = args.find((a) => !a.startsWith('--')) || 'restart';
 const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${or}`).split('=').slice(1).join('=');
 const [OLD, NEW, OUT] = [opt('old', 'build/site_sui'), opt('new', 'build/web_try'), opt('out', 'build/clips')];
-const PORT = 3100 + ['update', 'restart', 'forget', 'devices', 'left', 'offline', 'wallet', 'hunt', 'yeti'].indexOf(which);
+const PORT = 3100 + ['update', 'restart', 'forget', 'devices', 'left', 'offline', 'wallet', 'runs', 'yeti'].indexOf(which);
+const ON_CHAIN = { LOFI_CHAIN: 'web/tests/on_chain.json' };
 const SITE = `http://localhost:${PORT}/`;
 const [W, H] = [1280, 720];
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -121,7 +123,7 @@ function device(name, extra = '') {
 			if (c === 'ready') await self.click(W / 2, H / 2);
 			if (c === 'gone') break;
 		}
-		await wait(1200);
+		await wait(1200); if (process.env.PICS) await self.picture('list');
 	};
 	self.click = async (x, y) => {
 		for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
@@ -189,7 +191,7 @@ function device(name, extra = '') {
 		spawn('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
 		await gone;
 		chrome = null;
-		await wait(1200);
+		await wait(1200); if (process.env.PICS) await self.picture('list');
 	};
 	/** The browser is closed as usual: it writes everything down first, the cookies too. */
 	self.quit = async () => {
@@ -210,9 +212,9 @@ function device(name, extra = '') {
 	/** The menu's Sign in, with Google; the first time he skips the name. */
 	self.signIn = async (down, first, who = 0) => {
 		await self.line(down);
-		await wait(500);
+		await wait(1200); if (process.env.PICS) await self.picture('list');
 		await self.line(who);
-		await wait(2600);
+		await wait(700); if (process.env.PICS) await self.picture('chosen'); await wait(2300);
 		if (first) await self.line(4);
 		await wait(900);
 		await self.picture('profile');
@@ -222,9 +224,9 @@ function device(name, extra = '') {
 	return self;
 }
 /** The wallet of web/tests/test_wallet.js, as one script for a page. */
-function testWallet() {
+function testWallet(seed = 7) {
 	const made = join(tmpdir(), `lofi-test-wallet-${process.pid}.js`);
-	execFileSync(process.execPath, ['web/node_modules/esbuild/bin/esbuild', 'web/tests/test_wallet.js', '--bundle', '--format=iife', `--outfile=${made}`, '--log-level=error']);
+	execFileSync(process.execPath, ['web/node_modules/esbuild/bin/esbuild', 'web/tests/test_wallet.js', '--bundle', '--format=iife', `--define:SEED=${seed}`, `--outfile=${made}`, '--log-level=error']);
 	const code = readFileSync(made, 'utf8');
 	rmSync(made);
 	return code;
@@ -464,41 +466,55 @@ if (which === 'left') {
 	for (const d of [phone, laptop]) console.log(d.problems.length ? `console of the ${d.name}: ${d.problems.join('\n')}` : `console of the ${d.name}: clean`);
 }
 
-if (which === 'hunt') {
-	await serve(opt('site', 'build/site_sui'), 'site');
-	const pc = device('pc', testWallet());
+if (which === 'runs') {
+	await serve(opt('site', 'build/site_sui'), 'site', ON_CHAIN);
+	const pc = device('pc', testWallet(1 + (Date.now() % 1_000_000_000))); // (a new player every time: the runs of the last time are still on that network)
 	await pc.open();
 	/** As the game does it (scripts/net/sui_link.gd): it asks the page, and one text comes back. */
 	const ask = async (name, ...more) => JSON.parse(await pc.js(`new Promise((ok) => LofiSui.${name}(${[...more.map((m) => JSON.stringify(m)), 'ok'].join(', ')}))`));
-	await pc.js('LofiSui.huntBegins()');
-	await wait(4200);
-	check((await ask('sendHunt', 4000, 2, 3, true)).error === 'sign_in', 'a guest is told to sign in');
+	const state = async () => JSON.parse(await pc.js('LofiSui.runState()'));
+	const tell = (fallen, slams, ms, over) => pc.js(`LofiSui.runWave('${JSON.stringify(fallen)}', ${slams}, ${ms}, ${over})`);
+	const until = async (what) => {
+		const t0 = Date.now();
+		while (!what(await state()) && Date.now() - t0 < 20_000) await wait(100);
+		return Date.now() - t0;
+	};
+	const wolves = (n) => [n, 0, 0, 0, 0, 0, 0];
+	const t0 = Date.now();
+	await pc.js("LofiSui.runBegins('canyon', 5)");
+	await until((is) => is.number > 0);
+	console.log(`Sui has opened the run after ${Date.now() - t0} ms: ${JSON.stringify(await state())}`);
+	await wait(2600);
+	await tell(wolves(1), 0, 2500, false);
+	console.log(`it knows of the first wave after ${await until((is) => is.told === 1)} ms`);
+	await wait(2600);
+	await tell(wolves(2), 1, 5000, false);
+	await tell(wolves(0), 0, 5200, true);
+	await until((is) => is.closed);
+	check((await ask('rankRun', true)).error === 'sign_in', 'a guest is told to sign in, and the run is on Sui all the same');
 	const me = (await ask('signIn', 'Test wallet')).data.address;
-	check((await ask('sendHunt', 4000, 2, 3, false)).error === 'prove' && (await pc.js('__signed.length')) === 0, 'the wallet does not open by itself');
-	const first = await ask('sendHunt', 4000, 2, 3, true);
-	check(first.data?.rank === 1 && first.data.best && first.data.you.address === me && (await pc.js('__signed.length')) === 1, `they press, sign once, and the hunt they had before that has its place (${JSON.stringify(first.data?.you)})`);
-	check(JSON.stringify(await ask('sendHunt', 4000, 2, 3, false)) === JSON.stringify(first), 'sent again it changes nothing');
-	await pc.js('LofiSui.huntBegins()');
-	await wait(1500);
-	check((await ask('sendHunt', 60000, 2, 3, false)).error === 'impossible_run', 'a minute after a second and a half is not believed');
+	check((await ask('rankRun', false)).error === 'prove' && (await pc.js('__sent')) === 0, 'the wallet does not open by itself');
+	const first = await ask('rankRun', true);
+	check(first.data?.rank >= 1 && first.data.best && (await pc.js('__sent')) === 1, `they press, sign once, and the run has its place (${JSON.stringify(first)})`);
+	const board = (await ask('readBoard', 'canyon')).data;
+	check(board.you?.address === me && board.you.score === 1100 && board.you.wave === 3 && board.you.level === 5, `Sui has added it up: ${board.you?.score} points, wave ${board.you?.wave}`);
+	check((await ask('rankRun', false)).error === 'prove' && (await ask('rankRun', true)).data?.best && (await pc.js('__sent')) === 1, 'asked again nothing more is signed');
+	// a hunt that begins without a connection
 	await pc.connection(false);
-	await pc.js('LofiSui.huntBegins()');
-	check((await ask('readHunts')).error === 'offline', 'without a connection the ranking says so');
+	await pc.js("LofiSui.runBegins('hunt', 5)");
+	check((await ask('readBoard', 'hunt')).error, 'without a connection the leaderboard says so');
 	await wait(1000);
 	await pc.connection(true);
 	await wait(5500);
-	const late = await ask('sendHunt', 6400, 4, 3, false);
-	check(late.data?.best && late.data.you.ms === 6400, 'the connection came back a second after a hunt had begun: that one counts as well');
-	await pc.close();
-	await pc.open();
-	const board = await ask('readHunts');
-	check((await pc.js('LofiSui.address()')) === '' && board.data?.you?.address === me && board.data.entries.length === 1, 'opened again: nobody is signed in, but the ranking knows them');
-	const wrong = pc.problems.filter((p) => !/^LofiSui: .*(impossible_run|offline)/.test(p));
+	await tell(wolves(3), 0, 6400, true);
+	const late = await ask('rankRun', true);
+	check(late.data?.best && (await ask('readBoard', 'hunt')).data.you.ms === 6400, `the connection came back a second after a hunt had begun: that one counts as well (${JSON.stringify(late)})`);
+	const wrong = pc.problems.filter((p) => !/ERR_INTERNET_DISCONNECTED|offline|Failed to fetch|failed/i.test(p));
 	console.log(wrong.length ? `console: ${wrong.join('\n')}` : 'console: clean');
 }
 
 if (which === 'yeti') {
-	await serve(opt('site', 'build/site_sui'), 'site', { LOFI_YETIS: '1418,77,-4321' });
+	await serve(opt('site', 'build/site_sui'), 'site', { LOFI_YETIS: '1418,77,-4321', ...ON_CHAIN });
 	const [holder, guest] = [device('holder', testWallet()), device('guest')];
 	await Promise.all([holder.open(), guest.open()]);
 	const asks = (d) => async (name, ...more) => JSON.parse(await d.js(`new Promise((ok) => LofiSui.${name}(${[...more.map((m) => JSON.stringify(m)), 'ok'].join(', ')}))`));
@@ -517,13 +533,14 @@ if (which === 'yeti') {
 	check(saved.data?.yeti === key && saved.data.face === 3 && text.includes('Mystic Yeti #1418'), `they sign for it once (${text.split('\n').find((l) => l.includes('Yeti'))})`);
 	const seen = async () => (await guest.js(`fetch('/api/profile?of=${me}').then((r) => r.json())`)).profiles[me];
 	check((await seen()).yeti === key && (await seen()).name === 'Ada', 'everybody sees it beside their name');
-	await holder.js('LofiSui.huntBegins()');
+	await holder.js("LofiSui.runBegins('hunt', 3)");
 	await wait(4200);
-	const hunt = await ask('sendHunt', 4000, 2, 3, true);
-	const board = await guestAsks('readHunts');
-	check(hunt.data?.you.yeti === key && board.data?.entries[0].yeti === key, 'and in the hunt\'s ranking');
+	await holder.js("LofiSui.runWave('[2,0,0,0,0,0,0]', 0, 4000, true)");
+	await ask('rankRun', true);
+	const [own, board] = [(await ask('readBoard', 'hunt')).data, (await guestAsks('readBoard', 'hunt')).data];
+	check(own.you?.yeti === key && board.entries.find((e) => e.address === me)?.yeti === key, 'and on the leaderboard');
 	await holder.open();
-	await holder.signIn(3, false, 1); // (as a player does it; the picture shows their profile)
+	await holder.signIn(3, false, 0); // (as a player does it; the picture shows their profile. There is no Google in the list on this network)
 	const back = await ask('myProfile');
 	check(back.data?.yeti === key, 'the next time they sign in it is still their picture');
 	const ours = await ask('saveProfile', 'Ada', 5, 0);

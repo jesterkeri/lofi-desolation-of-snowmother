@@ -60,16 +60,17 @@ var herd: RefCounted                              ## the mammoths that are after
 var _giant_t := 0.0                               ## seconds until the next one may come
 var _giants_near := 0                             ## how many of them are about him and can get at him
 var _asked := false                               ## their drawings are on the way
+var news: RunNews                                 ## tells Sui wave by wave what happens; null = this one doesn't count (it was begun further on)
 
 
 func _ready() -> void:
 	t = (from_wave - 1) * WAVE
-	if from_wave == 1:
-		SuiLink.hunt_begins()                     # our server notes when, for the ranking (HuntPage sends it at the end)
 	herd = HERD.new()
 	Progress.locked = true
 	Progress.reset()
 	Progress.bring_along()
+	if from_wave == 1:
+		news = RunNews.new("hunt")                # (only now: Sui is told the level he plays with)
 	Story.hunting = true
 	for p: String in ["wolves", "yeti", "yeti_dagger", "yeti_shield", "hunters"]:
 		if LateArt.PACKS.has(p):
@@ -143,6 +144,19 @@ func alive() -> Array:
 	return get_tree().get_nodes_in_group("enemies")
 
 
+## He has beaten somebody.
+func _one_more(kind: String, by_slam: bool) -> void:
+	kills += 1
+	if news and not over:
+		news.fell(kind, by_slam)
+
+
+## Sui hears of every wave as soon as its time is up.
+func _tell_waves() -> void:
+	while news and news.waves < wave() - 1:
+		news.wave_over(t)
+
+
 ## Which wave is it? Everybody in it is as strong as its number says.
 func wave() -> int:
 	return 1 + floori(t / WAVE)
@@ -186,6 +200,7 @@ func _physics_process(delta: float) -> void:
 	if not _on or over or lofi == null or lofi.state == Lofi.State.DEAD:
 		return
 	t += delta
+	_tell_waves()
 	if room.hud and int(t) != _shown:
 		_shown = int(t)
 		room.hud.set_objective("Wave %d   %s   %s" % [wave(), clock(t), fires_left()])
@@ -264,8 +279,8 @@ func _put(kind: String, at: Vector2) -> void:
 	e.set("target", lofi)
 	if kind == "wolf":
 		e.set("coat", randi_range(-1, 1))
-	e.connect("died", func(who: Node2D, _by_slam: bool) -> void:
-		kills += 1
+	e.connect("died", func(who: Node2D, by_slam: bool) -> void:
+		_one_more(kind, by_slam)
 		Story.FLOW.send(story.world, who.global_position, 10, lofi, false))
 	story.world.add_child(e)
 
@@ -372,8 +387,8 @@ func _bring_a_giant(at: Vector2, others: int) -> void:
 	story.world.add_child(m)
 	m.face(lofi.global_position - at)
 	m.begin(true)
-	m.died.connect(func(who: Mammoth, _by_slam: bool) -> void:
-		kills += 1
+	m.died.connect(func(who: Mammoth, by_slam: bool) -> void:
+		_one_more("mammoth", by_slam)
 		herd.leave(who)
 		_giant_t = maxf(_giant_t, GIANTS_AGAIN)
 		Story.FLOW.send(story.world, who.global_position, 60, lofi, false)
@@ -425,6 +440,9 @@ func _on_died() -> void:
 	if over:
 		return
 	over = true
+	_tell_waves()
+	if news:
+		news.run_over(t)
 	var run := result()
 	var before := int(best().get("time_ms", 0))
 	run["best_ms"] = maxi(before, run["time_ms"])

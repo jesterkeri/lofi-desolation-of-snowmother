@@ -11,7 +11,13 @@ const TIPS := [                                    # id, the words with a key, t
 	["roll", "Roll away when an enemy winds up", "Roll away when an enemy winds up"],
 	["flash", "Flash step, straight through enemies", "Flash step, straight through enemies"],
 ]
-const TIMES := {"attack": 3, "roll": 1, "flash": 1}   ## how often they have to do it
+## The judges' link puts somebody into the middle of the game who has bought nothing by himself: he is told of what the lent Lofi has, too (Judge).
+const LENT := [
+	["tornado", "Tornado. It runs after them and lifts them up", "Tornado. It runs after them and lifts them up"],
+	["vine", "Vines. They hold whoever they reach", "Vines. They hold whoever they reach"],
+	["flask", "Drink when you are hurt. You can run meanwhile", "Drink when you are hurt. You can run meanwhile"],
+]
+const TIMES := {"attack": 3, "roll": 1, "flash": 1, "tornado": 1, "vine": 1, "flask": 1}   ## how often they have to do it
 const SHOW := 11.0                                 ## seconds a tip waits for that
 const LEAST := 2.2                                 ## and stays at least, so it can be read
 const PAUSE := 1.2
@@ -24,6 +30,7 @@ var _done := {}                                    ## id -> times done in this r
 var _t := 0.0
 var _wait := 0.0
 var _on := false
+var _lofi: Lofi
 var _alpha := 0.0
 var _font: Font
 var _tex := {}
@@ -46,6 +53,8 @@ func _ready() -> void:
 
 
 func bind(lofi: Lofi) -> void:
+	_lofi = lofi
+	lofi.drank.connect(_did.bind("flask"))
 	lofi.attacked.connect(_did.bind("attack"))
 	lofi.rolled.connect(_did.bind("roll"))
 	lofi.flash_stepped.connect(_did.bind("flash"))
@@ -67,11 +76,18 @@ func _did(id: String) -> void:
 	_done[id] = int(_done.get(id, 0)) + 1
 
 
+## What there is to tell, in this order.
+static func rows() -> Array:
+	return TIPS if not Judge.on else TIPS + LENT.filter(func(r: Array) -> bool: return r[0] != "flask" or Lofi.flasks_full > 0)
+
+
 func _enough(id: String) -> bool:
 	return int(_done.get(id, 0)) >= int(TIMES[id])
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_lofi) and _lofi.state in [Lofi.State.TORNADO, Lofi.State.VINE]:
+		_done["tornado" if _lofi.state == Lofi.State.TORNADO else "vine"] = 1
 	if tip != "":
 		_t += delta
 		if _t >= SHOW or _t >= LEAST and _enough(tip):
@@ -87,7 +103,7 @@ func _process(delta: float) -> void:
 
 
 func _next() -> void:
-	for row: Array in TIPS:
+	for row: Array in rows():
 		var id: String = row[0]
 		if seen.has(id):
 			continue
@@ -112,7 +128,7 @@ func _remember(id: String) -> void:
 ## The words and the key in front of them ("" on phones: their buttons show pictures).
 static func words(id: String) -> PackedStringArray:
 	var key := "" if InputDevice.scheme() == "touch" else InputDevice.key_name(id)
-	for row: Array in TIPS:
+	for row: Array in TIPS + LENT:
 		if row[0] == id:
 			return PackedStringArray([key, row[2] if key == "" else row[1]])
 	return PackedStringArray(["", ""])

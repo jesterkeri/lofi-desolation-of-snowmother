@@ -19,6 +19,11 @@ def entry(name):
     e = dict(size=len(b), hash=hashlib.sha256(b).hexdigest()[:16])
     if name.endswith('.wasm'):
         e['down'] = len(zlib.compress(b, 6))            # the server squeezes this one; the drawings are squeezed already
+        tight = os.path.join(D, name + '.br')          # squeezed harder beforehand (tools/squeeze_wasm.mjs); older than the file itself = of another build
+        if os.path.exists(tight) and os.path.getmtime(tight) >= os.path.getmtime(os.path.join(D, name)):
+            e['br'], e['wire'] = name + '.br', os.path.getsize(tight)
+    if name == 'index.pck':
+        e['wire'] = round(len(zlib.compress(b, 6)) / 1e5) * 100000      # (about what comes over the line, for the number under the slider)
     return e
 
 
@@ -40,8 +45,8 @@ if os.path.exists(os.path.join(D, 'index.sound.json')):
 if sounds and os.path.exists(os.path.join(D, 'index.voice.json')):
     v = json.load(open(os.path.join(D, 'index.voice.json'))); sounds['voice'] = dict(name=v['file'], **v, **entry(v['file']))
 json.dump(dict(must=MUST, later=LATER, asked=ASKED, files=files, songs=songs, sounds=sounds), open(os.path.join(D, 'index.files.json'), 'w'), indent=1)
-w = lambda f: f.get('down', f['size']) / 1e6
-for who, pick in (('computer', lambda f: f), ('Android', lambda f: f.get('phone', f)), ('iPhone', lambda f: f.get('apple', f.get('phone', f)))):
+w = lambda f: f.get('wire', f.get('down', f['size'])) / 1e6
+for who, pick in (('computer', lambda f: f), ('Android', lambda f: f.get('phone', f)), ('iPhone', lambda f: {k: v for k, v in f.get('apple', f.get('phone', f)).items() if k != 'wire'})):
     print('%-9s before the start %5.1f MB, after it %5.1f MB, only when he gets there %5.1f MB' % (who, *(sum(w(pick(files[n])) for n in l) for l in (MUST, LATER, ASKED))))
 if sounds: print('effects   %d, %.1f MB' % (len(sounds['map']['takes']), sum(s['size'] for s in sounds['list']) / 1e6))
 if songs: print('songs     %s, %.1f MB' % ('  '.join('%s: %s' % (k, ' '.join(s['name'] for s in l)) for k, l in songs.items()), sum(s['size'] for l in songs.values() for s in l) / 1e6))

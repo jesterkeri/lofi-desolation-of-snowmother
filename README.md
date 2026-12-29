@@ -21,11 +21,11 @@
 </p>
 
 <p align="center">
-  Reviewing? <a href="https://lofi-snowmother.vercel.app/?survival=open">This link</a> opens survival without playing the story first.<br>
+  Judging? <b><a href="https://lofi-snowmother.vercel.app/?judge">Open the judges' link</a></b>: a level 15 Lofi with all his abilities, and every part of the game one press away. <a href="#judges-start-here">What to see in 2, 5 or 15 minutes</a>.<br>
   The first visit loads for 20 to 60 seconds. After that it is quick.
 </p>
 
-Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and only the Ice Gem can bring the cold back. Lofi wants to save just his village with it and let the rest of the world change. His best friend Ullr wants the whole world frozen, and has gone to find it. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. A survival mode feeds a leaderboard written in **Move on Sui**. Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and nobody needs SUI, because the fee is paid for them.
+Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and only the Ice Gem can bring the cold back. Lofi wants to save just his village with it and let the rest of the world change. His best friend Ullr wants the whole world frozen, and has gone to find it. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. In its two kinds of survival **Sui is the referee**: a contract in **Move** opens every run, times it wave by wave while it is played, and adds up the points itself. Nobody can send a score, and [anyone can check a run](https://lofi-snowmother.vercel.app/proof.html). Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and nobody needs SUI, because the fees are paid for them.
 
 **Built for CLAY Hackathon III · "Build a mini-game featuring Lofi"** ([how it meets the brief](#how-it-meets-the-hackathon)). Snowmother is the yetis' homeland.
 
@@ -46,19 +46,38 @@ Filmed by the game itself. Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5)
 | **What it is** | A 2D isometric action game in the browser. No install, no wallet and no account needed to play |
 | **Who it's for** | The Lofi community, and anyone with a browser and two free minutes |
 | **What you can play today** | The whole first chapter, from the yetis' village over snow, forest and open land to its boss, a wounded mammoth. Whoever has beaten it can play two kinds of survival: waves in the boss's canyon, and a hunt across the whole map |
-| **Sui** | [One Move module](move/sources/leaderboard.move) with a shared top 20 board on testnet, Google sign-in, wallet sign-in, sponsored fees |
+| **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
-| **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
-| **Proof** | [Real scores on testnet](#proof), 28 Move tests, 149 server tests, 1,043 game tests, 260 tests of survival and the leaderboard, 88 of the tornado |
+| **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,075 game tests, 287 tests of survival and the leaderboards, 88 of the tornado |
 | **Size** | About 59,000 lines of GDScript, shaders, Move and JavaScript, tests included |
-| **Try it** | Open [the game with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon**, defeat one wolf, fall, sign in with Google and look for your name |
+| **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
-### Reviewing? Two minutes are enough
+### Judges: start here
 
-1. **[Play](https://lofi-snowmother.vercel.app/?survival=open):** nothing to install, no account. Survival and its leaderboard open once the story is done. This link opens them at once, for whoever has only two minutes.
-2. **What Sui does here:** it holds the survival leaderboard. A Google account becomes a Sui address, the player signs the score, the sponsor pays the fee, and nobody can write a score for someone else ([how it works](#how-it-works)).
-3. **[Proof](#proof):** the contract and the first scores on Sui testnet, with their transactions.
-4. **[Build log](DEVLOG.md):** how the game grew, day by day, since 23 November. [Two early versions](https://github.com/jesterkeri/lofi-desolation-of-snowmother/releases/tag/old-builds) can be downloaded and played.
+**Open [lofi-snowmother.vercel.app/?judge](https://lofi-snowmother.vercel.app/?judge).** It lends you a level 15 Lofi with his vines and his tornado, and opens a page with every part of the game, one press each. Nothing to install, no account, no fee. While it loads, it says what there is to see.
+
+| You have | Choose | What to look for |
+|---|---|---|
+| **2 minutes** | **The mammoth** | The boss at the end of the chapter. A band of humans fights it first, then it turns on you. Step aside when it charges: if it runs into the rocks, it is dazed. If it beats you, you wake in front of its canyon, one press from the next try |
+| **5 minutes** | **Survival: the canyon** | 1. Fight wave after wave until you fall. The run is already on Sui by then, also without an account<br>2. Press **See the leaderboard**, then **See the proof on Sui**, and look at **Latest runs**: the first one is yours, timed by Sui's clock while you played, its points added up by the contract and checked again by your browser<br>3. **Sign in to put this score on the leaderboard**, with Google. No wallet, no fee |
+| **10 minutes** | **Survival: the hunt**, or **The whole map** | The hunt: they come after you across the whole land, and the longest time wins. The map: you begin at the hunter's camp with every fire lit. Rest at one to level up or to travel, press M to see where the strong enemies are |
+| **15 minutes** | **The story** | The game as everybody plays it, from level 1: the opening, the village and its people, and the road into the snow forest. It is saved, so you can go on later |
+| **Only this page** | [What Sui does](#how-it-works), [what a cheat could still do](#who-can-do-what), [the runs and transactions](#proof), [the tests](#tests) | Every claim, with the code that keeps it |
+
+| | Mouse and keyboard | Controller |
+|---|---|---|
+| Run, sprint | Hold the left mouse button, or W A S D. Shift sprints | Left stick, click it to sprint |
+| Attack | Right mouse button, or J. Five in a row make the combo | X |
+| Dodge roll, flash step | Space, Q | B, A |
+| Tornado, vines | T, R | LT, LB |
+| Drink from the flask | F (in the story, and against the mammoth) | RT |
+
+On a phone everything has its own button. What you play with the lent Lofi never touches a game of your own ([how](scripts/story/judge.gd)). Survival runs count like everybody's, and the leaderboard shows Lofi's level next to each of them.
+
+**What Sui does here, in one line:** it is the referee. Every survival run is an object on Sui, opened when it begins and told wave by wave who has fallen. Nobody can send a score.
+
+**How it grew:** the [build log](DEVLOG.md), day by day since 23 November. [Two early versions](https://github.com/jesterkeri/lofi-desolation-of-snowmother/releases/tag/old-builds) can be downloaded and played.
 
 With an AI assistant, give it this file and [`web/README.md`](web/README.md), which holds the server's rules, settings and test record. Every claim below links to the code that does it, and the [code map](#code-map) says where each piece lives.
 
@@ -70,7 +89,7 @@ There is a second problem for a community game with a blockchain in it. A visito
 
 ## The idea
 
-**Play first.** The page opens on the game's own menu, and everything can be played without an account. Sui comes in at the one moment a player wants it: when they have a score to show.
+**Play first.** The page opens on the game's own menu, and everything can be played without an account. Sui works in the background from the first wave on, as the referee, and a player meets it at the one moment they want it: when they have a run to show.
 
 One run, as a player sees it who has finished the story:
 
@@ -78,13 +97,21 @@ One run, as a player sees it who has finished the story:
 2. You fall in wave 9 with 11,950 points. The card shows score, wave, defeated enemies and time.
 3. Choose **Sign in to put this score on the leaderboard**, then **Google**. There is no seed phrase and no extension.
 4. The first time, you choose a player name and one of 15 yeti faces.
-5. The score is sent by itself. The card says which place you took, and your row shows your face, your name, the wave you reached and your score.
+5. The run takes its place by itself. The card says which one, and your row shows your face, your name, the wave you reached and your score.
 
-Those are the real numbers of [a run sent from a phone](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) on 23 December, when survival still ran in the village's training yard. The player held no SUI, and the fee was paid by the sponsor.
+Those are the real numbers of [a run on a phone](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) on 23 December, on the first leaderboard, which still took a player's word for it. Since 29 December Sui is there from the first second of every run, and both leaderboards began anew. The player holds no SUI, and the sponsor pays the fee.
+
+This is a run on the live site as Sui has it, [for you to check](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8):
+
+<p align="center">
+  <a href="https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8">
+    <img src=".github/assets/proof.webp" alt="The proof page: run 8 in the canyon, 30,850 points, Lofi fell in wave 13 after 3:30. Five checks passed, and below them every wave: who has fallen, the points, the game's clock and Sui's clock." width="100%">
+  </a>
+</p>
 
 <p align="center">
   <img src=".github/assets/survival.webp" alt="Survival in the Bone Canyon, wave 30: Lofi slams the ground between two mammoths, and ice falls around him." width="49%">
-  <img src=".github/assets/leaderboard.webp" alt="The live leaderboard: Jester is number 1 with wave 9 and 11,950 points." width="49%">
+  <img src=".github/assets/vines.webp" alt="The same canyon, wave 11: Lofi's green vines hold wolves and yetis in place." width="49%">
 </p>
 <p align="center">
   <img src=".github/assets/boss.webp" alt="The boss: Lofi's green blade meets the wounded mammoth in the Bone Canyon, with its health bar on top." width="49%">
@@ -99,11 +126,11 @@ Those are the real numbers of [a run sent from a phone](https://suiscan.xyz/test
 
 | Question | Answer | Kept by |
 |---|---|---|
-| Can someone write a score for another player? | No. The player is whoever signed the transaction | [`submit_score`](move/sources/leaderboard.move) |
+| Can a player send a made-up score? | No. Nothing takes a score. The contract only listens to our server's signature, and even the server can't say how many points a run has: it says who has fallen in a wave, while the run goes on, and Sui adds that up, times it and refuses what the game can't do | [`runs.move`](move/sources/runs.move), [`runs.js`](web/lib/runs.js) |
+| What is left for a cheat? | A program that pretends to play. It would have to do that live, wave after wave, for as long as such a run takes, while Sui's clock is running | [what it checks](move/sources/runs.move), [what your browser checks again](web/lib/check_run.js) |
+| Can someone claim another player's run? | No. The run's own page has to ask for it, the server signs whose it is, and the player signs as well | [`claim`](move/sources/runs.move) |
 | Can someone take another player's name? | They can pick the same word, but not change yours. A name is signed by the address it belongs to, and the board shows the short address beside it | [`profiles.js`](web/lib/profiles.js) |
-| Can the game's makers change a score? | No. The admin can only remove an entry, and every removal is a public event | [`remove_entry`](move/sources/leaderboard.move) |
-| Can a player send a made-up score? | Yes, if it is a possible one. The score comes from the player's browser. The contract refuses runs that can't happen, and the board says that scores are not checked | [limits in the contract](move/sources/leaderboard.move), [the board's text](scripts/ui/score_screens.gd) |
-| Can a player make up a hunt? | Only one that is no longer than they have really waited. Our server notes when a hunt begins and refuses more time than has passed since then | [`hunts.js`](web/lib/hunts.js) |
+| Can the game's makers change a score? | No. We can only take a run off a leaderboard, and everybody can see on Sui that it happened | [`remove`](move/sources/runs.move) |
 | Does the game see keys or a Google name? | No. It asks Google only for the account's ID, and wallets sign on their own | [`sui_bridge.js`](web/sui_bridge.js), [privacy page](https://lofi-snowmother.vercel.app/privacy.html) |
 
 ## How it works
@@ -114,47 +141,53 @@ flowchart LR
         G["Godot game<br/>(WebAssembly)"] <--> B["sui_bridge.js<br/>window.LofiSui"]
     end
     B -- "sign in" --> E["Enoki<br/>Google zkLogin"]
-    B -- "run or name" --> V["Vercel functions<br/>/api"]
-    V -- "limits, names, player count" --> R[("Redis")]
-    V -- "sponsor this one call" --> E
-    E -- "signed by the player,<br/>paid by the sponsor" --> S[("Sui testnet<br/>leaderboard.move")]
-    B -- "read the board" --> S
+    B -- "a wave is over" --> V["Vercel functions<br/>/api"]
+    V -- "limits, names, saved games" --> R[("Redis")]
+    V -- "signed by the referee" --> E
+    E -- "pays the fee" --> S[("Sui testnet<br/>runs.move")]
+    B -- "read the leaderboards" --> S
+    P["proof.html<br/>anyone's browser"] -- "read a run and check it" --> S
 ```
 
-What happens between "send" and "you are number 1":
+A run, from its first second to its place:
 
 ```mermaid
 sequenceDiagram
     actor P as Player
     participant W as Page (sui_bridge.js)
-    participant A as /api/sponsor, /api/execute
-    participant E as Enoki
-    participant S as Sui testnet
-    P->>W: score, waves cleared, enemies, time
-    W->>A: numbers and address only
-    A->>A: rate limits, is this run possible?
-    A->>E: the one submit_score call, built by the server
-    E-->>A: transaction with the fee paid
-    A-->>W: bytes to sign
-    W->>W: checks that it is only submit_score, from this player
-    W->>A: the player's signature
-    A->>E: execute
-    E->>S: submit_score
-    S-->>W: ScoreSubmitted event with the place
-    W-->>P: "You are number 1 on the leaderboard."
+    participant A as Our server (/api/run)
+    participant S as Sui testnet (runs.move)
+    P->>W: starts survival
+    W->>A: a run begins
+    A->>S: open
+    Note over S: a new object. Sui's clock is running
+    loop after every wave
+        W->>A: who has fallen, and when
+        A->>S: mark
+        S->>S: can that be? then it adds up the points
+    end
+    P->>W: Lofi falls
+    W->>A: the last wave
+    A->>S: close
+    P->>W: "Put it on the leaderboard"
+    W->>W: checks that it is one claim, for this player
+    W->>S: claim, signed by the player and by the referee
+    S-->>P: "You are number 1 on the leaderboard."
 ```
+
+The game never waits for any of this. On a bad line the waves pile up and go out together later. Enoki pays for every step.
 
 ### Built on
 
 | Piece | What it does here | Where |
 |---|---|---|
-| **Sui Move** | The shared leaderboard, one best run per player, top 20 | [`move/sources/leaderboard.move`](move/sources/leaderboard.move) |
+| **Sui Move** | Every run is an object that is timed and scored on Sui, and one shared object holds both leaderboards | [`move/sources/runs.move`](move/sources/runs.move) |
 | **zkLogin with Enoki** | A Google account becomes a Sui address | [`web/sui_bridge.js`](web/sui_bridge.js) |
-| **Enoki sponsored transactions** | Pays the fee, for our one call only | [`web/lib/server.js`](web/lib/server.js), [`web/lib/call.js`](web/lib/call.js) |
+| **Enoki sponsored transactions** | Pays the fees, for the five calls our server builds and for nothing else | [`web/lib/chain.js`](web/lib/chain.js), [`web/lib/runs.js`](web/lib/runs.js) |
 | **Wallet Standard** | Wallets such as Slush show up in the same sign-in list | [`web/sui_bridge.js`](web/sui_bridge.js) |
-| **Sui gRPC** | Reads the board and checks signatures from the player | [`web/sui_bridge.js`](web/sui_bridge.js), [`web/lib/verify.js`](web/lib/verify.js) |
+| **Sui gRPC and GraphQL** | Reads the leaderboards and checks signatures from the player. The proof page asks Sui's public index | [`web/sui_bridge.js`](web/sui_bridge.js), [`web/lib/verify.js`](web/lib/verify.js), [`web/public/proof.js`](web/public/proof.js) |
 | **Godot 4.7.2** | The game, exported to the web with the Compatibility renderer | [`project.godot`](project.godot) |
-| **Vercel Functions, Upstash Redis** | The small server functions, the saved games, the hunt's ranking and the counters | [`web/api/`](web/api) |
+| **Vercel Functions, Upstash Redis** | The small server functions, the referee's signature, the saved games, names and counters | [`web/api/`](web/api) |
 
 ## Everything the game does
 
@@ -184,7 +217,7 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 </details>
 
 <details>
-<summary><b>Survival, the canyon</b>: endless waves, one score, one board</summary>
+<summary><b>Survival, the canyon</b>: endless waves, one score, and Sui counts</summary>
 
 [`survival.gd`](scripts/modes/survival.gd) runs it, [`survival_waves.json`](data/survival_waves.json) holds the waves. It opens once the story is finished ([`progress.gd`](scripts/story/progress.gd)) and is played in the Bone Canyon, where the mammoth fell: a small level of its own, so nothing else has to load for it.
 
@@ -195,7 +228,8 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 - **Points:** 100 for a wolf, 150 for a coward, 200 for a club yeti, 250 for a dagger yeti, 300 for a shield yeti, 1,000 for a mammoth, 50 more when the slam finishes it, and 250 times the wave number for clearing a wave.
 - **The story makes Lofi stronger here too.** His level and what he has bought come along ([`progress.gd`](scripts/story/progress.gd)): more health, harder blows, and the vines. A new player starts at level 1.
 - **They come from all sides,** from just outside the picture and never twice running from the same one, and only from where they can walk to him. A test throws Lofi against the rocks everywhere and sends enemies out of every corner ([`run_tests.gd`](tests/run_tests.gd)).
-- The card at the end offers **Try again**, sending the score, the leaderboard, the profile and the main menu ([`score_screens.gd`](scripts/ui/score_screens.gd)).
+- **Sui hears of every wave** as soon as it is over ([`run_news.gd`](scripts/modes/run_news.gd)), and the points it adds up are the ones on the screen.
+- The card at the end offers **Try again**, the place on the leaderboard, the leaderboard, the proof of this very run, the profile and the main menu ([`score_screens.gd`](scripts/ui/score_screens.gd)).
 - **Challenge a friend:** a link that opens the game with your score to beat ([`challenge.js`](web/public/challenge.js)).
 
 </details>
@@ -210,7 +244,7 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 - **From wave 15 on the mammoths come:** one at first, one more every two waves, up to four. They look for a way round the rocks that is wide enough for them, turn round where there is none, and strike one after another while the others come up from other sides ([`mammoth_herd.gd`](scripts/enemies/mammoth_herd.gd), [`ways.gd`](scripts/world/ways.gd)). A frozen lake doesn't carry them. Where no mammoth can follow, everybody else comes in greater numbers.
 - He may run wherever he likes. Only the village and the boss's canyon are shut.
 - **There are three cold fires.** Lighting one gives health and full flasks, once. Then it burns down for good, and when all three have burnt there is no more help.
-- His level and what he has bought count here too, and the story's save stays untouched. The best time is kept in the browser, and for whoever is signed in it goes on [a ranking of its own](#the-hunts-ranking) as soon as the hunt is over ([`hunt_page.gd`](scripts/ui/hunt_page.gd)).
+- His level and what he has bought count here too, and the story's save stays untouched. The best time is kept in the browser, and for whoever is signed in it goes on a leaderboard of its own as soon as the hunt is over ([`hunt_page.gd`](scripts/ui/hunt_page.gd)).
 
 </details>
 
@@ -297,7 +331,7 @@ The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and chec
 - **Sign in** from the main menu, the leaderboard or the card after a run, with Google or a Sui wallet that supports testnet. A Google sign-in is remembered after a refresh until it runs out ([`session.js`](web/session.js)).
 - **Profile:** a name of 3 to 16 letters or digits and one of 15 faces from the game's own cast. Whoever holds a Mystic Yeti, one of Lofi's own NFTs, can show that one instead: the game finds it on Sui mainnet ([how](web/README.md#mystic-yetis-as-pictures)). Players on a controller can take a made-up name such as "Snow Tusk".
 - **Your game goes with you:** sign in on another device and **Continue** is there. Played on both? The main menu asks which game you want, and the other one is put aside ([`saves_page.gd`](scripts/ui/saves_page.gd)).
-- **Leaderboard:** two tabs. **The canyon** has place, face, name, the wave the player fell in, and score, and it is on Sui. **The hunt** has how long the player held out, the wave, and Lofi's level, and it is on our own server. Guests can read both. Players without a profile show their short address.
+- **Leaderboard:** two tabs. **The canyon** has place, face, name, the wave the player fell in, and score. **The hunt** has how long the player held out, the wave, and Lofi's level. Both are on Sui, guests can read both, and **See the proof on Sui** leads to [the page](https://lofi-snowmother.vercel.app/proof.html) that shows the run behind every place. After a run of your own the same line leads to that one. Players without a profile show their short address.
 - **Browsers don't open Google's window for a controller button.** The game says so and opens it at the next click or Enter.
 
 </details>
@@ -318,37 +352,46 @@ The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and chec
 ## Under the hood
 
 <details>
-<summary><b>The contract</b>: one best run per player, and impossible runs are refused</summary>
+<summary><b>The contract</b>: Sui keeps the time and adds up the points</summary>
 
-[`leaderboard.move`](move/sources/leaderboard.move), tested by [28 Move tests](move/tests/leaderboard_tests.move).
+[`runs.move`](move/sources/runs.move), tested by [46 Move tests](move/tests/runs_tests.move), one of them with a real signature. (The [first leaderboard](move/sources/leaderboard.move), with 29 more, took whatever a player's browser said. It is still there to be read.)
 
-- `submit_score` takes score, waves cleared, enemies defeated and time. The player is the sender. A lower score than your own best changes nothing.
-- It refuses a run that can't happen: more than 100 waves, more enemies than the waves can hold, more points than those enemies are worth, or less time than they need to appear.
-- The board is one shared object with 20 places, so reading it takes a single request.
-- Events: `ScoreSubmitted` with the place taken, and `EntryRemoved`.
-- `AdminCap` can call `remove_entry` and nothing else. Without it, 20 made-up scores could fill the board for good.
-- [`test_sui.gd`](tests/test_sui.gd) reads the limits out of the Move source and checks the game's own waves and points against them, so a balance change can't quietly make honest runs impossible.
+- **A run is an object.** `open` makes it when survival begins, `mark` tells it of every wave, `close` ends it. It keeps who has fallen in which wave, the game's clock and Sui's clock beside each other, the points, and the rules it was played by.
+- **There is no function that takes a score.** The contract multiplies who has fallen with what they are worth. In the hunt it is the time that counts, and that is Sui's.
+- **It refuses what can't be:** more or stronger enemies than a wave brings, a mammoth before its time, a wave cleared faster than half of what the fastest robot needs, a time ahead of Sui's clock, a wave twice, a wave left out, anything after the end. Each has an error with a name.
+- **Only the referee writes:** one address, whose key only our server has. It can tell of waves, and not change one that has been told.
+- **`claim`** needs two signatures: the player's own, and the referee's word that this player has played this run. A run can be claimed once. Each leaderboard keeps the best run of each player, a hundred of them.
+- **The rules** (points, how strong a wave is, how long one lasts) are in the shared object, because the game still grows, and a run keeps the ones it began with. [`test_sui.gd`](tests/test_sui.gd) compares them with the game's own waves and points, so a balance change can't quietly make honest runs impossible.
+- **Tried on a real network:** [`on_chain.mjs`](web/tests/on_chain.mjs) publishes the package on a Sui network on your own computer, upgrades it, and plays whole runs through the real server code.
 
 </details>
 
 <details>
-<summary><b>Paying the fee</b>: the browser never says what we pay for</summary>
+<summary><b>Paying the fees</b>: the browser never says what we pay for</summary>
 
-[`server.js`](web/lib/server.js) holds the rules, [`server.test.js`](web/tests/server.test.js) shows each one refusing the bad case.
+[`runs.js`](web/lib/runs.js) holds the rules, [`runs.test.js`](web/tests/runs.test.js) shows each one refusing the bad case.
 
-1. The browser sends five values: address, score, waves, enemies and time.
-2. The server checks them against the same limits as the contract and builds the call itself ([`call.js`](web/lib/call.js)).
-3. The page takes the returned bytes apart and signs only if they hold a single `submit_score` from this player ([`checkCall`](web/sui_bridge.js)).
+1. When a run begins the page gets a ticket for it, sealed by our server. Every message about the run needs that ticket.
+2. The page only says who has fallen and when. The server builds the call itself ([`chain.js`](web/lib/chain.js)), signs it as the referee, and Enoki pays.
+3. For a claim the page takes the returned bytes apart and signs only if they hold a single `claim`, for this player ([`checkCall`](web/sui_bridge.js)).
 4. `/api/execute` accepts only a transaction `/api/sponsor` made, and only once.
 
 | Limit | Value |
 |---|---|
-| Requests from one network | 6 a minute, 40 a day |
-| Scores from one player | 10 a day |
-| Scores from everybody | 300 a day |
-| Store commands | 1,000,000 a month, then scores and counting stop and the game goes on |
+| Runs from one network | 12 a minute, 400 a day |
+| Claims from one network | 6 a minute, 100 a day |
+| Claims from one player | 40 a day |
+| Everybody together | 2,000 runs and 1,000 claims a day |
+| Store commands | 1,000,000 a month, then new runs on Sui and counting stop and the game goes on |
 
-A missing or malformed setting stops all sponsoring.
+A missing or malformed setting stops all of it.
+
+</details>
+
+<details>
+<summary><b>The proof page</b>: your browser checks it, not our server</summary>
+
+[`proof.html`](https://lofi-snowmother.vercel.app/proof.html) asks Sui's public index for the leaderboards, for a run and for every transaction that has touched it. Then [`check_run.js`](web/lib/check_run.js) works the run out again in your browser: who opened it, whether its waves came one after the other, whether the game's clock ever ran ahead of Sui's, whether a wave could be, whether the points add up, and who signed for it. Our server is only asked for the players' names. A run that still goes on grows wave by wave while you look. Its [tests](web/tests/check_run.test.js) change a run in fourteen ways, and every one shows.
 
 </details>
 
@@ -376,19 +419,6 @@ A missing or malformed setting stops all sponsoring.
 
 </details>
 
-<details id="the-hunts-ranking">
-<summary><b>The hunt's ranking</b>: every hunt is timed twice</summary>
-
-[`hunts.js`](web/lib/hunts.js), tested in [`hunt.test.js`](web/tests/hunt.test.js) and [`page_hunt.test.js`](web/tests/page_hunt.test.js).
-
-- **When a hunt begins** the page asks our server for a ticket. It says when that was, and it is sealed, so only we can make one. When the hunt is over the ticket comes back with the game's numbers.
-- **Refused:** a hunt longer than the time that has passed since its ticket, one with more beaten enemies than the hunt can send, and any second hunt on the same ticket. The numbers come from the player's browser, so somebody can still make one up. But whoever makes up half an hour has to wait half an hour first.
-- **Whose hunt it is** stands in the sealed cookie of [the saved game](#the-saved-game). So it takes one signature in a browser's life, and none for each hunt. There is no transaction and no fee.
-- **One place for each player,** with their best hunt. The first twenty are shown, and everybody further down reads which number they are.
-- **Without a connection** nothing holds up the game. A hunt that began offline can't be ranked, and says so.
-
-</details>
-
 <details>
 <summary><b>Counting players</b>: guests count, nobody is tracked</summary>
 
@@ -401,16 +431,18 @@ A missing or malformed setting stops all sponsoring.
 
 - [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
 - Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
-- Phones get their own, smaller drawings: 68 MB before the menu opens, 57 MB on an iPhone, instead of 106 MB on a computer. After that, 57 or 153 MB come in the background.
+- Phones get their own, smaller drawings: 62 MB before the menu opens, 57 MB on an iPhone, instead of 99 MB on a computer. After that, 57 or 153 MB come in the background. The judges' link needs 78 MB on a computer, because the people of the village come after the menu there.
+- The engine wakes up while the last files still come in. In Chrome and Edge its shader programs are made ahead of time in a hidden drawing context, so it finds them ready ([`shaders_json.mjs`](tools/shaders_json.mjs)).
+- The mammoth's file is a third smaller without a changed pixel ([`squeeze_packs.mjs`](tools/squeeze_packs.mjs)). With the judges' link its fight begins with the 74 of its 272 pictures that the opening scene shows, and the rest is unpacked meanwhile ([`beast_view.gd`](scripts/enemies/beast_view.gd)).
 - iPhones close a page that takes too much memory, so they get a lighter one: smaller pictures of the village ([`pack_phone.py`](tools/pack_phone.py)), every file handed straight to the game without a second copy, and the rest only after the start has settled. Measured in Safari's own engine, the page takes about a third less than before and the drawing 60% less, not counting what an empty game needs. If a phone still closes the page, it comes back by itself with less ([`index.loader.js`](tools/web/index.loader.js)).
-- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (53 MB on a phone, 158 MB on a computer).
+- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (39 MB on a phone, 113 MB on a computer).
 
 </details>
 
 <details>
 <summary><b>The page's security policy</b>: made anew for every build</summary>
 
-[`make_site.js`](web/make_site.js) puts the release together, writes a Content Security Policy with the fingerprint of the one inline script, and stops if a private key, an `.env` file or the test wallet would get in. Scripts may only come from our own site, and connections only go to our own site, the Sui node and Enoki.
+[`make_site.js`](web/make_site.js) puts the release together, writes a Content Security Policy with the fingerprint of the one inline script, and stops if a private key, an `.env` file or the test wallet would get in. Scripts may only come from our own site, and connections only go to our own site, Sui's public nodes and Enoki.
 
 </details>
 
@@ -427,13 +459,13 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 
 | Asked for | How it is met | Check it |
 |---|---|---|
-| A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [Play with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon** |
+| A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [The judges' link](https://lofi-snowmother.vercel.app/?judge), choose **Survival: the canyon** or **The mammoth** |
 | Featuring Lofi | Lofi is the hero, with his blue cape and green sword, in a prequel to his own lore | [Play](https://lofi-snowmother.vercel.app), choose **New Game** |
 | Demo video, 3 to 5 minutes | 3:46, filmed by the game itself | [YouTube](https://youtu.be/PNsiRXDPUkU) |
-| The site: *"shipping on Sui Network, learning the Move language"* | A Move contract with 28 tests holds the leaderboard. A Google account becomes a Sui address, and the player signs the score without paying | [Built on](#built-on), [Proof](#proof) |
+| The site: *"shipping on Sui Network, learning the Move language"* | A Move contract with 75 tests referees every survival run while it is played, and holds both leaderboards. A Google account becomes a Sui address, and the player signs without paying | [Check a run](https://lofi-snowmother.vercel.app/proof.html), [Built on](#built-on), [Proof](#proof) |
 | Public GitHub repository | This one | [Code map](#code-map) |
 | Website (optional) | The game itself | [lofi-snowmother.vercel.app](https://lofi-snowmother.vercel.app) |
-| Package ID (optional) | `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14` on testnet | [Suiscan](https://suiscan.xyz/testnet/object/0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14) |
+| Package ID (optional) | `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14` on testnet, as first published. Its second version, with the referee in it: `0x382fb10a89e91daf5e52c834318eb267a347ba9d7b4057e5fa91069686aec3e9` | [Version 1](https://suiscan.xyz/testnet/object/0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14), [version 2](https://suiscan.xyz/testnet/object/0x382fb10a89e91daf5e52c834318eb267a347ba9d7b4057e5fa91069686aec3e9) |
 | Additional documentation (optional) | This file, the web side in depth and the build log | [`web/README.md`](web/README.md), [`DEVLOG.md`](DEVLOG.md) |
 
 ## Proof
@@ -446,17 +478,20 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 | 23 Dec 2026, 03:03 UTC | First score, 100 points, from a Slush wallet that paid its own fee | [`8YBW9CuC…`](https://suiscan.xyz/testnet/tx/8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198) |
 | 23 Dec 2026, 06:14 UTC | 7,050 points with Google sign-in from the live site, fee sponsored | [`GYMnpr7K…`](https://suiscan.xyz/testnet/tx/GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro) |
 | 23 Dec 2026, 15:34 UTC | 11,950 points with Google sign-in on a phone, fee sponsored | [`D8HZqQfJ…`](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) |
+| 29 Dec 2026, 19:33 UTC | The contract's second version, with the referee in it | [`CrjTFWTz…`](https://suiscan.xyz/testnet/tx/CrjTFWTzYR24cUVrFwakcpnmCWrTHTiookfp8h4hXU6w) |
+| 29 Dec 2026, 19:35 UTC | The hall: both leaderboards, and the rules every run is held to | [`77sKPTLk…`](https://suiscan.xyz/testnet/tx/77sKPTLkU1gZ2HigwXa9Tojzc5UViAi8UX2cTstcTeXv) |
+| 29 Dec 2026, 21:47 UTC | A whole run in the canyon on the live site: 13 waves, each told as soon as it was over, 69 enemies, 30,850 points | [Run 8, checked again by your browser](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8) |
 
-The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). The three scores above were made by the team while testing.
+Run 8 was played by our test browser, as a guest, so it is on no leaderboard. The three scores of 23 December were made by the team while testing, on [the first leaderboard](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). Both leaderboards as they are now: [on the proof page](https://lofi-snowmother.vercel.app/proof.html), and as [the object on Sui](https://suiscan.xyz/testnet/object/0x9358eec4690f03f9cede268f2bfafe886babb336f9c60699ee4c0845aae4f8f9).
 
 ### Tests
 
 | Suite | Passing on 29 Dec 2026 | Command |
 |---|---|---|
-| Contract | 28 | `sui move test` in [`move/`](move) |
-| Server, signatures, names, player count, saved games on several devices, the hunt's ranking, Mystic Yetis | 149 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions | 1,043 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Survival and the leaderboard side of the game, with a stand-in wallet | 260 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| The contract | 75 | `sui move test` in [`move/`](move) |
+| Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,075 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 287 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
@@ -465,16 +500,17 @@ What was tried on the live site, and what was not, is listed in [`web/README.md`
 
 ```text
 move/                     the contract
-  sources/leaderboard.move
-  tests/leaderboard_tests.move
+  sources/runs.move       the referee, and both leaderboards
+  sources/leaderboard.move  the first leaderboard, of 23 December
+  tests/
 web/                      everything about Sui that is not Godot
-  sui_bridge.js           puts window.LofiSui on the page: sign in, send, read, profile
-  api/                    the Vercel functions: sponsor, execute, profile, yetis, save (and the hunt's ranking), play, stats
+  sui_bridge.js           puts window.LofiSui on the page: sign in, tell of a run, claim it, read, profile
+  api/                    the Vercel functions: run, sponsor, execute, profile, yetis, save, play, stats
   lib/                    their rules, without framework code, so plain Node can test them
-  public/                 privacy page, player numbers, Google's return page
+  public/                 the proof page, privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 117 GDScript files
+scripts/                  the game, 120 GDScript files
   player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, drawings, tuning
   enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the canyon: waves and score
@@ -494,7 +530,7 @@ tools/                    build, export, demo and test-browser scripts, and the 
   art/                    how the drawings were cut and packed
 ```
 
-**Read these first:** [`leaderboard.move`](move/sources/leaderboard.move) · [`server.js`](web/lib/server.js) · [`sui_bridge.js`](web/sui_bridge.js) · [`survival.gd`](scripts/modes/survival.gd) · [`hunt.gd`](scripts/modes/hunt.gd) · [`lofi.gd`](scripts/player/lofi.gd) · [`wolf_pack.gd`](scripts/enemies/wolf_pack.gd)
+**Read these first:** [`runs.move`](move/sources/runs.move) · [`runs.js`](web/lib/runs.js) · [`chain.js`](web/lib/chain.js) · [`sui_bridge.js`](web/sui_bridge.js) · [`survival.gd`](scripts/modes/survival.gd) · [`hunt.gd`](scripts/modes/hunt.gd) · [`lofi.gd`](scripts/player/lofi.gd) · [`wolf_pack.gd`](scripts/enemies/wolf_pack.gd)
 
 ## Run it locally
 
@@ -538,22 +574,21 @@ Then open http://localhost:3000.
 
 ### Your own copy with real sign-in
 
-This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and fees, Vercel for hosting with a Redis store, and a wallet with a little test SUI to publish the contract. The steps are in [`web/README.md`](web/README.md#setting-it-up). The public IDs go at the top of [`sui_bridge.js`](web/sui_bridge.js), and these are set in Vercel:
+This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and fees, Vercel for hosting with a Redis store, and a wallet with a little test SUI to publish the contract. The steps are in [`web/README.md`](web/README.md#setting-it-up). The public IDs go into [`ids.js`](web/lib/ids.js) and to the top of [`sui_bridge.js`](web/sui_bridge.js), and these are set in Vercel:
 
 | Setting | What it turns on |
 |---|---|
-| `ENOKI_PRIVATE_KEY` | Paying the players' fees (secret) |
-| `SUI_NETWORK`, `LOFI_PACKAGE_ID`, `LOFI_BOARD_ID`, `LOFI_BOARD_INITIAL_VERSION` | Which contract the fees are paid for |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Rate limits, names and the player count |
+| `ENOKI_PRIVATE_KEY` | Paying the fees (secret) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Rate limits, names, saved games and the player count. The referee's key is made from the token |
 | `LOFI_STATS_PASSWORD` | The page with the player numbers (secret) |
 
 ## Honest limits
 
 - **The story is one chapter.** It ends after the mammoth. More of it is being built.
-- **Survival opens after the story,** and both leaderboards belong to survival. Reviewers and friends can [open it at once](https://lofi-snowmother.vercel.app/?survival=open).
+- **Survival opens after the story,** and both leaderboards belong to survival. Judges and friends get in at once with [the judges' link](https://lofi-snowmother.vercel.app/?judge), and with a stronger Lofi than a beginner has. That is why the leaderboard shows the level.
 - **The first visit takes a while:** 20 to 60 seconds in our tests from Lagos.
-- **The canyon's leaderboard runs on testnet,** and its scores come from the player's own browser. The hunt's is on our own server: it checks the time, not how well somebody fought.
-- **A Google sign-in lasts a day or two,** and wallets have to be connected again after a refresh. That only matters for sending a score: the saved game goes with the profile until you sign out.
+- **Both leaderboards run on testnet.** Sui keeps the time and adds up the points, but it can't see who is playing: a program could still pretend to play, live, for as long as such a run takes. A replay on the server can't settle that here, because a fight in this game never runs exactly the same way twice.
+- **A Google sign-in lasts a day or two,** and wallets have to be connected again after a refresh. That only matters for the leaderboards: the saved game goes with the profile until you sign out.
 - **There is no continuous integration.** The tests above are run by hand before each release.
 - **The repository was opened on 24 December,** so the earlier work is in the [build log](DEVLOG.md), not in the commits. With its art it is over a gigabyte: `git clone --depth 1` saves some of it.
 

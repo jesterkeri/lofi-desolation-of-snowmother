@@ -45,6 +45,13 @@ window.LofiLoader = (() => {
 	const APPLE = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // every browser there is Safari inside
 	const STORE = 'lofi-game';
 	const PANE = /\bClaude\//.test(ua); // the browser pane of the Claude app
+	// <site>/?judge: for whoever judges the game and has a few minutes (scripts/story/judge.gd, scripts/ui/judge_page.gd). (?survival=open is the link from before.)
+	const link = new URLSearchParams(location.search);
+	const JUDGE = link.has('judge') || link.get('survival') === 'open';
+	// On a computer the people of the village and the opening come after the menu there, because the story is only one of the stops. First comes what the other stops need.
+	const STOPS = ['late_arena.pck', 'late_mammoth.pck', 'late_band.pck', 'late_wolves.pck', 'late_vine.pck', 'late_story.pck', 'late_villagers.pck', 'late_road.pck', 'late_open.pck'];
+	// The mammoth and those who fight it come as phones get them then: a third of the size, and at the size they are shown hardly softer.
+	const SMALL = JUDGE ? ['late_mammoth.pck', 'late_band.pck'] : [];
 	const QUIET = 20000; // ms without a single byte before a download is started again
 	const PART = 4 * 1024 * 1024; // iPhones: a file is kept in parts of this many bytes
 	const CALM = 5; // iPhones: seconds in the menu or the game before the rest of the drawings comes in
@@ -104,7 +111,9 @@ window.LofiLoader = (() => {
 	const later = {}; // file -> 0..1
 	const inHand = {}; // the menu's song and the effects, loaded with the rest on the slider: file -> blob
 	const wanted = []; // files the game has asked for: they go before the others
-	let awake = () => {};
+	const ahead = {}; // later files that are fetched before their turn: file -> promise of its bytes
+	const underway = new Set(); // later files that somebody is fetching
+	const sleepers = []; // lines with nothing to do: want() wakes them
 
 	// That pane keeps a page silent until there has been a click or a key in its tab, and it doesn't count a controller. The page can't hear it: its
 	// music runs, to nobody (24 Dec, the app had been started anew and the whole game was silent with the controller alone). So there the first
@@ -133,6 +142,7 @@ window.LofiLoader = (() => {
 
 	// The title picture alive. Where the browser won't play it by itself, the still picture stays.
 	const film = $('load-film');
+	if (JUDGE) $('load-judge').hidden = false; // what there is to see, to be read meanwhile
 	film.addEventListener('playing', () => film.classList.add('on'), { once: true });
 	if (light) film.remove();
 
@@ -180,7 +190,7 @@ window.LofiLoader = (() => {
 
 	const pick = (name) => {
 		const f = list.files[name];
-		return { name, file: name, ...f, ...(PHONE && f.phone ? f.phone : {}), ...(APPLE && f.apple ? f.apple : {}) };
+		return { name, file: name, ...f, ...((PHONE || SMALL.includes(name)) && f.phone ? f.phone : {}), ...(APPLE && f.apple ? f.apple : {}) };
 	};
 	const key = (f) => `${f.file}?${f.hash}`;
 
@@ -227,15 +237,21 @@ window.LofiLoader = (() => {
 	async function download(f, onBytes) {
 		let parts = [];
 		let have = 0;
+		let tight = f.br; // the same file, squeezed harder beforehand; the browser opens it, if the server says what it is
 		for (let tries = 0; ; ) {
 			const stop = new AbortController();
 			let quiet = setTimeout(() => stop.abort(), QUIET);
 			try {
-				const r = await fetch(`${f.at || ''}${f.file}?v=${f.hash}`, {
+				let r = await fetch(`${f.at || ''}${tight || f.file}?v=${f.hash}`, {
 					cache: 'no-store', // we keep it ourselves
 					signal: stop.signal,
 					headers: have && !f.down ? { Range: `bytes=${have}-` } : {},
 				});
+				if (tight && !(r.ok && r.headers.get('content-encoding') === 'br')) {
+					r.body?.cancel().catch(() => {});
+					r = await fetch(`${f.at || ''}${f.file}?v=${f.hash}`, { cache: 'no-store', signal: stop.signal });
+				}
+				tight = ''; // (whatever goes wrong now: the next try takes the plain one)
 				if (!r.ok) throw new Error(`${f.file}: ${r.status}`);
 				if (have && r.status !== 206) {
 					onBytes(-have);
@@ -270,13 +286,14 @@ window.LofiLoader = (() => {
 		}
 	}
 
-	/** The same in a worker beside the page: while the game wakes up the page itself is busy for seconds and would read nothing. */
-	function besides(f, onBytes) {
-		return new Promise((ok) => {
-			const alone = () => ok(download(f, onBytes)); // no workers here: then on the page after all
+	/** The same in a worker beside the page: while the game wakes up the page itself is busy for seconds and would read nothing.
+	 *  read: its bytes come along, read by the worker too. Gives [blob, bytes]. */
+	function besides(f, onBytes, read = false) {
+		return new Promise((ok, no) => {
+			const alone = () => download(f, onBytes).then((blob) => ok([blob]), no); // no workers here: then on the page after all
 			let one;
 			try {
-				const text = `const QUIET = ${QUIET}, wait = ${wait}, download = ${download}; onmessage = async ({ data }) => { let n = 0, told = 0; const say = (v) => { n += v; if (Date.now() - told > 200) { told = Date.now(); postMessage({ n }); n = 0; } }; try { const blob = await download(data, say); postMessage({ n, blob }); } catch (err) { postMessage({ n: 0, bad: String(err) }); } };`;
+				const text = `const QUIET = ${QUIET}, wait = ${wait}, download = ${download}; onmessage = async ({ data }) => { let n = 0, told = 0; const say = (v) => { n += v; if (Date.now() - told > 200) { told = Date.now(); postMessage({ n }); n = 0; } }; try { const blob = await download(data, say); const bytes = data.read && (await blob.arrayBuffer().catch(() => null)); postMessage({ n, blob, bytes }, bytes ? [bytes] : []); } catch (err) { postMessage({ n: 0, bad: String(err) }); } };`;
 				one = new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })));
 			} catch {
 				alone();
@@ -290,16 +307,21 @@ window.LofiLoader = (() => {
 			};
 			one.onerror = back;
 			one.onmessage = ({ data }) => {
-				if (data.bad) return back();
+				if (data.bad && !had) return back();
+				if (data.bad) { // it did come in, and then the connection was gone for good
+					one.terminate();
+					onBytes(-had);
+					return no(new Error(data.bad));
+				}
 				had += data.n;
 				onBytes(data.n);
 				if (data.blob) {
 					one.terminate();
-					ok(data.blob);
+					ok([data.blob, data.bytes]);
 				}
 			};
-			const { file, hash, size, down } = f;
-			one.postMessage({ file, hash, size, down, at: new URL('.', location.href).href });
+			const { file, hash, size, down, br } = f;
+			one.postMessage({ file, hash, size, down, br, read, at: new URL('.', location.href).href });
 		});
 	}
 
@@ -394,15 +416,17 @@ window.LofiLoader = (() => {
 		});
 	}
 
-	async function take(f, onBytes, how = download) {
+	/** A file, from the browser's storage or the network. read: as bytes; they are read before the file is saved, for the disk is slow while it writes. */
+	async function take(f, onBytes, how = download, read = false) {
 		const kept = await saved(f);
 		if (kept) {
 			onBytes(f.size);
-			return kept;
+			return read ? kept.arrayBuffer() : kept;
 		}
-		const blob = await how(f, onBytes);
+		const [blob, all] = how === besides ? await besides(f, onBytes, read) : [await how(f, onBytes)];
+		const bytes = read ? all || (await blob.arrayBuffer()) : blob;
 		if (store) store.put(key(f), new Response(blob)).catch(() => {}); // a full disk: play without saving
-		return blob;
+		return bytes;
 	}
 
 	/** Files of older versions go. */
@@ -428,6 +452,49 @@ window.LofiLoader = (() => {
 		};
 	}
 
+	/** Chrome and Edge on a computer: they keep every shader program they have made, for the whole browser. So while the files still come in, a worker makes
+	 *  the ones the game needs at its start, in a drawing context that nobody sees, and the engine finds them ready (index.shaders.json, written by
+	 *  tools/shaders_json.mjs). A program that isn't among them, or was made for another graphics card, is made by the engine as before. */
+	function shadersAhead() {
+		if (PHONE || !/Chrome\//.test(ua) || !window.Worker || !window.OffscreenCanvas) return;
+		const text = `onmessage = async ({ data }) => {
+			try {
+				const gl = new OffscreenCanvas(4, 4).getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'default' });
+				const how = gl && gl.getExtension('KHR_parallel_shader_compile');
+				if (!how) return;
+				const list = await (await fetch(data)).json();
+				for (const name of list.extensions) gl.getExtension(name); // (the very ones the engine asks for: they count for whether it is the same program)
+				const texts = list.texts.map((t) => t.map(([from, n]) => list.lines.slice(from, from + n).join('\\n')).join('\\n'));
+				const wait = () => new Promise((ok) => setTimeout(ok, 4));
+				const make = async ([v, f]) => {
+					const p = gl.createProgram();
+					const both = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([kind, i]) => {
+						const s = gl.createShader(kind);
+						gl.shaderSource(s, texts[i]);
+						gl.compileShader(s);
+						gl.attachShader(p, s);
+						return s;
+					});
+					gl.linkProgram(p);
+					gl.flush();
+					while (!gl.isContextLost() && !gl.getProgramParameter(p, how.COMPLETION_STATUS_KHR)) await wait();
+					gl.getProgramParameter(p, gl.LINK_STATUS);
+					both.forEach((s) => gl.deleteShader(s));
+					gl.deleteProgram(p);
+				};
+				const line = async () => { while (list.programs.length) await make(list.programs.shift()); };
+				await Promise.all([line(), line(), line()]);
+				gl.getExtension('WEBGL_lose_context')?.loseContext();
+			} catch {}
+			close();
+		};`;
+		try {
+			new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))).postMessage(new URL('index.shaders.json', location.href).href);
+		} catch {
+			// then the engine makes them all itself
+		}
+	}
+
 	// --- starting -----------------------------------------------------------------------------
 
 	async function start(config, threads) {
@@ -451,15 +518,22 @@ window.LofiLoader = (() => {
 		await openStore();
 
 		// How much is there to do? A file's share of the bar is what it weighs on the wire.
-		const first = list.must.filter((name) => !(light && name === 'late_title.pck')); // (the menu then shows the still picture)
+		let first = list.must.filter((name) => !(light && name === 'late_title.pck')); // (the menu then shows the still picture)
+		if (JUDGE && !PHONE) {
+			const soon = STOPS.filter((name) => list.files[name]);
+			first = first.filter((name) => !soon.includes(name));
+			list.later = [...soon, ...list.later.filter((name) => !soon.includes(name))];
+		}
 		if (light) list.later = list.later.filter((name) => name !== 'late_turns.pck');
 		// somebody sent him a score to beat: he goes straight to the wolves, so they belong on the slider too
-		if (new URLSearchParams(location.search).has('beat') && list.files['late_wolves.pck']) first.push('late_wolves.pck');
+		if (link.has('beat') && list.files['late_wolves.pck'] && !first.includes('late_wolves.pck')) first.push('late_wolves.pck');
+		// the judges' link: what the mammoth needs is under way before the engine wakes up
+		const soon = JUDGE && !PHONE ? STOPS.slice(0, 3).filter((name) => list.files[name]) : [];
 		for (const name of first) later[name] = 1; // (rest() leaves these alone)
 		// The menu's song and the sound effects too, so that they are there when the menu opens (24 Dec: the song came five seconds after it).
 		const tunes = [(list.songs?.title || [])[0], ...(list.sounds?.list || [])].filter(Boolean).map((f) => ({ ...f, name: f.file, tune: true }));
 		const must = [...first.map(pick), ...tunes];
-		const weight = (f) => f.down || f.size;
+		const weight = (f) => (!APPLE && f.wire) || f.down || f.size;
 		const here = await Promise.all(must.map(async (f) => !!(store && (await store.match(APPLE ? `${key(f)}&part=${Math.ceil(f.size / PART) - 1}` : key(f)).catch(() => null)))));
 		bar.all = must.reduce((n, f) => n + weight(f), 0);
 		bar.fresh = must.reduce((n, f, i) => n + (here[i] ? 0 : weight(f)), 0);
@@ -496,18 +570,31 @@ window.LofiLoader = (() => {
 			return;
 		}
 
-		// Three at a time, the big ones first.
+		// Three at a time, the engine first (it can wake up while the rest comes in), then the big ones. On computers in workers beside the page: it stands
+		// still now and then, and would read nothing meanwhile.
 		const got = {};
 		const queue = [...must].sort((a, b) => weight(b) - weight(a));
+		if (!PHONE) {
+			queue.unshift(...queue.splice(queue.findIndex((f) => f.name === 'index.wasm'), 1));
+			if (bar.fresh > 2e7) shadersAhead();
+		}
+		const come = (f) => take(f, (n) => {
+			bar.have += (n * weight(f)) / f.size;
+			paint();
+		}, PHONE ? download : besides, !PHONE && !f.tune && f.name !== 'index.wasm');
+		let awake;
 		const line = async () => {
 			for (let f; (f = queue.shift()); ) {
-				const k = weight(f) / f.size;
-				const got1 = take(f, (n) => {
-					bar.have += n * k;
-					paint();
-				});
-				if (!f.tune) got[f.name] = await got1;
-				else if (await got1.catch(() => null)) inHand[f.file] = await got1; // (without its music the game still starts)
+				const got1 = come(f);
+				if (f.tune) {
+					if (await got1.catch(() => null)) inHand[f.file] = await got1; // (without its music the game still starts)
+				} else if (f.name === 'index.wasm' && !PHONE) {
+					const program = await got1;
+					no3D();
+					engine = new Engine({ ...config, focusCanvas: false });
+					awake = wake(program);
+					awake.catch(() => {}); // (waited for below)
+				} else got[f.name] = await got1;
 			}
 		};
 		await Promise.all([line(), line(), line()]);
@@ -515,14 +602,20 @@ window.LofiLoader = (() => {
 		bar.fresh = 0;
 		paint();
 		show('Waking up the village', controls());
+		for (const name of soon) (ahead[name] = fetchLater(name)).catch(() => {}); // (all at once: until the engine is awake the page has no time to begin another)
 		rest(running);
+		await wait(40); // (the browser draws this once more before the engine takes all its time)
+		for (let i = 0; i < 40 && soon.some((name) => !later[name]); i += 1) await wait(20); // (and those have to be under way by then)
 
-		no3D();
-		engine = new Engine({ ...config, focusCanvas: false });
-		await wake(got['index.wasm']);
-		delete got['index.wasm'];
+		if (PHONE) {
+			no3D();
+			engine = new Engine({ ...config, focusCanvas: false });
+			awake = wake(got['index.wasm']);
+			delete got['index.wasm'];
+		}
+		await awake;
 		for (const name of Object.keys(got)) {
-			hand(name === 'index.pck' ? name : `/late/${name}`, await got[name].arrayBuffer());
+			hand(name === 'index.pck' ? name : `/late/${name}`, PHONE ? await got[name].arrayBuffer() : got[name]);
 			delete got[name];
 		}
 		await begin(config);
@@ -561,10 +654,23 @@ window.LofiLoader = (() => {
 		await engine.start({ args: ['--main-pack', 'index.pck', ...(APPLE ? ['--audio-driver', 'Dummy'] : []), ...(config.args || [])] });
 	}
 
+	/** One of the files for later, in one piece. */
+	async function fetchLater(name) {
+		const f = pick(name);
+		let n = 0;
+		const in_ = (b) => {
+			n += b;
+			later[name] = Math.min(n / f.size, 0.999);
+		};
+		return APPLE ? whole(f, in_) : take(f, in_, besides, true);
+	}
+
 	/** The rest, one after another, while he already walks about; what the game asks for (want) goes first. Never gives up, and never ends.
-	 *  running: from when on the game can take a file. */
-	async function rest(running) {
-		const queue = [...list.later];
+	 *  running: from when on the game can take a file. asked: a second line beside it, only for what the game asks for, so that a big file
+	 *  which nobody waits for doesn't hold it up. Computers only: two files at once take more memory. */
+	async function rest(running, asked = false) {
+		const queue = asked ? [] : [...list.later];
+		if (!asked && !PHONE) rest(running, true);
 		if (APPLE) {
 			// starting takes the most memory of all, and Safari needs some seconds to clear it away: the rest waits for that
 			const calm = [];
@@ -577,24 +683,21 @@ window.LofiLoader = (() => {
 		for (;;) {
 			const name = wanted.shift() || queue.shift();
 			if (!name) {
-				await new Promise((ok) => (awake = ok));
+				await new Promise((ok) => sleepers.push(ok));
 				continue;
 			}
-			if (later[name] === 1) continue;
-			const f = pick(name);
+			if (later[name] === 1 || underway.has(name)) continue;
+			underway.add(name);
 			for (;;) {
-				let n = 0;
 				try {
-					const in_ = (b) => {
-						n += b;
-						later[name] = Math.min(n / f.size, 0.999);
-					};
-					const bytes = APPLE ? await whole(f, in_) : await (await take(f, in_, besides)).arrayBuffer();
+					const bytes = await (ahead[name] || fetchLater(name));
+					delete ahead[name];
 					await running;
 					hand(`/late/${name}`, bytes);
 					later[name] = 1;
 					break;
 				} catch (err) {
+					delete ahead[name];
 					console.warn(`${name}: trying again`, err);
 					await wait(5000);
 				}
@@ -823,9 +926,22 @@ window.LofiLoader = (() => {
 		progress: (name) => later[name] || 0,
 		/** The game is near something whose drawings only come when they are asked for ("asked" in index.files.json). */
 		want: (name) => {
-			if (!list?.files[name] || later[name] || wanted.includes(name)) return;
+			if (!list?.files[name] || later[name] || underway.has(name) || wanted.includes(name)) return;
 			wanted.push(name);
-			awake();
+			for (const wake_ of sleepers.splice(0)) wake_();
+		},
+		/** 0..1: how much of these files is here, weighed by their size (the judges' page). */
+		part: (names) => {
+			const files = names.filter((name) => list?.files[name]).map((name) => [pick(name).size, later[name] || 0]);
+			const all = files.reduce((n, [size]) => n + size, 0);
+			return all ? files.reduce((n, [size, have]) => n + size * have, 0) / all : 0;
+		},
+		/** These come before all others that have not begun yet. */
+		hurry: (names) => {
+			const now = names.filter((name) => list?.files[name] && !later[name] && !underway.has(name));
+			for (const name of now) if (wanted.includes(name)) wanted.splice(wanted.indexOf(name), 1);
+			wanted.unshift(...now);
+			for (const wake_ of sleepers.splice(0)) wake_();
 		},
 		/** How many files the game has been given: it only looks for new ones when this has changed (late_art.gd). */
 		landed: () => landed,

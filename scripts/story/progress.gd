@@ -23,7 +23,7 @@ static var opened := {}                        ## what he has broken open for go
 static var met := {}                           ## bosses whose scene he has seen: "mammoth" -> true (then the fight begins at once)
 static var done := {}                          ## bosses he has beaten for good: "mammoth" -> [x, y, which way it lies]
 static var told := {}                          ## what the village has said to him and what he has done for it: "begun", "training", "chief" ... (VillagePath)
-static var open_to_all := false                ## <site>/?survival=open: whoever judges the game gets into survival without the story (Boot)
+static var open_to_all := false                ## <site>/?judge: whoever judges the game gets into survival without the story (Boot, Judge)
 static var here := {}                          ## {"at": [x, y], "hp": n, "beaten": {encounter: [who]}}; empty = he is at last_fire
 
 
@@ -72,6 +72,8 @@ static func bring_along() -> void:
 	for id in d.get("owned", []):
 		owned[str(id)] = true
 	Growth.level = clampi(maxi(Growth.level, int(d.get("level", 1))), 1, Growth.TOP)
+	if Judge.on:
+		Judge.strengthen()
 
 
 static func save() -> void:

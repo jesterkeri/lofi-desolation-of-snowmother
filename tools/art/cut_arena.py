@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cut_open as co
+from arena_by_hand import by_hand
 cy, cr, GAME, A3, S = co.cy, co.cr, co.GAME, co.A3, co.S
 W3, PAINT, D3 = os.path.join(A3, 'level1_arena'), os.path.join(A3, 'astra', 'level1_arena', 'paint', 'out', 'arena.png'), os.path.join(GAME, 'build', 'arena')
 TO = next((a[3:] for a in sys.argv[1:] if a.startswith('to=')), os.path.join(D3, 'join')); OUT, SHADE, RES = os.path.join(TO, 'art', 'world', 'arena'), os.path.join(TO, 'art', 'world', 'shade'), 'res://art/world/arena/'
@@ -128,6 +129,7 @@ def main():
     Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8)).save(os.path.join(SHADE, 'arena.png'), optimize=True); big_walk = np.repeat(np.repeat(walk, 2, 0), 2, 1); say('shade on %.0f%% of the floor' % (100 * (m[big_walk] > .5).mean()))
     # the places
     e = os.path.join(W3, 'out', 'entrance'); way_in = json.load(open(os.path.join(e, 'cleft.json'))); way_in['texture'] = RES + 'props/cleft.png'; shutil.copyfile(os.path.join(e, 'cleft.png'), os.path.join(OUT, 'props', 'cleft.png')); shutil.copyfile(os.path.join(e, 'cleft_shade.png'), os.path.join(SHADE, 'arena_cleft.png'))
+    outline, holes, props = by_hand(outline, holes, props)             # the shapes set by hand (they let him slide off)
     text = json.dumps(dict(box=[X0, Y0, X1, Y1], grounds=[dict(name='arena', texture=RES + 'arena.png', at=[X0, Y0], size=[FW, FH], snow_mask=RES + 'fx/arena_snow.png')], zones={'arena': [X0, Y0, FW, FH]}, walk=outline, holes=holes, props=props, fires={}, shade=dict(texture='res://art/world/shade/arena.png', rect=[X0, Y0, FW, FH]), places=places, way_in=way_in)); open(os.path.join(TO, 'data', 'levels', 'arena.json'), 'w').write(text); np.savez_compressed(os.path.join(D3, '_floor.npz'), walk=walk)
     hud = os.path.join(TO, 'art', 'ui', 'hud'); os.makedirs(hud, exist_ok=True); Image.fromarray(pic).resize((round(FW * .16), round(FH * .16)), Image.LANCZOS).save(os.path.join(hud, 'map_arena.webp'), quality=88)            # the round map's picture, made like make_map_standin.py's
     # the check picture

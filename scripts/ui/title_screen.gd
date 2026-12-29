@@ -1,9 +1,9 @@
 class_name TitleScreen
 extends CanvasLayer
 ## The main menu. His painting fills the screen (art/ui/title/title.png); the words under the logo are live: Continue (once there is a save), New Game,
-## Survival, Leaderboard, Sign in (where the page can do it), Settings. The chosen one sits on the HUD kit's plate. The page's loading screen shows the
-## same painting at the same place, so one goes over into the other. The village already stands behind it, paused, so a new game starts at once. Mouse,
-## keys, controller and fingers all work.
+## Survival, Leaderboard, Sign in (where the page can do it), Settings. The chosen one sits on the HUD kit's plate. Opened with the judges' link (Judge),
+## its first word is "For judges", and that page (JudgePage) comes up by itself. The page's loading screen shows the same painting at the same place, so
+## one goes over into the other. The village already stands behind it, paused, so a new game starts at once. Mouse, keys, controller and fingers all work.
 ##   TitleScreen.back_to_menu(get_tree()) from a run or the story back here (the end card and the pause menu use it)
 
 const PICTURE := "res://art/ui/title/title.png"
@@ -42,6 +42,7 @@ var _covered := OS.has_feature("web")          ## the page's "Press any key" may
 var _look := 0.0
 var _aside := 0.0                              ## 0..1: the words step aside while settings, leaderboard or sign-in lie on top
 var _asked := false                            ## which of two games shall count: only once each time the menu opens
+var _led := not Judge.on                       ## the judges' page has come up by itself: once each time the menu opens
 
 
 static func open(tree: SceneTree) -> TitleScreen:
@@ -76,6 +77,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	shown_once = true
+	Judge.give_back(get_tree())
+	_aside = 1.0 if Judge.on else 0.0
 	get_tree().paused = true
 	_picture = load(PICTURE)
 	_font = load(StoryHud.FONT)
@@ -172,6 +175,8 @@ func _fill_again() -> void:
 ## The words that make sense now.
 func fill() -> void:
 	rows.clear()
+	if Judge.on:
+		rows.append({"id": "judge", "text": "For judges"})
 	if Progress.has_save():
 		rows.append({"id": "continue", "text": "Continue"})
 	rows.append({"id": "new", "text": "New Game"})
@@ -271,6 +276,9 @@ func _go_to(i: int) -> void:
 
 
 func choose(id: String) -> void:
+	if Judge.on and id in ["new", "continue"] and Judge.here("story") < 1.0:      # (with that link the people of the village come after the menu)
+		JudgePage.open_on(self).wait_for("story", id)
+		return
 	var shut: bool = id == "survival" and focus < rows.size() and rows[focus].get("shut", false)
 	Sound.menu("ui_back" if shut else "ui_choose")
 	match id:
@@ -315,12 +323,55 @@ func choose(id: String) -> void:
 			fade.tween_interval(0.4)
 			fade.tween_property(_all, "modulate:a", 0.0, 0.5)
 			fade.tween_callback(queue_free)
+		"judge":
+			JudgePage.open_on(self)
+		"mammoth", "map":
+			_lend(id)
 		"board":
 			ScoreScreens.open_board(get_tree())
 		"account":
 			ScoreScreens.open_sign_in(get_tree())
 		"settings":
 			PauseMenu.open(get_tree(), "settings")
+
+
+## One of the stops on the judges' page.
+func go_and_see(what: String) -> void:
+	match what:
+		"story":                                     # as everybody begins it. If there is a game already, the menu asks first whether to start over
+			focus = maxi(rows.find_custom(func(r: Dictionary) -> bool: return r["id"] == "new"), 0)
+			choose("new")
+		"board":                                     # and back to that page
+			Sound.menu("ui_choose")
+			var me := get_instance_id()
+			ScoreScreens.open_board(get_tree()).closed.connect(func() -> void:
+				if is_instance_id_valid(me):
+					_led = false)
+		_:
+			choose(what)
+
+
+## The lent Lofi goes into the story's land: straight into the mammoth's canyon, or to the camp in the middle of the trail.
+func _lend(what: String) -> void:
+	var story := _story()
+	if story == null:
+		return
+	if what == "map":
+		_leave(func() -> void: Judge.lend(story, what))
+		return
+	leaving = true
+	get_tree().paused = false
+	Judge.lend(story, what)
+	var gate := story.boss.gate
+	gate.gone_in.connect(queue_free, CONNECT_ONE_SHOT)      # its dark sheet lies over this picture by then
+	var t := 0.0
+	while not gate.ready_for_him() and t < 12.0:            # (the page has seen to it that everything is here: a moment at most)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	if gate.ready_for_him():
+		gate.enter()
+	else:                                                   # something never came: then he stands before the canyon, and can go in by himself
+		_leave(func() -> void: pass)
 
 
 func _story() -> Story:
@@ -352,9 +403,12 @@ func _process(delta: float) -> void:
 		if _look <= 0.0:
 			_look = 0.1
 			_covered = str(JavaScriptBridge.eval("window.LofiLoader ? LofiLoader.covers() : ''", true)) == "yes"
+	if not _led and not _busy():
+		_led = true
+		JudgePage.open_on(self)
 	if not leaving and not get_tree().paused:
 		get_tree().paused = true                       # the menu closed and let the game go on: not yet
-	_aside = move_toward(_aside, 1.0 if _busy() and not leaving and not coming and not _covered else 0.0, delta * 7.0)
+	_aside = move_toward(_aside, 1.0 if not _led or _busy() and not leaving and not coming and not _covered else 0.0, delta * 7.0)
 	_ask -= delta
 	if _ask <= 0.0:                                    # he may have signed in just now, or the page only now remembers him
 		_ask = 0.25

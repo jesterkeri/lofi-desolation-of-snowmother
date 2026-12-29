@@ -27,7 +27,9 @@ for (const file of await readdir(game)) {
 }
 // Our own page files, by name, so nothing else can slip in (the stand-in wallet above all).
 const PAGE = ['auth.html', 'privacy.html', 'play_count.js', 'challenge.js', 'share.jpg', 'numbers.html', 'numbers.css', 'numbers.js', 'sui_bridge.bundle.js'];
-for (const file of PAGE) await cp(join(here, 'public', file), join(site, file));
+const PROOF = ['proof.html', 'proof.css', 'proof.js', 'foes.webp', 'faces.webp', 'canyon.webp', 'crimson-medium.woff', 'crimson-semibold.woff'];
+for (const file of [...PAGE, ...PROOF]) await cp(join(here, 'public', file), join(site, file));
+for (const file of ['ids.js', 'check_run.js']) await cp(join(here, 'lib', file), join(site, file)); // (the proof page works with the very same two as the server)
 // The functions. Vercel installs the packages itself, from the lock file.
 await cp(join(here, 'api'), join(out, 'api'), { recursive: true });
 await cp(join(here, 'lib'), join(out, 'lib'), { recursive: true });
@@ -58,7 +60,8 @@ const ABOUT = 'A free action game in your browser. You are Lofi the Yeti: the ic
 html = html.replace('</head>', `\t<meta name="description" content="${ABOUT}">\n\t\t<link rel="canonical" href="${SITE}/">\n\t</head>`);
 // The page's saved games have a server here (tools/web/index.save.js); the plain export has none.
 html = html.replace('</head>', '\t<meta name="lofi-server" content="yes">\n\t</head>');
-html = html.replace('</head>', '\t<script src="challenge.js"></script>\n\t\t<script src="play_count.js"></script>\n\t\t<script src="sui_bridge.bundle.js"></script>\n\t</head>');
+// (defer: the first picture doesn't wait for them, and the game asks for them only when it runs)
+html = html.replace('</head>', '\t<script defer src="challenge.js"></script>\n\t\t<script defer src="play_count.js"></script>\n\t\t<script defer src="sui_bridge.bundle.js"></script>\n\t</head>');
 await writeFile(page, html);
 
 // The security policy. Scripts only from our own site; the one written into Godot's page is
@@ -66,7 +69,11 @@ await writeFile(page, html);
 // the page things through JavaScriptBridge.eval, always with text of our own.
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 const bridge = await readFile(join(here, 'sui_bridge.js'), 'utf8');
-const network = /network: '(\w+)'/.exec(bridge)[1];
+const { IDS } = await import('./lib/ids.js');
+if (!IDS.package || !IDS.hall) console.warn('!! lib/ids.js has no package or hall yet: there will be no leaderboards on this site');
+// The bundle must have been made from the same IDs (npm run build).
+if (!(await readFile(join(here, 'public', 'sui_bridge.bundle.js'), 'utf8')).includes(IDS.hall)) throw new Error('sui_bridge.bundle.js is older than lib/ids.js: npm run build');
+const network = IDS.network;
 const POLICY = [
 	"default-src 'self'",
 	`script-src 'self' 'unsafe-eval' ${inline.join(' ')}`,
@@ -74,7 +81,7 @@ const POLICY = [
 	"img-src 'self' data: blob:",
 	"media-src 'self' blob:",
 	"worker-src 'self' blob:",
-	`connect-src 'self' blob: data: https://fullnode.${network}.sui.io https://api.enoki.mystenlabs.com`,
+	`connect-src 'self' blob: data: https://fullnode.${network}.sui.io https://graphql.${network}.sui.io https://api.enoki.mystenlabs.com`,
 	"object-src 'none'",
 	"base-uri 'none'",
 	"form-action 'self'",
@@ -89,8 +96,10 @@ await writeFile(
 			framework: null,
 			installCommand: 'npm ci --ignore-scripts',
 			buildCommand: '',
-			functions: { 'api/yeti.js': { maxDuration: 60 } }, // (a yeti's big picture can take half a minute to come, the first time)
+			// (A yeti's big picture can take half a minute to come, the first time. And Sui may take its time when it is busy.)
+			functions: { 'api/yeti.js': { maxDuration: 60 }, 'api/run.js': { maxDuration: 60 }, 'api/sponsor.js': { maxDuration: 60 }, 'api/execute.js': { maxDuration: 60 } },
 			outputDirectory: 'public',
+			redirects: [{ source: '/judge', destination: '/?judge', permanent: false }], // the judges' link, for whoever types it
 			headers: [
 				{
 					source: '/(.*)',
@@ -101,6 +110,8 @@ await writeFile(
 					],
 				},
 				{ source: '/(.*)\\.(pck|wasm|js|css|json|html)', headers: [header('Cache-Control', 'public, max-age=0, must-revalidate')] },
+				// The engine squeezed beforehand, harder than the server does it (tools/squeeze_wasm.mjs): the browser has to be told.
+				{ source: '/index.wasm.br', headers: [header('Content-Encoding', 'br'), header('Content-Type', 'application/wasm'), header('Cache-Control', 'public, max-age=0, must-revalidate')] },
 				// Search engines may list the game (since 24 Dec 2026), but not what is only for us or only a step on the way.
 				...['/numbers.html', '/auth.html', '/api/(.*)'].map((source) => ({ source, headers: [header('X-Robots-Tag', 'noindex, nofollow')] })),
 				{ source: '/index.files.json', headers: [header('Cache-Control', 'no-store')] }, // says which game files changed

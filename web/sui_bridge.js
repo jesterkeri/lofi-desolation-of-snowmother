@@ -8,31 +8,24 @@
 // sign-in off and let everyone play as a guest. There is no pretend wallet in here.
 
 import { isEnokiWallet, registerEnokiWallets } from '@mysten/enoki';
-import { bcs } from '@mysten/sui/bcs';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction } from '@mysten/sui/transactions';
 import { formatAddress, normalizeSuiAddress } from '@mysten/sui/utils';
 import { getWallets, signTransaction } from '@mysten/wallet-standard';
+import { IDS, nodeOf } from './lib/ids.js';
 import { profileText } from './lib/profile_text.js';
+import { Hall, Run, RunClaimed } from './lib/run_types.js';
 import { saveText } from './lib/save_text.js';
 import { rememberedAccounts, stillSignedIn } from './session.js';
 
-// Public values, safe in the repo and in the page. Empty = not set up yet.
+// Public values, safe in the repo and in the page. Empty = not set up yet. (Where things are on Sui stands in lib/ids.js.)
 // NEVER put the Enoki PRIVATE key here. That one lives in Vercel's settings only.
 const CONFIG = {
-	network: 'testnet',
-	packageId: '0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14',
-	boardId: '0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49',
 	enokiPublicKey: 'enoki_public_20e027a44371ad75a01fecd97a031cfd', // public by design; empty = no "Google" in the list
 	googleClientId: '147520520800-0k875ttupm7tk9rhot939h9pugjr4m79.apps.googleusercontent.com', // public by design; every player's address is made from it, so never change it
 };
 
-const NODES = {
-	testnet: 'https://fullnode.testnet.sui.io:443',
-	mainnet: 'https://fullnode.mainnet.sui.io:443',
-};
-
-const chain = `sui:${CONFIG.network}`;
+const chain = `sui:${IDS.network}`;
 let client;
 let connection = null; // { wallet, account, stopListening }
 
@@ -43,37 +36,6 @@ class BridgeError extends Error {
 		this.code = code;
 	}
 }
-
-// --- The board, as the contract stores it (move/sources/leaderboard.move) -----------------------------------------
-
-const Entry = bcs.struct('Entry', {
-	player: bcs.Address,
-	score: bcs.u64(),
-	waves: bcs.u64(),
-	kills: bcs.u64(),
-	time_ms: bcs.u64(),
-	submitted_at_ms: bcs.u64(),
-});
-
-const Leaderboard = bcs.struct('Leaderboard', {
-	id: bcs.Address,
-	version: bcs.u64(),
-	entries: bcs.vector(Entry),
-});
-
-const ScoreSubmitted = bcs.struct('ScoreSubmitted', {
-	board: bcs.Address,
-	player: bcs.Address,
-	score: bcs.u64(),
-	waves: bcs.u64(),
-	kills: bcs.u64(),
-	time_ms: bcs.u64(),
-	submitted_at_ms: bcs.u64(),
-	rank: bcs.u64(),
-});
-
-/** u64 comes as text. The contract doesn't limit the time, so a silly number must not break the page. */
-const number = (text) => Math.min(Number(text), Number.MAX_SAFE_INTEGER);
 
 // --- Wallets ------------------------------------------------------------------------------------------------------
 
@@ -91,10 +53,10 @@ function usableWallets() {
 }
 
 function registerGoogle() {
-	if (!CONFIG.enokiPublicKey || !CONFIG.googleClientId) return;
+	if (!CONFIG.enokiPublicKey || !CONFIG.googleClientId || IDS.network === 'localnet') return; // (Enoki doesn't know the network on somebody's own computer)
 	registerEnokiWallets({
 		clients: [client],
-		getCurrentNetwork: () => CONFIG.network,
+		getCurrentNetwork: () => IDS.network,
 		apiKey: CONFIG.enokiPublicKey,
 		providers: {
 			google: {
@@ -146,38 +108,25 @@ const address = () => (connection ? normalizeSuiAddress(connection.account.addre
 
 const who = () => ({ address: address(), short: formatAddress(address()), wallet: walletId(connection.wallet) });
 
-// --- Submitting ---------------------------------------------------------------------------------------------------
+// --- Our own server ------------------------------------------------------------------------------------------------
 
-async function post(path, body) {
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+async function ask(method, path, body, patience = 20_000, failed = 'failed') {
 	let response;
 	try {
 		response = await fetch(path, {
-			method: 'POST',
+			method,
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(body),
+			signal: AbortSignal.timeout?.(patience), // (older Safaris don't have it)
 		});
 	} catch {
 		throw new BridgeError('offline');
 	}
 	const answer = await response.json().catch(() => null);
-	if (!response.ok) throw new BridgeError(typeof answer?.error === 'string' ? answer.error : 'sponsor_failed');
+	if (!response.ok || !answer) throw new BridgeError(typeof answer?.error === 'string' ? answer.error : failed);
 	return answer;
-}
-
-/**
- * Checks that what the server sent is one submit_score call from this player, before anyone signs it. It matters most
- * for Google players: Enoki signs without showing them anything.
- */
-function checkCall(bytes, player) {
-	const { sender, commands } = Transaction.from(bytes).getData();
-	const call = commands.length === 1 ? commands[0].MoveCall : null;
-	const ours =
-		call &&
-		normalizeSuiAddress(sender) === player &&
-		normalizeSuiAddress(call.package) === normalizeSuiAddress(CONFIG.packageId) &&
-		call.module === 'leaderboard' &&
-		call.function === 'submit_score';
-	if (!ours) throw new BridgeError('unexpected_transaction');
 }
 
 async function mustStillBeSignedIn(wallet) {
@@ -186,27 +135,145 @@ async function mustStillBeSignedIn(wallet) {
 	throw new BridgeError('not_signed_in');
 }
 
-async function submitScore({ score, waves, kills, timeMs }) {
-	if (!connection) throw new BridgeError('not_signed_in');
+// --- A run of survival, written to Sui while it is played (lib/runs.js) -------------------------------------------------------------
+
+/** Trying again would be no use after these. */
+const LOST = ['no_ticket', 'bad_ticket', 'old_ticket', 'bad_run', 'run_refused', 'not_set_up'];
+
+/**
+ * One run, from its beginning to its end. The game says what happens and goes on at once. Everything here waits its turn: first Sui has to know the run, then it hears of the waves, one
+ * after the other. On a bad line they pile up and go out together later. The game never waits for any of it.
+ */
+class Recorder {
+	constructor(mode, level) {
+		this.mode = mode;
+		this.level = level;
+		this.waves = []; // all that the game has told so far: { fallen, slams, ms }
+		this.told = 0; // so many of them Sui knows
+		this.ended = false; // Lofi has fallen in the last one
+		this.closed = false; // and Sui knows that, too
+		this.lost = ''; // why it can't be ranked: one of LOST
+		this.busy = null;
+		this.go();
+	}
+
+	/** Goes on with whatever there is to tell. */
+	go() {
+		this.busy ??= this.work().finally(() => (this.busy = null));
+		return this.busy;
+	}
+
+	wave(wave, over) {
+		if (this.ended) return;
+		this.waves.push(wave);
+		this.ended = over;
+		this.go();
+	}
+
+	async work() {
+		if (!this.ticket && !this.lost) await this.open();
+		for (let tries = 0; !this.lost && this.told < this.waves.length; ) {
+			const next = this.waves.slice(this.told, this.told + 40);
+			// On a slow line the run was opened late, and to Sui it looks longer than it can be. Then as much time has to pass first.
+			await sleep(Math.min(Math.max(next.at(-1).ms - (performance.now() - this.came) - 500, 0), 30_000));
+			try {
+				const over = this.ended && this.told + next.length === this.waves.length;
+				const is = await ask('PUT', '/api/run', { ticket: this.ticket, first: this.told + 1, waves: next, over });
+				Object.assign(this, { told: is.told, closed: is.over, score: is.score });
+				tries = 0;
+			} catch (error) {
+				if (LOST.includes(error.code)) this.lost = error.code;
+				else if ((tries += 1) > 4 && this.ended) return; // the player may try once more
+				else await sleep(error.code === 'too_early' ? 1500 : Math.min(2000 * 2 ** (tries - 1), 20_000));
+			}
+		}
+	}
+
+	/** Without a connection it is tried twice more in the next seconds. After that this run can't be ranked, and nothing else happens. */
+	async open() {
+		for (const pause of [0, 3000, 6000]) {
+			if (pause) await sleep(pause);
+			try {
+				const { ticket, run, number } = await ask('POST', '/api/run', { mode: this.mode, level: this.level }, 12_000);
+				Object.assign(this, { ticket, id: run, number, came: performance.now() });
+				return;
+			} catch (error) {
+				console.info('LofiSui: this run is not on Sui yet,', error.code);
+				if (error.code === 'not_set_up') break;
+			}
+		}
+		this.lost = 'no_ticket';
+	}
+
+	/** Waits until Sui knows that it is over. */
+	async over(patience = 60_000) {
+		const until = performance.now() + patience;
+		while (!this.closed && !this.lost && performance.now() < until) {
+			const working = this.go();
+			await Promise.race([working, sleep(until - performance.now())]);
+			if (!this.closed && !this.lost && !this.busy) break; // it has given up for now
+		}
+		if (this.lost) throw new BridgeError(this.lost);
+		if (!this.closed) throw new BridgeError('offline');
+	}
+}
+
+let run = null; // the one that is played now, or the last one
+
+/**
+ * Checks that what the server sent is one `claim` from this player and nothing else, before anyone signs it. It matters most for Google players: Enoki signs without showing them
+ * anything.
+ */
+function checkCall(bytes, player) {
+	const { sender, commands } = Transaction.from(bytes).getData();
+	const call = commands.length === 1 ? commands[0].MoveCall : null;
+	const ours =
+		call && normalizeSuiAddress(sender) === player && normalizeSuiAddress(call.package) === normalizeSuiAddress(IDS.package) && call.module === 'runs' && call.function === 'claim';
+	if (!ours) throw new BridgeError('unexpected_transaction');
+}
+
+const read = async (type, id) => type.parse((await client.getObject({ objectId: id, include: { content: true } })).object.content);
+
+/**
+ * The player's last run takes its place on its leaderboard. They sign for it: with Google they notice nothing. A wallet asks them something, so it only may when they have just pressed
+ * a button. Nothing is sent for a run that isn't their best.
+ */
+async function rankRun(pressed) {
+	const mine = run;
+	if (!mine) throw new BridgeError('no_ticket');
+	if (mine.lost) throw new BridgeError(mine.lost);
+	if (!connection) throw new BridgeError('sign_in');
 	const { wallet, account } = connection;
 	const player = address();
+	if (!pressed && !isEnokiWallet(wallet)) throw new BridgeError('prove');
 	await mustStillBeSignedIn(wallet);
+	await mine.over();
 
-	const { bytes, digest } = await post('/api/sponsor', { address: player, score, waves, kills, timeMs });
-	checkCall(bytes, player);
-	const signed = await signTransaction(wallet, { account, chain, transaction: { toJSON: async () => bytes } });
-	// Enoki holds these exact bytes. A wallet that changes them makes a signature that doesn't fit.
-	if (signed.bytes !== bytes) throw new BridgeError('wallet_changed_transaction');
-	await post('/api/execute', { digest, signature: signed.signature });
+	const worth = (it) => (mine.mode === 'hunt' ? it.time_ms : it.score);
+	const place = (hall) => hall[mine.mode].findIndex((p) => normalizeSuiAddress(p.player) === player);
+	const answer = (hall) => ({ rank: place(hall) + 1, best: hall[mine.mode][place(hall)]?.run === mine.id, run: mine.id, number: mine.number });
+	const hall = await read(Hall, IDS.hall);
+	const old = hall[mine.mode][place(hall)];
+	if (old && worth(old) >= worth({ score: mine.score, time_ms: mine.waves.at(-1).ms })) return answer(hall);
 
-	const result = await client.waitForTransaction({ digest, include: { events: true } });
-	const transaction = result.Transaction ?? result.FailedTransaction;
-	if (!transaction.status.success) {
-		console.error('LofiSui: the contract refused the run', transaction.status.error);
-		throw new BridgeError('run_refused');
+	try {
+		const { bytes, digest } = await ask('POST', '/api/sponsor', { ticket: mine.ticket, address: player }, 30_000, 'sponsor_failed');
+		checkCall(bytes, player);
+		const signed = await signTransaction(wallet, { account, chain, transaction: { toJSON: async () => bytes } });
+		// Enoki holds these exact bytes. A wallet that changes them makes a signature that doesn't fit.
+		if (signed.bytes !== bytes) throw new BridgeError('wallet_changed_transaction');
+		await ask('POST', '/api/execute', { digest, signature: signed.signature }, 30_000, 'sponsor_failed');
+		const result = await client.waitForTransaction({ digest, include: { events: true } });
+		const event = result.Transaction?.events.find((e) => e.eventType.endsWith('::runs::RunClaimed'));
+		if (!event) throw new BridgeError('run_refused');
+		const { rank } = RunClaimed.parse(event.bcs);
+		return { rank, best: rank > 0, run: mine.id, number: mine.number };
+	} catch (error) {
+		// An answer can get lost on its way. If the run is theirs by now, all is well.
+		const is = await read(Run, mine.id).catch(() => null);
+		if (is?.player && normalizeSuiAddress(is.player) === player) return answer(await read(Hall, IDS.hall));
+		throw error;
 	}
-	const event = transaction.events.find((e) => e.eventType.endsWith('::leaderboard::ScoreSubmitted'));
-	return { digest, rank: event ? number(ScoreSubmitted.parse(event.bcs).rank) : 0 };
 }
 
 // --- Profiles: a name and a picture, kept by our own server (lib/profiles.js) ----------------------------------------
@@ -242,7 +309,7 @@ async function saveProfile(name, face, yeti) {
 	const at = Date.now();
 	const text = profileText({ address: player, name, face, yeti, at });
 	const { signature } = await sign.signPersonalMessage({ account, chain, message: new TextEncoder().encode(text) });
-	return post('/api/profile', { address: player, name, face, ...(yeti && { yeti }), at, signature });
+	return ask('POST', '/api/profile', { address: player, name, face, ...(yeti && { yeti }), at, signature });
 }
 
 // --- Mystic Yetis as faces (lib/yetis.js) ----------------------------------------------------------------------------------------
@@ -304,107 +371,33 @@ async function keepGame(again = false) {
 	return {};
 }
 
-// --- The hunt's ranking, on our own server (lib/hunts.js) -------------------------------------------------------------------------
+// --- Reading the leaderboards ---------------------------------------------------------------------------------------
 
-const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-let hunt = null; // the hunt that runs now, or the last one: a promise of { ticket, came }, or of null when there was no connection
+const SHOWN = 20;
 
-async function askHunt(method, body, patience = 12_000) {
-	let response;
-	try {
-		response = await fetch('/api/save/hunt', {
-			method,
-			signal: AbortSignal.timeout?.(patience), // (older Safaris don't have it)
-			...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-		});
-	} catch {
-		throw new BridgeError('offline');
-	}
-	const answer = await response.json().catch(() => null);
-	if (!response.ok || !answer) throw new BridgeError(typeof answer?.error === 'string' ? answer.error : 'failed');
-	return answer;
-}
-
-/**
- * The server notes when a hunt began, so that nobody can send one that is longer than it really was. The game doesn't wait for this. Without a connection it is tried twice more in the
- * next seconds. After that this hunt can't be ranked, and nothing else happens.
- */
-async function askForTicket() {
-	for (const pause of [0, 3000, 6000]) {
-		if (pause) await sleep(pause);
-		try {
-			const { ticket } = await askHunt('POST', { begin: true }, 6000);
-			return { ticket, came: performance.now() };
-		} catch (error) {
-			console.info('LofiSui: no ticket for this hunt yet,', error.code);
-		}
-	}
-	return null;
-}
-
-/**
- * Whose hunt is it? The server asks the cookie that keepGame brings. Somebody who has signed in here but not for the saved game does that now: with Google they notice nothing. A wallet
- * asks them something, so it only may when they have just pressed a button.
- */
-async function proveWhose(pressed, again) {
-	const known = window.LofiSave?.whose() ?? '';
-	if (!connection) {
-		if (known.startsWith('0x') && !again) return; // the sign-in has run out, but this browser has signed once
-		throw new BridgeError('sign_in');
-	}
-	if (known === address() && !again) return;
-	if (!pressed && !isEnokiWallet(connection.wallet)) throw new BridgeError('prove');
-	await keepGame(again);
-}
-
-async function sendHunt({ ms, kills, level, pressed }) {
-	const began = await hunt;
-	if (!began) throw new BridgeError('no_ticket');
-	for (let again = false; ; again = true) {
-		await proveWhose(pressed, again);
-		// On a slow line the ticket came late, and to the server the hunt looks longer than it can be. Then as much time has to pass first. (No ticket comes later than this.)
-		const missing = ms - (performance.now() - began.came) - 1000;
-		if (missing > 0 && missing < 30_000) await sleep(missing);
-		try {
-			return huntRows(await askHunt('PUT', { ticket: began.ticket, ms, kills, level }));
-		} catch (error) {
-			if (error.code !== 'sign_in' || again) throw error; // (else the cookie has gone missing, and this page didn't know)
-		}
-	}
-}
-
-const readHunts = async () => huntRows(await askHunt('GET'));
-
-/** The server's rows, with what the game shows of an address. `you` also marks the player's own row in the list. */
-function huntRows({ entries, you, ...more }) {
-	const me = address() || you?.address;
-	const row = (entry) => ({ ...entry, short: formatAddress(entry.address), you: entry.address === me });
-	return { ...more, entries: entries.map(row), you: you && you.address === me ? row(you) : null };
-}
-
-// --- Reading ------------------------------------------------------------------------------------------------------
-
-async function readLeaderboard() {
-	const { object } = await client.getObject({ objectId: CONFIG.boardId, include: { content: true } });
+/** One of the two, straight from Sui: the first of it, and the player's own row however far down it is. Names and pictures come from our server, and nothing waits long for them. */
+async function readBoard(mode) {
 	const me = address();
-	const { entries } = Leaderboard.parse(object.content);
-	const profiles = (await profilesOf(entries.map((entry) => entry.player))) ?? {};
-	return {
-		entries: entries.map((entry, i) => ({
-			rank: i + 1,
-			name: profiles[entry.player]?.name ?? '',
-			face: profiles[entry.player]?.face ?? -1,
-			yeti: profiles[entry.player]?.yeti ?? '',
-			player: entry.player,
-			short: formatAddress(entry.player),
-			you: entry.player === me,
-			score: number(entry.score),
-			waves: number(entry.waves),
-			kills: number(entry.kills),
-			timeMs: number(entry.time_ms),
-			submittedAtMs: number(entry.submitted_at_ms),
-		})),
-	};
+	const all = (await read(Hall, IDS.hall))[mode].map((p, i) => ({ ...p, rank: i + 1, player: normalizeSuiAddress(p.player) }));
+	const own = all.find((p) => p.player === me);
+	const shown = all.slice(0, SHOWN);
+	const profiles = (await profilesOf([...shown, own].filter(Boolean).map((p) => p.player))) ?? {};
+	const row = (p) => ({
+		rank: p.rank,
+		name: profiles[p.player]?.name ?? '',
+		face: profiles[p.player]?.face ?? -1,
+		yeti: profiles[p.player]?.yeti ?? '',
+		address: p.player,
+		short: formatAddress(p.player),
+		you: p.player === me,
+		score: p.score,
+		wave: p.wave,
+		kills: p.kills,
+		ms: p.time_ms,
+		level: p.level,
+		run: p.run,
+	});
+	return { entries: shown.map(row), you: own ? row(own) : null };
 }
 
 // --- What the game sees -------------------------------------------------------------------------------------------
@@ -426,7 +419,7 @@ function reply(callback, work) {
 			(error) => {
 				const code = errorCode(error);
 				if (code === 'no_picture') console.info('LofiSui: a yeti without its picture for now');
-				else if (code !== 'sign_in' && code !== 'prove') console.error('LofiSui:', error); // (those two only ask the player for something)
+				else if (!['sign_in', 'prove', 'no_ticket'].includes(code)) console.error('LofiSui:', error); // (those only tell the player something)
 				return { ok: false, error: code };
 			},
 		)
@@ -474,9 +467,25 @@ const api = {
 	/** The signed-in address, or "" for a guest. */
 	address,
 
-	/** `waves` = waves CLEARED. Data: { digest, rank }; rank 0 = it didn't get on the board. */
-	submitScore(score, waves, kills, timeMs, callback) {
-		reply(callback, () => submitScore({ score, waves, kills, timeMs }));
+	/** Survival begins: mode = 'canyon' or 'hunt', level = Lofi's. Nobody waits for this one, so it has no callback. */
+	runBegins(mode, level) {
+		run = new Recorder(String(mode), Number(level));
+	},
+
+	/** A wave is over: how many of each kind have fallen (JSON text, in the order of KINDS in lib/run_types.js), how many of them to the slam, and the run's clock. over = Lofi fell in it. */
+	runWave(fallen, slams, ms, over) {
+		run?.wave({ fallen: JSON.parse(fallen), slams: Number(slams), ms: Number(ms) }, Boolean(over));
+	},
+
+	/** What has become of the last run, as JSON text: { number, id, waves, told, closed, lost }. number 0 and id "" = Sui doesn't know it yet. lost = why it can't be ranked, "" = it can. */
+	runState: () => JSON.stringify(run ? { number: run.number ?? 0, id: run.id ?? '', waves: run.waves.length, told: run.told, closed: run.closed, lost: run.lost } : { number: 0, id: '', waves: 0, told: 0, closed: false, lost: 'no_ticket' }),
+
+	/**
+	 * The last run is over and wants its place. pressed = the player has just asked for this, so their wallet may ask them to sign. May be asked again.
+	 * Data: { rank, best, run, number }: their place with their best run (0 = not among the best 100), and whether this one is their best.
+	 */
+	rankRun(pressed, callback) {
+		reply(callback, () => rankRun(Boolean(pressed)));
 	},
 
 	/** The signed-in player's own. Data: { name, face, yeti? }, with name "" when there is none yet. yeti = the key to the picture of their Mystic Yeti, when they have chosen one. */
@@ -499,32 +508,14 @@ const api = {
 		reply(callback, () => yetiPicture(String(key)));
 	},
 
-	/** Works for guests too. Data: { entries: [{ rank, name, face, yeti, player, short, you, score, waves, kills, timeMs, submittedAtMs }] }. */
-	readLeaderboard(callback) {
-		reply(callback, readLeaderboard);
-	},
-
-	/** A hunt begins. Nobody waits for this one, so it has no callback. */
-	huntBegins() {
-		hunt = askForTicket();
-	},
-
-	/**
-	 * The hunt that began last is over. pressed = the player has just asked for this, so their wallet may ask them to sign. The same hunt may be sent again.
-	 * Data: { rank, best, entries, you }: their place with their best hunt (0 = not among the best 500), whether this one is their best, and the rest as in readHunts.
-	 */
-	sendHunt(ms, kills, level, pressed, callback) {
-		reply(callback, () => sendHunt({ ms, kills, level, pressed }));
-	},
-
-	/** Works for guests too. Data: { entries: [{ rank, name, face, yeti?, address, short, you, ms, wave, kills, level }], you }; `you` = the player's own row, however far down, or null. */
-	readHunts(callback) {
-		reply(callback, readHunts);
+	/** mode = 'canyon' or 'hunt'. Works for guests too. Data: { entries: [{ rank, name, face, yeti, address, short, you, score, wave, kills, ms, level, run }], you }; `you` = the player's own row, however far down, or null. */
+	readBoard(mode, callback) {
+		reply(callback, () => readBoard(mode === 'hunt' ? 'hunt' : 'canyon'));
 	},
 };
 
 function start() {
-	if (!NODES[CONFIG.network] || !CONFIG.packageId || !CONFIG.boardId) {
+	if (!IDS.package || !IDS.hall) {
 		console.warn('LofiSui: not set up, so sign-in and the leaderboard are off.');
 		return;
 	}
@@ -532,7 +523,7 @@ function start() {
 		console.error('LofiSui: that is a PRIVATE Enoki key. Take it out and make a new one in the Portal.');
 		return;
 	}
-	client = new SuiGrpcClient({ network: CONFIG.network, baseUrl: NODES[CONFIG.network] });
+	client = new SuiGrpcClient({ network: IDS.network, baseUrl: nodeOf(IDS) });
 	getWallets(); // from now on wallets can report themselves
 	registerGoogle();
 	window.LofiSui = Object.freeze(api);
