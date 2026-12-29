@@ -1,6 +1,6 @@
 # Build log
 
-How the game grew, day by day. The repository was opened on 24 December 2026, near the end of the first chapter; until then the work lived on one computer. From then on every tested build is a commit here. The [live game](https://lofi-snowmother.vercel.app) and the [contract on Sui testnet](README.md#proof) carry their own dates.
+How the game grew, day by day. The repository was opened on 24 December 2026, near the end of the first chapter; until then the work lived on one computer. From then on every tested build is a commit here. The [live game](https://lofi-snowmother.vercel.app) and the [contract on Sui testnet](README.md#proof) carry their own dates. [Two early versions](https://github.com/jesterkeri/lofi-desolation-of-snowmother/releases/tag/old-builds), of 23 November and 23 December, can be downloaded and played.
 
 | When | What was built |
 |---|---|

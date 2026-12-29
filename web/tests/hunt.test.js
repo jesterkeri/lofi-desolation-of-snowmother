@@ -424,7 +424,7 @@ test('the function itself: four ways to ask, and nothing without the store\'s se
 });
 
 // --- The game's own numbers. When one of these fails somebody has changed the game: change lib/hunts.js too ---------------------------------------
-const HUNT = readFileSync(new URL('../../scripts/modes/hunt.gd', import.meta.url), 'utf8');
+const HUNT = readFileSync(new URL('../../scripts/modes/hunt.gd', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // (Git on Windows checks files out with its own line ends)
 const number = (name, of = HUNT) => Number(new RegExp(`^const ${name} := ([\\d.]+)`, 'm').exec(of)?.[1]);
 
 test('the waves are the game\'s waves', () => {

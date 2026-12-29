@@ -7,21 +7,37 @@
 <h1 align="center">Lofi: Desolation of Snowmother</h1>
 
 <p align="center">
-  <b>An action game about Lofi the Yeti, played in your browser.</b><br>
+  <b>An isometric action game about Lofi the Yeti, played in your browser.</b><br>
   Follow your best friend's frozen trail through the snow, or hold out in survival and put your score on Sui.
 </p>
 
 <p align="center">
   <b><a href="https://lofi-snowmother.vercel.app">Play now</a></b> ·
+  <b><a href="https://youtu.be/PNsiRXDPUkU">Watch the demo</a></b> ·
   <b><a href="#proof">Proof on Sui testnet</a></b> ·
   <b><a href="#how-it-meets-the-hackathon">Hackathon</a></b> ·
   <b><a href="#run-it-locally">Run it</a></b> ·
   <b><a href="DEVLOG.md">Build log</a></b>
 </p>
 
-Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and Lofi's best friend Ullr has set out to freeze the world again. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. A survival mode feeds a leaderboard written in **Move on Sui**. Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and Google players never need SUI, because the fee is paid for them.
+<p align="center">
+  Reviewing? <a href="https://lofi-snowmother.vercel.app/?survival=open">This link</a> opens survival without playing the story first.<br>
+  The first visit loads for 20 to 60 seconds. After that it is quick.
+</p>
+
+Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and only the Ice Gem can bring the cold back. Lofi wants to save just his village with it and let the rest of the world change. His best friend Ullr wants the whole world frozen, and has gone to find it. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. A survival mode feeds a leaderboard written in **Move on Sui**. Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and nobody needs SUI, because the fee is paid for them.
 
 **Built for CLAY Hackathon III · "Build a mini-game featuring Lofi"** ([how it meets the brief](#how-it-meets-the-hackathon)). Snowmother is the yetis' homeland.
+
+## Demo video
+
+<p align="center">
+  <a href="https://youtu.be/PNsiRXDPUkU">
+    <img src=".github/assets/demo-cover.webp" alt="Watch the demo, 3:46: the wounded mammoth charges at Lofi, who stands in its way with his green sword." width="100%">
+  </a>
+</p>
+
+Filmed by the game itself. Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5) · [the village](https://youtu.be/PNsiRXDPUkU?t=46) · [the fights](https://youtu.be/PNsiRXDPUkU?t=75) · [the mammoth](https://youtu.be/PNsiRXDPUkU?t=125) · [survival](https://youtu.be/PNsiRXDPUkU?t=157) · [the leaderboard on Sui](https://youtu.be/PNsiRXDPUkU?t=177).
 
 ## At a glance
 
@@ -34,7 +50,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | The server only pays for [one call it builds itself](web/lib/call.js), nobody can write a score or a name for someone else, and guests can play everything |
 | **Proof** | [Real scores on testnet](#proof), 28 Move tests, 149 server tests, 1,043 game tests, 260 tests of survival and the leaderboard, 88 of the tornado |
-| **Size** | About 58,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Size** | About 59,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the game with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon**, defeat one wolf, fall, sign in with Google and look for your name |
 
 ### Reviewing? Two minutes are enough
@@ -42,7 +58,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
 1. **[Play](https://lofi-snowmother.vercel.app/?survival=open):** nothing to install, no account. Survival and its leaderboard open once the story is done. This link opens them at once, for whoever has only two minutes.
 2. **What Sui does here:** it holds the survival leaderboard. A Google account becomes a Sui address, the player signs the score, the sponsor pays the fee, and nobody can write a score for someone else ([how it works](#how-it-works)).
 3. **[Proof](#proof):** the contract and the first scores on Sui testnet, with their transactions.
-4. **[Build log](DEVLOG.md):** how the game grew, day by day, since 23 November.
+4. **[Build log](DEVLOG.md):** how the game grew, day by day, since 23 November. [Two early versions](https://github.com/jesterkeri/lofi-desolation-of-snowmother/releases/tag/old-builds) can be downloaded and played.
 
 With an AI assistant, give it this file and [`web/README.md`](web/README.md), which holds the server's rules, settings and test record. Every claim below links to the code that does it, and the [code map](#code-map) says where each piece lives.
 
@@ -385,7 +401,7 @@ A missing or malformed setting stops all sponsoring.
 
 - [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
 - Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
-- Phones get their own, smaller drawings: 64 MB before the menu opens, 52 MB on an iPhone, instead of 101 MB on a computer. After that, 57 or 153 MB come in the background.
+- Phones get their own, smaller drawings: 68 MB before the menu opens, 57 MB on an iPhone, instead of 106 MB on a computer. After that, 57 or 153 MB come in the background.
 - iPhones close a page that takes too much memory, so they get a lighter one: smaller pictures of the village ([`pack_phone.py`](tools/pack_phone.py)), every file handed straight to the game without a second copy, and the rest only after the start has settled. Measured in Safari's own engine, the page takes about a third less than before and the drawing 60% less, not counting what an empty game needs. If a phone still closes the page, it comes back by itself with less ([`index.loader.js`](tools/web/index.loader.js)).
 - What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (53 MB on a phone, 158 MB on a computer).
 
@@ -413,6 +429,8 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 |---|---|---|
 | A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [Play with survival unlocked](https://lofi-snowmother.vercel.app/?survival=open), choose **Survival**, then **The canyon** |
 | Featuring Lofi | Lofi is the hero, with his blue cape and green sword, in a prequel to his own lore | [Play](https://lofi-snowmother.vercel.app), choose **New Game** |
+| Demo video, 3 to 5 minutes | 3:46, filmed by the game itself | [YouTube](https://youtu.be/PNsiRXDPUkU) |
+| The site: *"shipping on Sui Network, learning the Move language"* | A Move contract with 28 tests holds the leaderboard. A Google account becomes a Sui address, and the player signs the score without paying | [Built on](#built-on), [Proof](#proof) |
 | Public GitHub repository | This one | [Code map](#code-map) |
 | Website (optional) | The game itself | [lofi-snowmother.vercel.app](https://lofi-snowmother.vercel.app) |
 | Package ID (optional) | `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14` on testnet | [Suiscan](https://suiscan.xyz/testnet/object/0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14) |
@@ -433,7 +451,7 @@ The board, as it is now: [`0x4bbf4e7b…aa49`](https://suiscan.xyz/testnet/objec
 
 ### Tests
 
-| Suite | Passing on 25 Dec 2026 | Command |
+| Suite | Passing on 29 Dec 2026 | Command |
 |---|---|---|
 | Contract | 28 | `sui move test` in [`move/`](move) |
 | Server, signatures, names, player count, saved games on several devices, the hunt's ranking, Mystic Yetis | 149 | `npm test` in [`web/`](web) |
@@ -533,7 +551,7 @@ This part needs accounts: Google Cloud for the client ID, Enoki for sign-in and 
 
 - **The story is one chapter.** It ends after the mammoth. More of it is being built.
 - **Survival opens after the story,** and both leaderboards belong to survival. Reviewers and friends can [open it at once](https://lofi-snowmother.vercel.app/?survival=open).
-- **The first visit takes a while:** 24 to 60 seconds in our tests from Lagos.
+- **The first visit takes a while:** 20 to 60 seconds in our tests from Lagos.
 - **The canyon's leaderboard runs on testnet,** and its scores come from the player's own browser. The hunt's is on our own server: it checks the time, not how well somebody fought.
 - **A Google sign-in lasts a day or two,** and wallets have to be connected again after a refresh. That only matters for sending a score: the saved game goes with the profile until you sign out.
 - **There is no continuous integration.** The tests above are run by hand before each release.
