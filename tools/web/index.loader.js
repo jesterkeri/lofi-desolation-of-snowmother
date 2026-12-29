@@ -110,6 +110,8 @@ window.LofiLoader = (() => {
 	const bar = { have: 0, all: 1, fresh: 0 }; // bytes: in, needed, and how many of the needed ones have to come over the network
 	const later = {}; // file -> 0..1
 	const inHand = {}; // the menu's song and the effects, loaded with the rest on the slider: file -> blob
+	const onWay = {}; // the same while they come: file -> [promise of its blob or null, what fulfils it]
+	const SOUND_WAIT = 5000; // ms: nobody waits longer than that for sounds alone (29 Dec: a broken line brought the last 4 MB of them in two minutes)
 	const wanted = []; // files the game has asked for: they go before the others
 	const ahead = {}; // later files that are fetched before their turn: file -> promise of its bytes
 	const underway = new Set(); // later files that somebody is fetching
@@ -167,7 +169,7 @@ window.LofiLoader = (() => {
 
 	function paint() {
 		const p = Math.min(1, bar.have / bar.all);
-		$('load-way').style.setProperty('--p', p.toFixed(4));
+		$('load-way')?.style.setProperty('--p', p.toFixed(4)); // (sounds that come late find it gone)
 		if (bar.fresh) show(`Loading ${mb(bar.have)} of ${mb(bar.all)} MB`);
 	}
 
@@ -541,6 +543,14 @@ window.LofiLoader = (() => {
 		else show('Loading from your browser', controls());
 		if (stopped) show('Loading', `The phone closed the game (${stopped}). It starts again with smaller pictures.`);
 		note('while loading');
+		for (const f of tunes) {
+			let fulfil;
+			onWay[f.file] = [new Promise((ok) => (fulfil = ok)), fulfil];
+		}
+		const heard = (f, blob) => {
+			if (blob) inHand[f.file] = blob;
+			onWay[f.file][1](blob || null);
+		};
 
 		let started;
 		const running = new Promise((ok) => (started = ok));
@@ -553,12 +563,16 @@ window.LofiLoader = (() => {
 			engine = new Engine({ ...config, focusCanvas: false });
 			await wake(await go(pick('index.wasm')));
 			for (const f of must) {
-				if (f.name === 'index.wasm') continue;
-				if (f.tune) {
-					const bytes = await go(f).catch(() => null); // (without its music the game still starts)
-					if (bytes) inHand[f.file] = new Blob([bytes]);
-				} else hand(f.name === 'index.pck' ? f.name : `/late/${f.name}`, await go(f));
+				if (f.name === 'index.wasm' || f.tune) continue;
+				hand(f.name === 'index.pck' ? f.name : `/late/${f.name}`, await go(f));
 			}
+			const sounds = async () => {
+				for (const f of tunes) {
+					const bytes = await go(f).catch(() => null); // (without its music the game still starts)
+					heard(f, bytes && new Blob([bytes]));
+				}
+			};
+			await Promise.race([sounds(), wait(SOUND_WAIT)]);
 			bar.have = bar.all;
 			bar.fresh = 0;
 			paint();
@@ -583,21 +597,28 @@ window.LofiLoader = (() => {
 			paint();
 		}, PHONE ? download : besides, !PHONE && !f.tune && f.name !== 'index.wasm');
 		let awake;
+		let lacking = must.length - tunes.length; // so many are not here yet without which there is no game
+		let enough;
+		const playable = new Promise((ok) => (enough = ok));
 		const line = async () => {
 			for (let f; (f = queue.shift()); ) {
 				const got1 = come(f);
 				if (f.tune) {
-					if (await got1.catch(() => null)) inHand[f.file] = await got1; // (without its music the game still starts)
-				} else if (f.name === 'index.wasm' && !PHONE) {
+					heard(f, await got1.catch(() => null)); // (without its music the game still starts)
+					continue;
+				}
+				if (f.name === 'index.wasm' && !PHONE) {
 					const program = await got1;
 					no3D();
 					engine = new Engine({ ...config, focusCanvas: false });
 					awake = wake(program);
 					awake.catch(() => {}); // (waited for below)
 				} else got[f.name] = await got1;
+				lacking -= 1;
+				if (!lacking) enough();
 			}
 		};
-		await Promise.all([line(), line(), line()]);
+		await Promise.race([Promise.all([line(), line(), line()]), playable.then(() => wait(SOUND_WAIT))]);
 		bar.have = bar.all;
 		bar.fresh = 0;
 		paint();
@@ -953,7 +974,7 @@ window.LofiLoader = (() => {
 		songs: () => list?.songs || {},
 		/** The sound effects' two files, and what is where in them (index.sound.js). */
 		sounds: () => list?.sounds,
-		keep: (f) => (inHand[f.file] ? Promise.resolve(inHand[f.file]) : take({ ...f, name: f.file }, () => {})),
+		keep: async (f) => inHand[f.file] || (await onWay[f.file]?.[0]) || take({ ...f, name: f.file }, () => {}),
 		/** 'yes' while this screen lies over the game's menu, which the engine doesn't know: a controller's press reaches both. Also until
 		 *  that button is up again: in a slow moment the game sees the press later than this page, and it would choose the menu's first line. */
 		covers: () => (gone && !padDown() ? '' : 'yes'),
