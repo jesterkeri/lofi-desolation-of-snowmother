@@ -46,12 +46,13 @@ In the game: `scripts/net/save_link.gd` (hands the saved game to the page and ta
 
 Last changed on 29 December 2026. Times are Lagos time (UTC+1).
 
-**Runs on Sui, on the live site since 29 December, 22:18:**
+**Runs on Sui, on the live site since 29 December, 22:18, and the build of 23:10:**
 - **Every file** is the one that was built and tested, byte for byte. The engine comes packed (`Content-Encoding: br`), and `/judge` leads to the judges' link.
 - **The referee, through Enoki's sponsor:** a run opened, two waves told, a made-up wave refused because its time was ahead of Sui's clock, the run closed, the same message a second time without harm, and a claim made ready for signing. A request from another website is refused.
 - **Whole runs as a guest,** from the judges' link in hidden Chrome: in the canyon until he fell in wave 5 (3,850 points on the card, on Sui and on the proof page), a longer one until wave 13 (30,850 points, [run 8](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8)), and a hunt until wave 4 (1:37). Sui heard of every wave a moment after it was over, and the proof page says yes to all of it.
 - **The judges' link** by keys, as a phone, and in Safari's engine as an iPhone: the mammoth, the canyon, the hunt, the map, the leaderboard. First visits from Lagos: ready after 17 seconds on a computer, 21 on a phone, 25 in Safari's engine, and up to 45 with three browsers loading at once.
-- **Found there and mended here:** a hunt told Sui Lofi's level before he had it, so such a run says "level 1". And the card after a run had no way to its own proof.
+- **Found there at 22:18, mended at 23:10:** a hunt told Sui Lofi's level before he had it, so [run 7](https://lofi-snowmother.vercel.app/proof.html#0x0731ab2bd30596b1702e3b41780b5b7f4cc33e34805b016649f93d1fce7199a3) says "level 1". And the card after a run had no way to its own proof.
+- **The build of 23:10,** played there again: a hunt by keys ([run 11](https://lofi-snowmother.vercel.app/proof.html#0x50cc656728deb1956d24a617b337e27aadb1a897f6cffc9942ccc9616951af72), level 15), the canyon as a phone (run 10) and as an iPhone in Safari's engine (run 9). Each time **See the proof on Sui** opened the proof of that very run beside the game. While run 8 was played, its proof page grew wave by wave.
 - **Not yet:** a run claimed by a signed-in player on the live site.
 
 **On the live site before that, https://lofi-snowmother.vercel.app:**
@@ -168,7 +169,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 29 December, 22:18, `index.pck` 49231533368a8c3c. The code here is one step further (223cdfbc14534664): it has the two things mended that are named [above](#what-has-been-run-and-what-has-not).
+Live now: the build of 29 December, 23:10, `index.pck` 223cdfbc14534664.
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

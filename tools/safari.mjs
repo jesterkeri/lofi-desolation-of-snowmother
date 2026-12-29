@@ -123,7 +123,7 @@ export async function drive({ kind = 'mac', width, height, home = '', problem = 
 		'Page.addScriptToEvaluateOnNewDocument': ({ source }) => context.addInitScript(source),
 		'Page.close': () => page.close(),
 		// (only where it went: an address may carry somebody's data behind the question mark)
-		'Lofi.windows': async () => ({ windows: windows.map((w) => `${w.isClosed() ? 'closed, ' : ''}${w.url().split(/[?#]/)[0]}`) }),
+		'Lofi.windows': async () => ({ windows: windows.map((w) => `${w.isClosed() ? 'closed, ' : ''}${w.url().includes('/proof.html') ? w.url() : w.url().split(/[?#]/)[0]}`) }), // (Google's address is long and nobody's business)
 		'Browser.close': () => close(),
 		'Target.createTarget': async () => {
 			if (page.isClosed() || page.url() !== 'about:blank') await fresh();
