@@ -4,7 +4,7 @@ extends CanvasLayer
 ## (PauseMenu): the screen behind dimmed evenly, a title with a thin rule and a list on the left with the chosen
 ## row on the kit's slanted plate, the details on the right, button hints at the bottom. All HUD kit and Crimson Pro.
 ##   ScoreScreens.open_board(get_tree()) the leaderboard from anywhere (a menu, the title screen); guests can read it. It has two tabs, both on Sui: the canyon's scores and
-##                                           the hunt's times. open_board(tree, "hunt") opens on that one
+##                                           the hunt's times. open_board(tree, "hunt") opens on that one, without a name on the one that fits
 ##   ScoreScreens.open_sign_in(get_tree()) the sign-in list, or who is signed in; account_word() names it in a menu
 ##   show_run(result) the end of a run (GameHud does this)
 ## The game is paused while they show. Nothing here ever waits for the network: every row works while an answer is due.
@@ -42,6 +42,7 @@ var entries: Array[Dictionary] = []                ## the canyon's leaderboard
 var own_entry := {}                                ## the player's own row there, however far down it is
 var board_state := ""                              ## "loading", "ready" or an error in words
 var which := "canyon"                              ## the tab of the board: "canyon" or "hunt"
+var _choosing := false                             ## a menu has opened it and asks for neither: both are fetched, and the one that fits is shown (_fitting)
 var hunts: Array[Dictionary] = []                  ## the hunt's
 var own_hunt := {}
 var hunts_state := ""
@@ -72,9 +73,10 @@ var _canvas: Control
 
 
 ## run_to_prove: somebody has pressed for the proof of this run (HuntPage), with a finger or a controller. A browser opens a page only when the finger is lifted, or for a click or a key.
-static func open_board(tree: SceneTree, tab := "canyon", run_to_prove := "") -> ScoreScreens:
+static func open_board(tree: SceneTree, tab := "", run_to_prove := "") -> ScoreScreens:
 	var s := ScoreScreens.new()
-	s.which = tab
+	s._choosing = tab == "" and SuiLink.played == ""
+	s.which = tab if tab != "" else ("canyon" if s._choosing else SuiLink.played)
 	tree.root.add_child(s)
 	s.closed.connect(s.queue_free)
 	s.show_board()
@@ -193,7 +195,26 @@ func _look_at_the_run() -> void:
 
 func show_board() -> void:
 	_enter("board")
-	_fetch()
+	if _choosing:
+		_choose()
+	else:
+		_fetch()
+
+
+func _choose() -> void:
+	_fetch_board()
+	_fetch_hunts()
+	while _choosing and is_inside_tree() and "loading" in [board_state, hunts_state]:
+		await get_tree().process_frame
+	if _choosing and is_inside_tree():
+		_choosing = false
+		which = _fitting()
+
+
+## Where he stands himself, or else where anybody stands. The canyon when both will do. (29 Dec: somebody was number 1 of the hunt and found the leaderboard empty, because it always
+## opened on the canyon's tab.)
+func _fitting() -> String:
+	return "hunt" if own_entry.is_empty() and not own_hunt.is_empty() or entries.is_empty() and not hunts.is_empty() else "canyon"
 
 
 func show_profile() -> void:
@@ -325,6 +346,7 @@ func _enter(to: String) -> void:
 
 
 func _go(to: String) -> void:
+	RankPop.away()
 	view = to
 	typing = false
 	picking = false
@@ -337,6 +359,7 @@ func _go(to: String) -> void:
 
 
 func close() -> void:
+	RankPop.away()
 	view = ""
 	visible = false
 	get_tree().paused = false
@@ -728,6 +751,10 @@ func _send() -> void:
 		rank = answer["data"]["rank"]
 		best = answer["data"]["best"]
 		focus = 0
+		if best and rank > 0:
+			RankPop.show_place(get_tree(), rank, "%s point%s" % [commas(int(run.get("score", 0))), "" if int(run.get("score", 0)) == 1 else "s"])
+		if view == "board":
+			_fetch()                                       # (he has looked at it meanwhile: now he stands on it)
 	else:
 		note = SuiLink.words(answer["error"])
 	_look_at_the_run()
@@ -756,6 +783,7 @@ func _fetch_hunts() -> void:
 
 ## The other tab. What is there already stays; what is missing, or went wrong, is fetched.
 func _turn_to(tab: String) -> void:
+	_choosing = false
 	if tab == which:
 		return
 	which = tab
@@ -1101,7 +1129,7 @@ func _draw_board(s: Vector2) -> void:
 	_text(Vector2(75, top + 66), under, 17, Color(PauseMenu.CREAM, 0.75))
 	_canvas.draw_line(Vector2(75, top + 80), Vector2(s.x - 75, top + 80), Color(PauseMenu.CREAM, 0.22), 1.0)
 	_draw_board_button(s)
-	var state := hunts_state if hunt else board_state
+	var state := "loading" if _choosing else (hunts_state if hunt else board_state)
 	var list := hunts if hunt else entries
 	if state != "ready":
 		_words(Vector2(75, top + 124), "Fetching the board" + ".".repeat(1 + int(_t * 2.0) % 3) if state == "loading" else state, 560)

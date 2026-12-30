@@ -8,7 +8,8 @@
 //                alone with --pad. --talks=chief,child: only these (their names in data/dialogue/village.json)
 //        hunt Survival, The hunt: he runs and strikes for --for=40 seconds, then the map
 //        board the leaderboard from the main menu, both tabs, as a guest (also on the live site: it only reads)
-//        ranking a guest falls in the hunt, signs in for it (with the stand-in wallet) and finds the hunt on the leaderboard; then the canyon's tab. By controller with --pad.
+//        ranking a guest falls in the hunt, signs in for it (with the stand-in wallet) and finds the hunt on the leaderboard; then the canyon's tab. By controller with --pad, by touch with --phone.
+//                --yeti: with the wallet that holds Mystic Yetis, and takes one as the picture (by keys or --pad)
 //                Needs: node web/tests/local_server.js build/web_try pretend 3112, and --url=http://localhost:3112/
 //        stick by controller alone, with the stick and not the d-pad: is one push one step, in the main menu, in the list of the profile and in its pictures? Needs the same
 //                server as ranking. --menu: only the main menu, which needs no sign-in (also on the live site)
@@ -985,29 +986,49 @@ try {
 		const heard = async () => JSON.parse(await js('LofiSound.state()', false)).heard || {};
 		const go = async (dir) => { if (BYPAD) await hit(dir > 0 ? 13 : 12); else await key(dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 'ArrowDown' : 'ArrowUp', dir > 0 ? 40 : 38); await wait(250); };
 		const yes = async () => { if (BYPAD) await hit(0); else await key('Enter', 'Enter', 13); await wait(400); };
-		await go(1);                                          // Survival
-		await yes();
-		await go(1);                                          // The hunt
-		await yes();
+		const u = H / 720;
+		if (PHONE) await survival(1);
+		else {
+			await go(1);                                      // Survival
+			await yes();
+			await go(1);                                      // The hunt
+			await yes();
+		}
 		const t0 = Date.now();
 		while (!(await heard()).you_died && Date.now() - t0 < 95000) await wait(400);      // (he just stands there)
 		console.log((await heard()).you_died ? `he fell after ${((Date.now() - t0) / 1000).toFixed(0)} s` : 'HE STILL STANDS');
 		await wait(2600);
 		await picture('1_he_fell');
-		await go(1);                                          // Put it on the leaderboard
-		await picture('2_asked');
-		await yes();
+		if (PHONE) await press(...row(1, 5));                 // Put it on the leaderboard
+		else {
+			await go(1);
+			await picture('2_asked');
+			await yes();
+		}
 		await wait(900);
 		await picture('3_sign_in');
-		await yes();                                          // Google
+		const yeti = args.includes('--yeti');
+		if (yeti) await go(1);
+		await (PHONE ? press(...row(0, 2)) : yes());          // Google, or the wallet
 		if (BYPAD) { await wait(500); await press(W / 2, H * 0.8); }      // (no browser opens its window for a controller: one click)
 		await wait(4500);
+		if (yeti) {
+			for (let i = 0; i < 100 && (await js("performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/yeti?')).length", false)) < 5; i += 1) await wait(300);
+			await wait(900);
+			for (const d of [1, 1]) await go(d);              // Name, Another name, Picture
+			await yes();                                      // into them, then down, down, right: one of the yetis
+			for (const d of [1, 1]) await go(d);
+			if (BYPAD) await hit(15); else await key('ArrowRight', 'ArrowRight', 39);
+			await wait(250);
+			await yes();
+		}
 		await picture('4_signed_in');
-		if (args.includes('--new')) { await go(1); await go(1); await go(1); await yes(); await wait(3000); await picture('5_named'); }      // the first time: Save and go on
-		await yes();                                          // See the leaderboard: it is the chosen row by now
+		if (args.includes('--new')) { if (PHONE) await press(200 * u, 344 * u); else { for (let i = yeti ? 2 : 0; i < 3; i += 1) await go(1); await yes(); } await wait(1800); await picture('5_named'); }      // the first time: Save and go on
+		console.log((await heard()).level_up ? 'the sign with his place sprang up' : 'NO SIGN OF HIS PLACE');
+		await (PHONE ? press(...row(1, 4)) : yes());          // See the leaderboard: it is the chosen row by now
 		await wait(2500);
 		await picture('6_the_hunts');
-		if (BYPAD) await hit(4); else await key('q', 'KeyQ', 81);
+		if (PHONE) await press(W - 210 * u, 52 * u); else if (BYPAD) await hit(4); else await key('q', 'KeyQ', 81);
 		await wait(2500);
 		await picture('7_the_canyon');
 		console.log('the run:', await js('LofiSui.runState()', false));

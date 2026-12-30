@@ -251,8 +251,12 @@ static func ask_name(now: String) -> Variant:
 
 # --- a run of survival, and the two leaderboards (both on Sui: move/sources/runs.move) --------------------------------------
 
+static var played := ""                           ## the kind of survival that was played last since the page was opened: the leaderboard opens on it
+
+
 ## Survival begins ("canyon" or "hunt"), with a Lofi of this level: Sui opens a run. Nothing waits for this.
 static func run_begins(mode: String, level: int) -> void:
+	played = mode
 	if _page():
 		_js.runBegins(mode, level)
 	elif pretend():

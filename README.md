@@ -49,7 +49,7 @@ Filmed by the game itself. Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5)
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,075 game tests, 287 tests of survival and the leaderboards, 88 of the tornado |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,075 game tests, 300 tests of survival and the leaderboards, 88 of the tornado |
 | **Size** | About 59,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
@@ -97,7 +97,7 @@ One run, as a player sees it who has finished the story:
 2. You fall in wave 9 with 11,950 points. The card shows score, wave, defeated enemies and time.
 3. Choose **Sign in to put this score on the leaderboard**, then **Google**. There is no seed phrase and no extension.
 4. The first time, you choose a player name and one of 15 yeti faces.
-5. The run takes its place by itself. The card says which one, and your row shows your face, your name, the wave you reached and your score.
+5. The run takes its place by itself, and a sign springs up with your picture and your place. Your row on the leaderboard shows your face, your name, the wave you reached and your score.
 
 Those are the real numbers of [a run on a phone](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) on 23 December, on the first leaderboard, which still took a player's word for it. Since 29 December Sui is there from the first second of every run, and both leaderboards began anew. The player holds no SUI, and the sponsor pays the fee.
 
@@ -331,7 +331,7 @@ The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and chec
 - **Sign in** from the main menu, the leaderboard or the card after a run, with Google or a Sui wallet that supports testnet. A Google sign-in is remembered after a refresh until it runs out ([`session.js`](web/session.js)).
 - **Profile:** a name of 3 to 16 letters or digits and one of 15 faces from the game's own cast. Whoever holds a Mystic Yeti, one of Lofi's own NFTs, can show that one instead: the game finds it on Sui mainnet ([how](web/README.md#mystic-yetis-as-pictures)). Players on a controller can take a made-up name such as "Snow Tusk".
 - **Your game goes with you:** sign in on another device and **Continue** is there. Played on both? The main menu asks which game you want, and the other one is put aside ([`saves_page.gd`](scripts/ui/saves_page.gd)).
-- **Leaderboard:** two tabs. **The canyon** has place, face, name, the wave the player fell in, and score. **The hunt** has how long the player held out, the wave, and Lofi's level. Both are on Sui, guests can read both, and **See the proof on Sui** leads to [the page](https://lofi-snowmother.vercel.app/proof.html) that shows the run behind every place. After a run of your own the same line leads to that one. Players without a profile show their short address.
+- **Leaderboard:** two tabs. **The canyon** has place, face, name, the wave the player fell in, and score. **The hunt** has how long the player held out, the wave, and Lofi's level. Both are on Sui, guests can read both, and **See the proof on Sui** leads to [the page](https://lofi-snowmother.vercel.app/proof.html) that shows the run behind every place. After a run of your own the same line leads to that one. It opens on the kind you played last, or where you stand. Players without a profile show their short address.
 - **Browsers don't open Google's window for a controller button.** The game says so and opens it at the next click or Enter.
 
 </details>
@@ -481,17 +481,20 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 | 29 Dec 2026, 19:33 UTC | The contract's second version, with the referee in it | [`CrjTFWTz…`](https://suiscan.xyz/testnet/tx/CrjTFWTzYR24cUVrFwakcpnmCWrTHTiookfp8h4hXU6w) |
 | 29 Dec 2026, 19:35 UTC | The hall: both leaderboards, and the rules every run is held to | [`77sKPTLk…`](https://suiscan.xyz/testnet/tx/77sKPTLkU1gZ2HigwXa9Tojzc5UViAi8UX2cTstcTeXv) |
 | 29 Dec 2026, 21:47 UTC | A whole run in the canyon on the live site: 13 waves, each told as soon as it was over, 69 enemies, 30,850 points | [Run 8, checked again by your browser](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8) |
+| 29 Dec 2026, 22:52 UTC | The first run on the hunt's new leaderboard: 8:50, wave 22, 126 enemies. Signed with a wallet, fee sponsored | [`77YmSPZe…`](https://suiscan.xyz/testnet/tx/77YmSPZevKuLoX4c8XJxTR7xNRRyH1eWPcNFUfSwRrZb), [checked again by your browser](https://lofi-snowmother.vercel.app/proof.html#0x282fa286916112a005a6cdf73ca612773c72e584179ed4c0d138056e6ca3d17f) |
+| 29 Dec 2026, 23:03 UTC | The first one on the canyon's: 68,150 points, wave 19, 156 enemies. Signed with a wallet, fee sponsored | [`955G45uL…`](https://suiscan.xyz/testnet/tx/955G45uLq7zUXvcdFWTMgYJgZrhWTuco2Xyzon1bojAh), [checked again by your browser](https://lofi-snowmother.vercel.app/proof.html#0xe50453cd0e546cd848a4ce63b679df5c50128a24e0c1f950515207e9a29454e9) |
+| 29 Dec 2026, 23:19 UTC | 83,800 points in the canyon, wave 21, 194 enemies. Signed with Google, fee sponsored | [`NyKY7y9N…`](https://suiscan.xyz/testnet/tx/NyKY7y9NVsdnjZUn63PYeAYYoNVKDPk8RzHoBKFA4pe), [checked again by your browser](https://lofi-snowmother.vercel.app/proof.html#0x04a59148b80af39a2e666722757c7100e164b4a1d11b79566d763a18e9110088) |
 
-Run 8 was played by our test browser, as a guest, so it is on no leaderboard. The three scores of 23 December were made by the team while testing, on [the first leaderboard](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). Both leaderboards as they are now: [on the proof page](https://lofi-snowmother.vercel.app/proof.html), and as [the object on Sui](https://suiscan.xyz/testnet/object/0x9358eec4690f03f9cede268f2bfafe886babb336f9c60699ee4c0845aae4f8f9).
+Run 8 was played by our test browser, as a guest, so it is on no leaderboard. The three below it were played by the team: two with the level 15 Lofi of the judges' link, the last with a Lofi of level 17. The three scores of 23 December were made by the team while testing, on [the first leaderboard](https://suiscan.xyz/testnet/object/0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49). Both leaderboards as they are now: [on the proof page](https://lofi-snowmother.vercel.app/proof.html), and as [the object on Sui](https://suiscan.xyz/testnet/object/0x9358eec4690f03f9cede268f2bfafe886babb336f9c60699ee4c0845aae4f8f9).
 
 ### Tests
 
-| Suite | Passing on 29 Dec 2026 | Command |
+| Suite | Passing on 30 Dec 2026 | Command |
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
 | Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
 | The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,075 | [`tests/run_tests.gd`](tests/run_tests.gd) |
-| Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 287 | [`tests/test_sui.gd`](tests/test_sui.gd) |
+| Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).

@@ -49,6 +49,7 @@ const sui = fakeSui({ now: () => at ?? Date.now() });
 const PLAYERS = ['a1', 'c3', 'd4', 'e5', 'f6', '9b', '7c'].map((byte, i) => (i ? `0x${byte.repeat(32)}` : `0x${'be'.repeat(32)}`));
 sui.chain({ network: 'testnet', packageId: FAKE_IDS.package, hallId: FAKE_IDS.hall, hallVersion: FAKE_IDS.hallVersion, storeToken: env.KV_REST_API_TOKEN, enokiKey: env.ENOKI_PRIVATE_KEY });  // (so that it knows its referee)
 seedRuns(sui, (time) => (at = time), PLAYERS);
+if (process.env.EMPTY) sui.hall[process.env.EMPTY].length = 0; // EMPTY=canyon: nobody is on that leaderboard yet, as on its first evening
 let onSui = { ids: { ...FAKE_IDS, index: '/pretend_index' }, chain: sui.chain, enoki: sui.enoki };
 if (process.env.LOFI_CHAIN) {
 	const { ids, station: key } = JSON.parse(readFileSync(process.env.LOFI_CHAIN, 'utf8'));

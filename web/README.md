@@ -44,9 +44,9 @@ In the game: `scripts/net/save_link.gd` (hands the saved game to the page and ta
 
 ## What has been run, and what has not
 
-Last changed on 29 December 2026. Times are Lagos time (UTC+1).
+Last changed on 30 December 2026. Times are Lagos time (UTC+1).
 
-**Runs on Sui, on the live site since 29 December, 22:18, with small updates at 23:10 and 23:29:**
+**Runs on Sui, on the live site since 29 December, 22:18, with small updates at 23:10 and 23:29 and on 30 December at 06:26:**
 - **Every file** is the one that was built and tested, byte for byte. The engine comes packed (`Content-Encoding: br`), and `/judge` leads to the judges' link.
 - **The referee, through Enoki's sponsor:** a run opened, two waves told, a made-up wave refused because its time was ahead of Sui's clock, the run closed, the same message a second time without harm, and a claim made ready for signing. A request from another website is refused.
 - **Whole runs as a guest,** from the judges' link in hidden Chrome: in the canyon until he fell in wave 5 (3,850 points on the card, on Sui and on the proof page), a longer one until wave 13 (30,850 points, [run 8](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8)), and a hunt until wave 4 (1:37). Sui heard of every wave a moment after it was over, and the proof page says yes to all of it.
@@ -54,7 +54,9 @@ Last changed on 29 December 2026. Times are Lagos time (UTC+1).
 - **Found there at 22:18, mended at 23:10:** a hunt told Sui Lofi's level before he had it, so [run 7](https://lofi-snowmother.vercel.app/proof.html#0x0731ab2bd30596b1702e3b41780b5b7f4cc33e34805b016649f93d1fce7199a3) says "level 1". And the card after a run had no way to its own proof.
 - **The build of 23:10,** played there again: a hunt by keys ([run 11](https://lofi-snowmother.vercel.app/proof.html#0x50cc656728deb1956d24a617b337e27aadb1a897f6cffc9942ccc9616951af72), level 15), the canyon as a phone (run 10) and as an iPhone in Safari's engine (run 9). Each time **See the proof on Sui** opened the proof of that very run beside the game. While run 8 was played, its proof page grew wave by wave.
 - **Found there after 23:10, mended at 23:29:** one of about fifteen first visits took 143 seconds instead of 16 to 27, because the last four megabytes, all of them sounds, crawled in over a broken connection. The start waits five seconds for sounds alone now, and they join in when they arrive. On such a line made on purpose it takes 21 seconds, and before it more than 95.
-- **Not yet:** a run claimed by a signed-in player on the live site.
+- **A player with a wallet, 29 December, 23:51:** signed in, chose a name, put a hunt on the leaderboard ([8:50](https://lofi-snowmother.vercel.app/proof.html#0x282fa286916112a005a6cdf73ca612773c72e584179ed4c0d138056e6ca3d17f)) and eleven minutes later a canyon run ([68,150 points](https://lofi-snowmother.vercel.app/proof.html#0xe50453cd0e546cd848a4ce63b679df5c50128a24e0c1f950515207e9a29454e9)). The wallet signed both, the sponsor paid. They found one flaw: the leaderboard always opened on the canyon's tab, which was still empty, while they stood on the hunt's. Now it opens on the kind that was played last, or where the player stands, or where anybody stands.
+- **A player with Google, 30 December, 00:07:** a first run at level 1 took its place on the canyon's leaderboard ([3,550 points](https://lofi-snowmother.vercel.app/proof.html#0x318e83144f3c76f54418ae63f372d7ebaca8d30b8773081771af7b91b2dacfbc)). Twelve minutes later a better one at level 17 took its place, and number 1 ([83,800 points, wave 21](https://lofi-snowmother.vercel.app/proof.html#0x04a59148b80af39a2e666722757c7100e164b4a1d11b79566d763a18e9110088)). The sponsor paid both times.
+- **The build of 30 December, 06:26,** with both of what these two showed: the leaderboard opens where the player is to be found, and a sign springs up when a run takes its place. Every live file is again the one that was tested. Played there: the judges' link by keys, as a phone and in Safari's engine as an iPhone, and the start of the story with a controller alone. The sign itself was tried here with stand-in players, by keys, by controller, by touch and with a Mystic Yeti as the picture; on the live site it waits for the next player who takes a place.
 
 **On the live site before that, https://lofi-snowmother.vercel.app:**
 - **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
@@ -70,7 +72,7 @@ Last changed on 29 December 2026. Times are Lagos time (UTC+1).
 - **27 Dec, 20:27, phones:** held upright it asks to be turned, on the loading screen and in the menu, and lets go as soon as it is. "Sui wallet" in the sign-in list opens the note with the link into Slush's app, in Chrome and in Safari's engine. The yeti lookup, the first yeti picture and both leaderboards as before. No console messages. Not yet: the real Slush app, and a real iPhone.
 
 **On this computer:**
-- `npm test`: 144 pass (server, runs on Sui, checking a run again, the page while somebody plays, players, player count, packages, session, profiles, challenge, saved games, Mystic Yetis). `tests/test_sui.gd`: 287 pass. `sui move test`: 75 pass.
+- `npm test`: 144 pass (server, runs on Sui, checking a run again, the page while somebody plays, players, player count, packages, session, profiles, challenge, saved games, Mystic Yetis). `tests/test_sui.gd`: 300 pass. `sui move test`: 75 pass.
 - **Runs on Sui, 29 Dec,** on a real Sui network on this computer (`tests/on_chain.mjs`): the package published as it is on testnet, upgraded, the hall made, runs in the canyon and hunts opened, told and claimed with real signatures, made-up waves refused each for its own reason, a place taken off. Then the whole site against it in a real browser (`node tools/save_probe.mjs runs`), with the security policy, a wallet that signs, and the connection cut in between.
 - **The judges' link, 29 Dec,** on the finished site with its security policy, in Chrome by keys, by controller alone and as a phone, and in Safari's engine (`node tools/web_probe.mjs judge`): the mammoth begins two to five seconds after it is chosen, survival, the whole map, the story and the leaderboard follow, and nothing of it gets into a player's saved game. The first and the second visit, the opening as an iPhone, the boss on the usual way, a phone's thumbs, a saved game over the update from the version before, and Google's window were played again with the new loader.
 - Mystic Yetis, 27 Dec: 36 real holders looked up through this code, 34 of them complete; the other two belong to one collector with more than 80 kiosks, who still gets 93 yetis. Choosing one, with a real signature and the site's own security policy, and seen by a second visitor (`node tools/save_probe.mjs yeti`). The picture tool also ran on Linux, and Vercel's own build packs it into `/api/yeti`.
@@ -81,7 +83,7 @@ Last changed on 29 December 2026. Times are Lagos time (UTC+1).
 
 **Contract:** first version published on 23 Dec (package `0x5e9f8a1f83d9af140a7a0b82c9487fba22af47e6fa156057441c46327b9fbd14`, the first leaderboard `0x4bbf4e7ba93fe11a2979052853370e99842de143e5eb6a278e7e29214fe8aa49`; its first score came from a Slush wallet, `8YBW9CuCZ4woFamxhRviBZGL7ZUEanLRigYbf9W3x198`). Second version, with `runs` in it: package `0x382fb10a89e91daf5e52c834318eb267a347ba9d7b4057e5fa91069686aec3e9`, hall `0x9358eec4690f03f9cede268f2bfafe886babb336f9c60699ee4c0845aae4f8f9`.
 
-**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), a wallet (Slush) on the live site, `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
+**NOT run:** another person's Google account (sign-in is open to everyone since 23 Dec, 16:30), `numbers.html` with its password, taking a name away on the live site. **iPhones:** players had it running on an iPhone 16 Pro Max and a 13 Pro Max on 24 December, and on another iPhone Safari closed the page while loading. The lighter version made for that is measured in Safari's engine on a computer, but we have not heard yet whether that phone plays it.
 
 ## Saved games
 
@@ -170,7 +172,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 29 December, 23:10, `index.pck` 223cdfbc14534664, with the loading page of 23:29.
+Live now: the build of 30 December, 00:13, `index.pck` 2469604bbeef252c, live since 06:26.
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

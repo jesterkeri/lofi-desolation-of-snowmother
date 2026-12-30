@@ -506,6 +506,16 @@ func _test_guest_signs_in_and_sends() -> void:
 	await _until(func() -> bool: return screens.rank >= 0)
 	_check(screens.view == "over" and screens.rank == 6 and int(screens.run["score"]) == 9100, "signing in keeps the score and sends it: number %d" % screens.rank)
 	_check(not _names().has("Put it on the leaderboard"), "a run is sent once")
+	var pop := RankPop.showing()
+	_check(pop != null and pop.place == 6 and pop.what == "Tester, 9,100 points", "and a sign springs up: his place, his name, his points (%s)" % (pop.what if pop else "none"))
+	await _frames(60)
+	_check(RankPop.showing() == pop and pop._t > RankPop.COMES, "it stays for a while")
+	screens.focus = _names().find("See the leaderboard")
+	_action("ui_accept")
+	_check(screens.view == "board" and pop._t >= RankPop.COMES + RankPop.STAYS, "takes no key away from the card, and makes way when he goes on")
+	await _frames(40)
+	_check(RankPop.showing() == null, "then it is gone")
+	_action("ui_cancel")
 
 
 func _test_signed_in() -> void:
@@ -517,6 +527,7 @@ func _test_signed_in() -> void:
 	_action("attack")
 	await _until(func() -> bool: return screens.rank >= 0)
 	_check(screens.rank == 6 and not screens.best and sui.signed.size() == 1, "a run below his best leaves the board alone: he reads where his best one is, and nothing is signed for it")
+	_check(RankPop.showing() == null, "and no sign springs up for that")
 	screens.focus = _names().find("See the leaderboard")
 	_action("ui_accept")
 	await _until(func() -> bool: return screens.board_state == "ready")
@@ -604,9 +615,11 @@ func _test_board_alone() -> void:
 	sui.proof_shown.clear()
 	await SuiLink.sign_out()
 	_check(SuiLink.address() == "", "signed out")
+	SuiLink.played = ""                                     # (as on a page that has just been opened)
 	var b := ScoreScreens.open_board(self)
 	_check(b.view == "board" and paused, "opens on its own, for guests")
-	await _until(func() -> bool: return b.board_state == "ready")
+	await _until(func() -> bool: return b.board_state == "ready" and not b._choosing)
+	_check(b.which == "canyon" and b.hunts_state == "ready", "on the canyon, if there is somebody on both")
 	_check(b.entries.size() == 13 and b.entries.all(func(e: Dictionary) -> bool: return not e["you"]), "a guest reads every row")
 	_check(b.rows().map(func(row: Dictionary) -> String: return row["name"]) == ["Sign in to take part", "See the proof on Sui"], "and can sign in, or look at the proof")
 	_action("ui_down")
@@ -633,6 +646,39 @@ func _test_board_alone() -> void:
 	b.back()
 	await _frames(3)
 	_check(not is_instance_valid(b) and not paused, "Back closes it and the game goes on")
+	# which of the two? (once somebody was number 1 of the hunt and saw an empty canyon)
+	var all := sui.entries.duplicate()
+	var hunts := sui.hunts.duplicate()
+	var opens := func(press := "") -> String:
+		var x := ScoreScreens.open_board(self)
+		if press != "":
+			x._turn_to(press)
+		await _until(func() -> bool: return not x._choosing and "ready" in [x.board_state, x.hunts_state])
+		await _frames(20)
+		var on := x.which
+		x.back()
+		await _frames(3)
+		return on
+	sui.entries.clear()
+	_check(await opens.call() == "hunt", "nobody on the canyon's yet: it opens on the hunt's")
+	_check(await opens.call("canyon") == "canyon", "but whoever turns to a tab himself stays there")
+	sui.hunts.clear()
+	_check(await opens.call() == "canyon", "nobody on either: the canyon's")
+	sui.entries.assign(all)
+	sui.hunts.assign(hunts)
+	await SuiLink.sign_in("google")
+	sui.entries.assign(all.filter(func(e: Dictionary) -> bool: return e["address"] != sui.address))
+	sui.hunts.clear()
+	sui.ran("hunt", {"wave": 4, "kills": 3, "ms": 90_000})
+	await SuiLink.rank_run(true)
+	SuiLink.played = ""
+	_check(await opens.call() == "hunt", "he stands on the hunt's only: there it opens")
+	sui.entries.assign(all)
+	SuiLink.played = "canyon"
+	_check(await opens.call() == "canyon", "and after a run on the kind he has just played")
+	sui.hunts.assign(hunts)
+	SuiLink.played = ""
+	await SuiLink.sign_out()
 
 
 ## Sign-in with no run to send, and Back finding its way home through every screen.
@@ -1444,6 +1490,8 @@ func _test_hunt_screens() -> void:
 	s.activate()                                            # Google
 	await _until(func() -> bool: return page.place > 0)
 	_check(page.place == 5 and page.best and page.visible and paused and other.call() == null, "signed in: it closes by itself, and the hunt they have just had is on its way (number %d)" % page.place)
+	var pop := RankPop.showing()
+	_check(pop != null and pop.place == 5 and pop.what.ends_with(", 5:00"), "a sign springs up here too (%s)" % (pop.what if pop else "none"))
 	_check(page.about() == ["Number 5 on the leaderboard", PauseMenu.GOLD] and names.call(page) == ["Once more", "See the leaderboard", "See the proof on Sui", "Main menu"], "the page says which place they took, and doesn't ask again")
 	# the board, on the hunt's tab
 	choose.call(page, "board")
@@ -1489,6 +1537,7 @@ func _test_hunt_screens() -> void:
 	page.focus = 3
 	_check(page.sending and page.about()[0].begins_with("Sending it") and names.call(page) == ["Once more", "See the leaderboard", "See the proof on Sui", "Main menu"], "who is signed in has nothing to do: it is on its way at once")
 	await _until(func() -> bool: return page.place > 0)
+	_check(RankPop.showing() == null or RankPop.showing()._t > RankPop.COMES + RankPop.STAYS, "no sign for a shorter one")
 	_check(page.about()[0] == "Your best hunt is number 5 on the leaderboard" and page.items()[page.focus]["do"] == "leave", "a shorter one changes nothing there, and the chosen row stays the chosen one")
 	page.close()
 	await _frames(2)

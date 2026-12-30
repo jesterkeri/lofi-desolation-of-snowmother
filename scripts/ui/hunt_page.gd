@@ -118,7 +118,9 @@ func send(pressed := false) -> void:
 			best = answer["data"]["best"]
 		else:
 			error = answer["error"])
-	if answer["ok"]:
+	if answer["ok"] and best and place > 0:
+		RankPop.show_place(get_tree(), place, Hunt.clock(run["time_ms"] / 1000.0))
+	elif answer["ok"]:
 		Sound.menu("save")
 
 
@@ -132,6 +134,7 @@ func _change(what: Callable) -> void:
 
 ## Another page lies over this one for a while. If he has signed in there, the hunt goes on its way.
 func _over_this(other: ScoreScreens) -> void:
+	RankPop.away()
 	visible = false
 	other.closed.connect(func() -> void:
 		visible = true
@@ -146,6 +149,7 @@ func back() -> void:
 
 
 func close(resume := true) -> void:
+	RankPop.away()
 	super.close(resume)
 	queue_free()
 
