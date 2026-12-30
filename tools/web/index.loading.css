@@ -121,6 +121,40 @@ body {
 	margin: 0;
 }
 
+/* the normal link: the way to the judges' one, on the kit's plate, in the corner the phones' "Full screen" leaves free */
+#load-judges {
+	position: absolute;
+	z-index: 2;
+	top: calc(var(--u) * 3.5 + env(safe-area-inset-top));
+	right: calc(var(--u) * 4 + env(safe-area-inset-right));
+	width: calc(var(--u) * 38);
+	height: calc(var(--u) * 7.6);
+	display: grid;
+	place-items: center;
+	font-size: calc(var(--u) * 3.1);
+	line-height: 1;
+	color: #f1ead9;
+	text-decoration: none;
+	background: url('index.plate.webp') center / 100% 100% no-repeat;
+	touch-action: manipulation;
+}
+
+#load-judges[hidden] {
+	display: none;
+}
+
+#load-judges:hover, #load-judges:active, #load-judges:focus-visible {
+	color: #e6c68c;
+	outline: none;
+}
+
+/* a finger needs more room than the plate has */
+#load-judges::before {
+	content: '';
+	position: absolute;
+	inset: calc(var(--u) * -3);
+}
+
 #load-foot {
 	position: absolute;
 	left: 0;

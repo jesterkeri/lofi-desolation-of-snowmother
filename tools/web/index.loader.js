@@ -48,6 +48,10 @@ window.LofiLoader = (() => {
 	// <site>/?judge: for whoever judges the game and has a few minutes (scripts/story/judge.gd, scripts/ui/judge_page.gd). (?survival=open is the link from before.)
 	const link = new URLSearchParams(location.search);
 	const JUDGE = link.has('judge') || link.get('survival') === 'open';
+	// The hackathon's form holds the normal link and can't be changed any more. So as long as the game is judged, that one shows the way over: a plate on this screen, and
+	// "For judges" in the game's menu (Judge.door). Not for a friend's challenge.
+	const JUDGING = true; // false once the results are out
+	const DOOR = JUDGING && !JUDGE && !link.has('beat');
 	// On a computer the people of the village and the opening come after the menu there, because the story is only one of the stops. First comes what the other stops need.
 	const STOPS = ['late_arena.pck', 'late_mammoth.pck', 'late_band.pck', 'late_wolves.pck', 'late_vine.pck', 'late_story.pck', 'late_villagers.pck', 'late_road.pck', 'late_open.pck'];
 	// The mammoth and those who fight it come as phones get them then: a third of the size, and at the size they are shown hardly softer.
@@ -145,6 +149,7 @@ window.LofiLoader = (() => {
 	// The title picture alive. Where the browser won't play it by itself, the still picture stays.
 	const film = $('load-film');
 	if (JUDGE) $('load-judge').hidden = false; // what there is to see, to be read meanwhile
+	$('load-judges').hidden = !DOOR;
 	film.addEventListener('playing', () => film.classList.add('on'), { once: true });
 	if (light) film.remove();
 
@@ -762,7 +767,7 @@ window.LofiLoader = (() => {
 			}
 		}
 		function go(event) {
-			if (event?.target?.closest?.('#fill, #fill-how, #fill-swipe')) return; // (that is for the other button)
+			if (event?.target?.closest?.('#fill, #fill-how, #fill-swipe, #load-judges')) return; // (that is for the other button)
 			clearInterval(pads);
 			for (const k of KINDS) removeEventListener(k, go, true);
 			event?.stopPropagation(); // this press is for this screen, not for the game
@@ -968,6 +973,8 @@ window.LofiLoader = (() => {
 		landed: () => landed,
 		phone: PHONE,
 		apple: APPLE,
+		/** 'yes' while the game's menu has a line that leads judges to their link. */
+		door: DOOR ? 'yes' : '',
 		/** 0, or 1 and 2 when the phone has just closed the page: do with less. */
 		light: () => light,
 		/** The songs of every scene (index.music.js), and one of them, from the browser's storage or the network. */

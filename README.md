@@ -1,14 +1,25 @@
 <p align="center">
   <a href="https://lofi-snowmother.vercel.app">
-    <img src=".github/assets/banner.webp" alt="Lofi: Desolation of Snowmother. The game's title screen: Lofi the Yeti in a torn blue cape looks over a frozen valley at night." width="100%">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/banner.webp">
+      <img src=".github/assets/gameplay.webp" alt="Eleven seconds of the game: Lofi's five-hit combo on wolves and yetis in the snow, a green tornado that lifts a wolf pack off a frozen lake, and the wounded mammoth, which charges while Lofi rolls through and slams the ground in front of it." width="100%">
+    </picture>
   </a>
 </p>
 
 <h1 align="center">Lofi: Desolation of Snowmother</h1>
 
 <p align="center">
-  <b>An isometric action game about Lofi the Yeti, played in your browser.</b><br>
-  Follow your best friend's frozen trail through the snow, or hold out in survival and put your score on Sui.
+  <b>Everyone knows that Lofi the Yeti was frozen for ten thousand years. Nobody could play what happened before.</b><br>
+  Now you can: an isometric action game in your browser. Follow your best friend's frozen trail through the snow, or hold out in survival while <b>Sui counts every wave</b>, so nobody can just send in a score.
+</p>
+
+<h3 align="center">
+  Judging? <a href="https://lofi-snowmother.vercel.app/?judge">Open the judges' link</a>
+</h3>
+<p align="center">
+  A level 15 Lofi with all his abilities, and every part of the game one press away. <a href="#judges-start-here">What to see in 2, 5 or 15 minutes</a>.<br>
+  The first visit loads for 20 to 60 seconds. After that it is quick.
 </p>
 
 <p align="center">
@@ -18,11 +29,6 @@
   <b><a href="#how-it-meets-the-hackathon">Hackathon</a></b> ·
   <b><a href="#run-it-locally">Run it</a></b> ·
   <b><a href="DEVLOG.md">Build log</a></b>
-</p>
-
-<p align="center">
-  Judging? <b><a href="https://lofi-snowmother.vercel.app/?judge">Open the judges' link</a></b>: a level 15 Lofi with all his abilities, and every part of the game one press away. <a href="#judges-start-here">What to see in 2, 5 or 15 minutes</a>.<br>
-  The first visit loads for 20 to 60 seconds. After that it is quick.
 </p>
 
 Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is a prequel to the official lore: the ice age is ending, and only the Ice Gem can bring the cold back. Lofi wants to save just his village with it and let the rest of the world change. His best friend Ullr wants the whole world frozen, and has gone to find it. You fight your way after him with a five-hit sword combo, a dodge roll and a flash step, seen from above like a painted picture book. In its two kinds of survival **Sui is the referee**: a contract in **Move** opens every run, times it wave by wave while it is played, and adds up the points itself. Nobody can send a score, and [anyone can check a run](https://lofi-snowmother.vercel.app/proof.html). Players sign in with **Google (zkLogin through Enoki)** or a Sui wallet, and nobody needs SUI, because the fees are paid for them.
@@ -37,7 +43,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
   </a>
 </p>
 
-Filmed by the game itself. Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5) · [the village](https://youtu.be/PNsiRXDPUkU?t=46) · [the fights](https://youtu.be/PNsiRXDPUkU?t=75) · [the mammoth](https://youtu.be/PNsiRXDPUkU?t=125) · [survival](https://youtu.be/PNsiRXDPUkU?t=157) · [the leaderboard on Sui](https://youtu.be/PNsiRXDPUkU?t=177).
+Filmed by the game itself on 28 December. **Newer than the film:** Sui now referees every survival run while it is played, the hunt has its own leaderboard on Sui, and [anyone can check a run](https://lofi-snowmother.vercel.app/proof.html). Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5) · [the village](https://youtu.be/PNsiRXDPUkU?t=46) · [the fights](https://youtu.be/PNsiRXDPUkU?t=75) · [the mammoth](https://youtu.be/PNsiRXDPUkU?t=125) · [survival](https://youtu.be/PNsiRXDPUkU?t=157) · [the leaderboard on Sui](https://youtu.be/PNsiRXDPUkU?t=177).
 
 ## At a glance
 
@@ -49,13 +55,13 @@ Filmed by the game itself. Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5)
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,075 game tests, 300 tests of survival and the leaderboards, 88 of the tornado |
-| **Size** | About 59,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,078 game tests, 300 tests of survival and the leaderboards, 88 of the tornado |
+| **Size** | About 64,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
 ### Judges: start here
 
-**Open [lofi-snowmother.vercel.app/?judge](https://lofi-snowmother.vercel.app/?judge).** It lends you a level 15 Lofi with his vines and his tornado, and opens a page with every part of the game, one press each. Nothing to install, no account, no fee. While it loads, it says what there is to see.
+**Open [lofi-snowmother.vercel.app/?judge](https://lofi-snowmother.vercel.app/?judge).** It lends you a level 15 Lofi with his vines and his tornado, and opens a page with every part of the game, one press each. Nothing to install, no account, no fee. While it loads, it says what there is to see. Already in the normal game? Its menu has a line **For judges**, and its loading screen says **Judging? Press here**.
 
 | You have | Choose | What to look for |
 |---|---|---|
@@ -101,7 +107,15 @@ One run, as a player sees it who has finished the story:
 
 Those are the real numbers of [a run on a phone](https://suiscan.xyz/testnet/tx/D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4) on 23 December, on the first leaderboard, which still took a player's word for it. Since 29 December Sui is there from the first second of every run, and both leaderboards began anew. The player holds no SUI, and the sponsor pays the fee.
 
-This is a run on the live site as Sui has it, [for you to check](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8):
+Here is a real run on the live site, played by our test browser on 30 December, with its proof page beside it. A wave falls in the game, and a moment later Sui has written it down, with the time on its own clock. It goes by eight times as fast as it was played, and [the whole run is on Sui](https://lofi-snowmother.vercel.app/proof.html#0x475b1f064736a20ba64ab68bf8a485aa5254887bbfdaba12779149f2a83d3dfb):
+
+<p align="center">
+  <a href="https://lofi-snowmother.vercel.app/proof.html#0x475b1f064736a20ba64ab68bf8a485aa5254887bbfdaba12779149f2a83d3dfb">
+    <img src=".github/assets/live.webp" alt="On the left the game: Lofi fights wave after wave in the canyon. On the right the proof page of the same run: after every wave a new line appears, with who has fallen, the points, the game's clock and Sui's clock." width="100%">
+  </a>
+</p>
+
+And a finished run, [for you to check](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8):
 
 <p align="center">
   <a href="https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8">
@@ -462,6 +476,7 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 | A mini-game | Survival is a full game in a few minutes: waves, score, leaderboard, try again. The story is a whole chapter with a boss | [The judges' link](https://lofi-snowmother.vercel.app/?judge), choose **Survival: the canyon** or **The mammoth** |
 | Featuring Lofi | Lofi is the hero, with his blue cape and green sword, in a prequel to his own lore | [Play](https://lofi-snowmother.vercel.app), choose **New Game** |
 | Demo video, 3 to 5 minutes | 3:46, filmed by the game itself | [YouTube](https://youtu.be/PNsiRXDPUkU) |
+| The site: *"Build with the Sui Stack and create something meaningful, or just plain fun"* | Fun comes first: nobody needs a wallet, an account or a coin to play. And Sui has a real job: it is the referee, so nobody can send in a score, not even us | [Who can do what](#who-can-do-what) |
 | The site: *"shipping on Sui Network, learning the Move language"* | A Move contract with 75 tests referees every survival run while it is played, and holds both leaderboards. A Google account becomes a Sui address, and the player signs without paying | [Check a run](https://lofi-snowmother.vercel.app/proof.html), [Built on](#built-on), [Proof](#proof) |
 | Public GitHub repository | This one | [Code map](#code-map) |
 | Website (optional) | The game itself | [lofi-snowmother.vercel.app](https://lofi-snowmother.vercel.app) |
@@ -469,6 +484,17 @@ The brief, from the announcement of CLAY Hackathon III: *"Build a mini-game feat
 | Additional documentation (optional) | This file, the web side in depth and the build log | [`web/README.md`](web/README.md), [`DEVLOG.md`](DEVLOG.md) |
 
 ## Proof
+
+### What is real, and what stands in
+
+| | On the live site |
+|---|---|
+| The contract, both leaderboards, every survival run | Real, on Sui **testnet** |
+| Google and wallet sign-in, the paid fees | Real: zkLogin and sponsored transactions through Enoki |
+| Mystic Yetis as pictures | Real, read from Sui **mainnet**. The demo video shows them with a test wallet, and says so |
+| Names, pictures, saved games, the player count | Real, on our own server and not on Sui |
+| Who is on the leaderboards | On 30 December only the team. [As they are now](https://lofi-snowmother.vercel.app/proof.html) |
+| Stand-ins | A pretend wallet and a pretend Sui, for the tests and the editor only ([`pretend_sui.gd`](scripts/net/pretend_sui.gd), [`web/tests`](web/tests)). The script that puts a release together [stops](web/make_site.js) if one would get in |
 
 ### On Sui testnet
 
@@ -493,7 +519,7 @@ Run 8 was played by our test browser, as a guest, so it is on no leaderboard. Th
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
 | Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,075 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,078 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 
@@ -513,7 +539,7 @@ web/                      everything about Sui that is not Godot
   public/                 the proof page, privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 120 GDScript files
+scripts/                  the game, 121 GDScript files
   player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, drawings, tuning
   enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the canyon: waves and score

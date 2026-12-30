@@ -188,6 +188,8 @@ func fill() -> void:
 	if ScoreScreens.account_word() != "":
 		rows.append({"id": "account", "text": ScoreScreens.account_word()})
 	rows.append({"id": "settings", "text": "Settings"})
+	if Judge.door:                                 # (the hackathon's form holds the normal link)
+		rows.append({"id": "judges", "text": "For judges"})
 	focus = 0
 	_sure = false
 
@@ -325,6 +327,8 @@ func choose(id: String) -> void:
 			fade.tween_callback(queue_free)
 		"judge":
 			JudgePage.open_on(self)
+		"judges":
+			Judge.come_over()
 		"mammoth", "map":
 			_lend(id)
 		"board":

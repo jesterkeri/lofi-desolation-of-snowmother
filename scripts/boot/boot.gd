@@ -40,6 +40,7 @@ func _jump(room: Room) -> bool:
 		return false
 	# <site>/?judge: for whoever judges the game (Judge). This browser remembers that survival is open. (And whoever tries a wave or a place out on this computer needs no story either.)
 	Judge.on = str(JavaScriptBridge.eval("(() => { const q = new URLSearchParams(location.search); return q.has('judge') || q.get('survival') === 'open' ? 'yes' : ''; })()", true)) == "yes"
+	Judge.door = str(JavaScriptBridge.eval("window.LofiLoader ? LofiLoader.door : ''", true)) == "yes"
 	Progress.open_to_all = str(JavaScriptBridge.eval("(() => { const q = new URLSearchParams(location.search); const judge = q.has('judge') || q.get('survival') === 'open'; try { if (judge) localStorage.setItem('lofi-survival', 'open'); if (localStorage.getItem('lofi-survival') === 'open') return 'yes'; } catch {} return judge || (['localhost', '127.0.0.1'].includes(location.hostname) && (q.has('wave') || q.has('level'))) ? 'yes' : ''; })()", true)) == "yes"
 	Hunt.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)
 	Survival.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)      # ?wave=6: survival begins there, in the canyon and in the hunt

@@ -26,10 +26,17 @@ const NEEDS := {
 const FILES_SHARE := 0.92                       ## of the way: the files. The rest is unpacking
 
 static var on := false                          ## the page was opened with that link (Boot)
+static var door := false                        ## it was opened with the normal one, and judges are about: the main menu shows them the way over (Boot asks the page: DOOR in index.loader.js)
 static var stop := ""                           ## what is played with the lent one in the story's land: "mammoth" or "map". "" = nothing: it is the player's own game
 static var last := ""                           ## what was chosen last (the page points to what comes after it)
 static var _own := {}                           ## the player's own files meanwhile
 static var _looked := {}                        ## stop -> [when it was looked at last, how much of it was here then]
+
+
+## From the normal link's menu to the judges' link: the page opens anew with it. Nearly all of its files are in the browser by then.
+static func come_over() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("location.assign('?judge')", true)
 
 
 ## The lent Lofi. Whoever has come further by himself keeps his level.

@@ -5437,6 +5437,16 @@ func _test_title() -> void:
 	await process_frame
 	var ids := t.rows.map(func(r: Dictionary) -> String: return r["id"])
 	_check(paused and ids == ["new", "survival", "board", "account", "settings"], "without a saved game it starts with New Game (%s)" % [ids])
+	# the hackathon's form holds the normal link: judges find the way to theirs in its menu, and it never comes first
+	Judge.door = true
+	t.fill()
+	_check(t.rows.size() == 6 and t.rows[5] == {"id": "judges", "text": "For judges"} and t.focus == 0 and t.rows[0]["id"] == "new", "while the game is judged its last line leads judges to their link")
+	var low := t._row_rect(5, t._view())
+	_check(low.end.y <= t._view().y and low.position.y >= t._row_rect(4, t._view()).end.y - 1.0, "and it has room of its own on the screen")
+	t.choose("judges")
+	_check(not t._busy() and t.rows.size() == 6, "(outside a browser it leads nowhere)")
+	Judge.door = false
+	t.fill()
 	# survival only after the story
 	_check(not Progress.finished() and t.rows[1]["shut"], "survival is shut until the story is finished")
 	t._go_to(1)

@@ -36,9 +36,12 @@
 //                (--url=...?weak=1: one blow is enough, and it goes on to the last page and the menu)
 //        judge the judges' link: the loading screen with what there is to see, the page, and its stops one after another, each with pictures and how long it took to begin:
 //                --stops=mammoth,canyon,hunt,map,story,board (all of them if left out). By keys, by controller alone with --pad, by touch with --phone
+//        door the normal link shows judges the way to theirs: "For judges" in the main menu (by keys, by controller alone with --pad, by touch with --phone), and then the plate on
+//                the loading screen, once while it loads and once when it waits for a press. Does the judges' page open each time?
 //        run a whole run in the canyon from the judges' link, as a guest (--hunt: in the hunt): he strikes for --for=60 seconds, then stands still until he falls. Does "See the
 //                proof on Sui" open the proof of that very run, and what does it say? By keys, by controller alone with --pad, by touch with --phone. Also on the live site, where
 //                every run is written down on Sui like anybody's: --most=400 --url=https://lofi-snowmother.vercel.app/ (on localhost the server of ranking, with ... site)
+//                --film=300: a picture every so many milliseconds while he plays, named by the time, to cut a film from
 //        roll a dodge roll on the snowfield, and a flash step from the same spot
 //        fight starts on the road before the wolves and measures frames while they come
 //        tornado he lets the tornado loose on the wolves in the forest: how long does a frame take while it spins? Four pictures of it
@@ -1048,6 +1051,16 @@ try {
 		for (let i = 0; i < 300 && !(await told()).number; i += 1) await wait(200);
 		const { number, id } = await told();
 		console.log(`run number ${number} is open on Sui: ${await js('window.__begun', false)}, ${id}`);
+		const every = Number(opt('film', 0));
+		let filming = every > 0;
+		const film = (async () => {
+			while (filming) {
+				const t = Date.now();
+				const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+				writeFileSync(join(OUT, `film_${t}.jpg`), Buffer.from(data, 'base64'));
+				await wait(Math.max(0, every - (Date.now() - t)));
+			}
+		})();
 		const until = Date.now() + Number(opt('for', 60)) * 1000;
 		for (let i = 0; Date.now() < until && !(await heard()).you_died; i += 1) {
 			if (PHONE) await press(W - 149 * u, 574 * u);
@@ -1067,6 +1080,8 @@ try {
 		while (!(await heard()).you_died && Date.now() - stood < 240000) await wait(400);
 		console.log((await heard()).you_died ? `he fell ${((Date.now() - stood) / 1000).toFixed(0)} s after he stopped` : 'HE STILL STANDS');
 		await wait(2600);
+		filming = false;
+		await film;
 		await picture('2_he_fell');
 		// "See the proof on Sui" is the fourth line, for a guest. The browser opens it beside the game: right away for a key or a finger, for a controller after one click
 		if (PHONE) await press(...row(3, hunt ? 5 : 6));
@@ -1279,6 +1294,44 @@ try {
 		}
 		const all = [...self.values()].reduce((a, b) => a + b, 0);
 		for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, Number(opt('top', 34)))) console.log(`${((v / all) * 100).toFixed(1).padStart(5)}%  ${k}`);
+	}
+	if (what === 'door') {
+		const where = () => js("location.search + ' ' + (document.getElementById('load') ? document.getElementById('load').className : 'away') + ' ' + !!(document.getElementById('load-judge') && !document.getElementById('load-judge').hidden) + ' ' + (window.LofiLoader ? LofiLoader.door : '-')", false).catch(() => '');
+		const till = async (yes, most = 60000) => { for (const t = Date.now(); Date.now() - t < most; await wait(150)) if (yes((await where()) || '')) return true; return false; };
+		// after the judges' own loading screen their page comes up over the menu
+		const arrives = async (how, name) => {
+			const t = Date.now();
+			const over = await till((s) => s.startsWith('?judge') && / true /.test(s), 8000);
+			await wait(500);
+			await picture(`${name}_loading`);
+			const there = over && (await till((s) => s.startsWith('?judge') && /ready|gone|away/.test(s)));
+			if (/ready/.test((await where()) || '')) { if (BYPAD) await hit(0); else await press(W / 2, H / 2); }
+			await wait(2200);
+			await picture(`${name}_page`);
+			console.log(there ? `${how}: the judges' link after ${((Date.now() - t) / 1000).toFixed(1)} s` : `${how}: IT DID NOT LEAD THERE (${await where()})`);
+		};
+		await start(URL_, BYPAD);
+		if (BYPAD) await js("{ const e = new Event('gamepadconnected'); e.gamepad = __pad; window.dispatchEvent(e); } 1", false);
+		await wait(500);
+		await picture('1_menu');
+		console.log('the menu has the line:', await js('LofiLoader.door', false));
+		if (PHONE) await press(...word(5, 6));                 // New Game, Survival, Leaderboard, Sign in, Settings, For judges
+		else if (BYPAD) { await hit(12); await picture('2_chosen'); await hit(0); }
+		else { await key('ArrowUp', 'ArrowUp', 38); await wait(250); await picture('2_chosen'); await key('Enter', 'Enter', 13); }
+		await arrives('the line in the menu', '3');
+		const plate = async () => JSON.parse(await js("(() => { const r = document.getElementById('load-judges')?.getBoundingClientRect(); return JSON.stringify(r && r.width ? [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height] : null); })()", false));
+		for (const [how, name, soon] of [['the plate while it loads', '4', true], ['the plate when it waits for a press', '5', false]]) {
+			await send('Page.navigate', { url: 'about:blank' });
+			await wait(300);
+			await send('Page.navigate', { url: URL_ });
+			let at = null;
+			for (let i = 0; i < 100 && !at; i += 1) { await wait(60); at = await plate().catch(() => null); }
+			if (!soon) { await till((s) => /ready/.test(s)); await wait(300); }
+			await picture(`${name}_plate`);
+			if (!at) { console.log(`${how}: NO PLATE`); continue; }
+			await press(at[0], at[1]);
+			await arrives(`${how} (${at[2].toFixed(0)} x ${at[3].toFixed(0)} px)`, name);
+		}
 	}
 	if (what === 'judge') {
 		const STOPS = ['mammoth', 'canyon', 'hunt', 'map', 'story', 'board'];

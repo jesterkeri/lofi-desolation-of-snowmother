@@ -137,6 +137,11 @@ footer p { max-width: 44rem; margin: 0 0 1rem; }
 	.trail-head { display: none; }
 	#trail li, .no-points #trail li { grid-template-columns: auto 1fr auto auto; column-gap: .9rem; padding-top: .8rem; }
 	#trail .foes { grid-column: 1 / -1; grid-row: 1; min-height: 64px; }
+	#trail .n { white-space: nowrap; }
 	#trail .n::before { content: attr(data-what) " "; color: var(--ash); }
 	#trail .points { text-align: left; }
+}
+/* A phone held upright: one wave on one line. */
+@media (max-width: 26rem) {
+	#trail li, .no-points #trail li { column-gap: .5rem; font-size: 1rem; }
 }
