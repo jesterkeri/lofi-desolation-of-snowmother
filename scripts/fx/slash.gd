@@ -10,6 +10,7 @@ const ISO := 0.5
 const ACROSS := 5                       ## points across the blade
 const PATHS := "res://data/fx/slash_paths.json"
 const TUSKS := "res://data/fx/tusk_paths.json"      ## the same for the mammoth's two tusks (art_3d/tusk_paths.py), used by mammoth_fx.gd
+const FISTS := "res://data/fx/golem_paths.json"     ## ... and for the golem's fists (art_3d/giant_paths.py), used by golem_fx.gd
 const NEARER := 60.0                    ## px: so far in front of him the front half is sorted, over whoever he is hitting
 static var paths := {}
 static var tex := {}
@@ -24,6 +25,8 @@ const LOOK := {
 	"atk_5": {"window": [9.6, 13.4], "life": 0.38, "sparks": 14},
 	"tusk_r": {"window": [18.4, 28.6], "life": 0.50, "sparks": 7}, "tusk_l": {"window": [18.4, 28.6], "life": 0.50, "sparks": 7},      # (the mammoth's sweep and its throw)
 	"toss_r": {"window": [10.4, 18.6], "life": 0.46, "sparks": 8}, "toss_l": {"window": [10.4, 18.6], "life": 0.46, "sparks": 8},
+	"golem_1_r": {"window": [18.7, 22.0], "life": 0.44, "sparks": 7}, "golem_2_l": {"window": [17.4, 22.6], "life": 0.46, "sparks": 7},      # (the golem's fists: from above, a low sweep, ...
+	"golem_3_l": {"window": [9.4, 15.0], "life": 0.46, "sparks": 7}, "golem_4_l": {"window": [18.3, 21.0], "life": 0.40, "sparks": 6}, "golem_4_r": {"window": [18.3, 21.0], "life": 0.40, "sparks": 6},      # ... the backhand, both together)
 	"atk_vine": {"window": [6.6, 15.2], "life": 0.24, "sparks": 7},        # (not his blade: the cuts that circle him while he leaps, before the vines come)
 }
 ## a, b: from where to where across the blade (1 = its tip). part: which stretch of the way
@@ -63,8 +66,9 @@ static func load_up() -> void:
 	if paths.size():
 		return
 	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATHS))
-	if FileAccess.file_exists(TUSKS):
-		all.merge(JSON.parse_string(FileAccess.get_file_as_string(TUSKS)))
+	for more: String in [TUSKS, FISTS]:
+		if FileAccess.file_exists(more):
+			all.merge(JSON.parse_string(FileAccess.get_file_as_string(more)))
 	for k in all:
 		var raw: Array = all[k]
 		var fine := []                                        # a smooth way: one more point between two

@@ -15,9 +15,10 @@ const TIPS := [                                    # id, the words with a key, t
 const LENT := [
 	["tornado", "Tornado. It runs after them and lifts them up", "Tornado. It runs after them and lifts them up"],
 	["vine", "Vines. They hold whoever they reach", "Vines. They hold whoever they reach"],
+	["golem", "Hrungnir, the stone golem. He fights beside you", "Hrungnir, the stone golem. He fights beside you"],
 	["flask", "Drink when you are hurt. You can run meanwhile", "Drink when you are hurt. You can run meanwhile"],
 ]
-const TIMES := {"attack": 3, "roll": 1, "flash": 1, "tornado": 1, "vine": 1, "flask": 1}   ## how often they have to do it
+const TIMES := {"attack": 3, "roll": 1, "flash": 1, "tornado": 1, "vine": 1, "golem": 1, "flask": 1}   ## how often they have to do it
 const SHOW := 11.0                                 ## seconds a tip waits for that
 const LEAST := 2.2                                 ## and stays at least, so it can be read
 const PAUSE := 1.2
@@ -78,7 +79,7 @@ func _did(id: String) -> void:
 
 ## What there is to tell, in this order.
 static func rows() -> Array:
-	return TIPS if not Judge.on else TIPS + LENT.filter(func(r: Array) -> bool: return r[0] != "flask" or Lofi.flasks_full > 0)
+	return TIPS if not Judge.on else TIPS + LENT.filter(func(r: Array) -> bool: return (r[0] != "flask" or Lofi.flasks_full > 0) and (r[0] != "golem" or Golem.known()))
 
 
 func _enough(id: String) -> bool:
@@ -87,7 +88,7 @@ func _enough(id: String) -> bool:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(_lofi) and _lofi.state in [Lofi.State.TORNADO, Lofi.State.VINE]:
-		_done["tornado" if _lofi.state == Lofi.State.TORNADO else "vine"] = 1
+		_done["tornado" if _lofi.state == Lofi.State.TORNADO else ("golem" if _lofi._calls else "vine")] = 1
 	if tip != "":
 		_t += delta
 		if _t >= SHOW or _t >= LEAST and _enough(tip):

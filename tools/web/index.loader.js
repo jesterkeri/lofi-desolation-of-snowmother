@@ -439,7 +439,7 @@ window.LofiLoader = (() => {
 	/** Files of older versions go. */
 	async function tidy() {
 		if (!store) return;
-		const now = new Set([...Object.values(list.files).flatMap((f) => [f, f.phone, f.apple]), ...Object.values(list.songs || {}).flat(), ...(list.sounds?.list || []), list.sounds?.voice].filter(Boolean).map((f) => f.hash));
+		const now = new Set([...Object.values(list.files).flatMap((f) => [f, f.phone, f.apple]), ...Object.values(list.songs || {}).flat(), ...(list.sounds?.list || []), ...Object.values(list.sounds?.more || {}), list.sounds?.voice].filter(Boolean).map((f) => f.hash));
 		for (const old of await store.keys()) {
 			if (!now.has(new URL(old.url).search.slice(1).split('&')[0])) await store.delete(old);
 		}

@@ -20,6 +20,7 @@ static var heard: Array[String] = []                ## every name that was asked
 static var listening := false
 static var _page: JavaScriptObject
 static var _looked := false
+static var _wanted := {}
 
 
 static func here() -> bool:
@@ -29,6 +30,13 @@ static func here() -> bool:
 			_page = JavaScriptBridge.get_interface("LofiSound")
 			read()
 	return _page != null
+
+
+## Sounds that only some players need, in a file of their own (index.sound.js also): fetched once, from now on they are there like the others.
+static func want(id: String) -> void:
+	if here() and not _wanted.has(id):
+		_wanted[id] = true
+		JavaScriptBridge.eval("LofiSound.also && LofiSound.also('%s')" % id, true)
 
 
 ## As loud as he had them the last time.

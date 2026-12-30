@@ -44,9 +44,9 @@ In the game: `scripts/net/save_link.gd` (hands the saved game to the page and ta
 
 ## What has been run, and what has not
 
-Last changed on 30 December 2026. Times are Lagos time (UTC+1).
+Last changed on 31 December 2026. Times are Lagos time (UTC+1).
 
-**Runs on Sui, on the live site since 29 December, 22:18, with small updates at 23:10 and 23:29 and on 30 December at 06:26, 09:34 and 10:19:**
+**Runs on Sui, on the live site since 29 December, 22:18, with small updates at 23:10 and 23:29 on 30 December at 06:26, 09:34 and 10:19 and on 31 December at 00:18:**
 - **Every file** is the one that was built and tested, byte for byte. The engine comes packed (`Content-Encoding: br`), and `/judge` leads to the judges' link.
 - **The referee, through Enoki's sponsor:** a run opened, two waves told, a made-up wave refused because its time was ahead of Sui's clock, the run closed, the same message a second time without harm, and a claim made ready for signing. A request from another website is refused.
 - **Whole runs as a guest,** from the judges' link in hidden Chrome: in the canyon until he fell in wave 5 (3,850 points on the card, on Sui and on the proof page), a longer one until wave 13 (30,850 points, [run 8](https://lofi-snowmother.vercel.app/proof.html#0x1bac6f568af1316cbe186934868a493db5cbc8fbe75cc9e7531a6bfda611c3e8)), and a hunt until wave 4 (1:37). Sui heard of every wave a moment after it was over, and the proof page says yes to all of it.
@@ -59,6 +59,7 @@ Last changed on 30 December 2026. Times are Lagos time (UTC+1).
 - **The build of 30 December, 06:26,** with both of what these two showed: the leaderboard opens where the player is to be found, and a sign springs up when a run takes its place. Every live file is again the one that was tested. Played there: the judges' link by keys, as a phone and in Safari's engine as an iPhone, and the start of the story with a controller alone. The sign itself was tried here with stand-in players, by keys, by controller, by touch and with a Mystic Yeti as the picture; on the live site it waits for the next player who takes a place.
 - **The build of 30 December, 09:34:** the hackathon's form holds the normal link, so that one leads judges to theirs now, by a line in the main menu and a plate on the loading screen (`node tools/web_probe.mjs door`). Tried on the finished build by keys, by controller alone, as a phone and in Safari's engine as an iPhone, and on the live site by keys. On narrow phones the proof page keeps each wave on one line.
 - **The build of 30 December, 10:19:** Lofi answers the stick at once, and a phone's tap anywhere on the attack button strikes where the stick points (`tests/probe_controls.gd` measures both). The contract's rules hold as before: nobody strikes faster, and robots with these controls get as far as they did. Played on the finished build by the game's maker with a controller, and by the checks as a phone, in Safari's engine as an iPhone and with a controller alone.
+- **The build of 31 December, 00:18:** the stone golem. He makes Lofi stronger, so the contract's limits were looked at again: the fastest robots at level 30 with him need at least twice as long for a wave of the canyon as `runs.move` asks for, so no fair run is refused. Before it went live: every test, the judges' link on a computer and a phone, and a saved game of the build before, which loads and goes on. Played on the live site: the judges' link with the golem in the canyon until wave 1 was cleared, the map as an iPhone in Safari's engine, and the menu. Not tried: a real phone.
 
 **On the live site before that, https://lofi-snowmother.vercel.app:**
 - **Google sign-in to a score on the chain:** on a computer, 7,050 points at 07:14 (`GYMnpr7KbPDKt6UaEoKagMP9BU4LBVjCs1vKFN3e2Fro`), and on a phone, 11,950 points at 16:34 (`D8HZqQfJ9CAMbAeRUnr77FfGfuCeLa3gZGHJWUduihM4`; the phone's model and browser were not noted). Enoki's sponsor paid the gas both times. The Google window works under the security policy.
@@ -174,7 +175,7 @@ Since 27 December 2026. Whoever holds a [Mystic Yeti](https://suiscan.xyz/mainne
 7. `make_site.js` empties the folder, so put `.vercel/project.json` back: copy it from `build/site/.vercel/` into `build/site_sui/.vercel/`. Then, from `build/site_sui`: `vercel deploy --yes` for a private preview, and `vercel deploy --prod --yes` for the live site. The live site is only updated by hand, after the tests and a round in the browser.
 8. Deploy only the folder that `make_site.js` made: the plain export has no sign-in and no leaderboard. Check first that no export is running (`build/web/*.tmp`), and compare the live `index.pck` with the one you tested afterwards.
 
-Live now: the build of 30 December, 10:03, `index.pck` eb3b679be04d3785, live since 10:19.
+Live now: the build of 31 December, 00:12, `index.pck` 323673bc5545174d, live since 00:18.
 
 The policy must be made anew for every export, because it holds the fingerprint of the script in Godot's page. `make_site.js` does that. Don't copy a new `index.html` in by hand.
 

@@ -23,6 +23,10 @@ FLOOR = aim * math.cos(math.radians(30))                  # metres from the fram
 SH = next((float(a.split('=')[1]) for a in sys.argv if a.startswith('--shadow=')), 0.4)      # shadows are flat shapes: 60 px a metre is plenty (the mammoth: 30, the shader makes the edge hard again)
 
 
+ORDER = [g.split('+') for g in next((a.split('=')[1] for a in sys.argv if a.startswith('--order=')), '').split(',') if g]      # --order=rise+roar+idle,walk+run,blow+back : what has to be there first (BeastView.begun)
+FIRST = {}                                                # how many pages the first of these groups fills
+
+
 def outlined(im, k=0.6):
     a = im.split()[3]
     grow = a.filter(ImageFilter.MaxFilter(3)).point(lambda v: int(255 * k) if v > 40 else 0)
@@ -40,12 +44,24 @@ def cut(im, ppm, k):
     return c, ((b[0] - im.width / 2) * k, (b[1] - im.height / 2 - FLOOR * ppm) * k)
 
 
+def group(it):
+    """Which of --order's groups this drawing's move belongs to (the last one: all the others)."""
+    m = it['k'][-2]
+    return next((g for g, names in enumerate(ORDER) if any(m == n or m.startswith(n + '_') for n in names)), len(ORDER))
+
+
 def pack(items, stem):
-    """Small pages (pages.py): the browser unpacks a sheet in one go, and a big one stops the game."""
-    at, sizes = pages.place([it['img'].size for it in items])
-    files, total = [], 0
-    for it, a in zip(items, at):
-        it['at'] = a
+    """Small pages (pages.py): the browser unpacks a sheet in one go, and a big one stops the game. With --order every group of moves has pages of its own, in that order."""
+    sizes, files, total = [], [], 0
+    FIRST[stem] = 0
+    for g in range(len(ORDER) + 1):
+        mine = [it for it in items if group(it) == g]
+        at, more = pages.place([it['img'].size for it in mine]) if mine else ([], [])
+        for it, a in zip(mine, at):
+            it['at'] = (a[0] + len(sizes), a[1], a[2])
+        sizes += more
+        if g == 0:
+            FIRST[stem] = len(sizes)
     for n, size in enumerate(sizes):
         sheet = Image.new('RGBA', size, (0, 0, 0, 0))
         for it in items:
@@ -106,12 +122,12 @@ if __name__ == '__main__':
         if not os.path.exists(left[:-7]):
             os.remove(left)
     for m in metas.values():                                                 # what stays keeps its own moment
-        for k in ('at', 'path', 'lift'):
+        for k in ('at', 'path', 'lift', 'source'):
             if m.get('keep') and m.get(k):
                 m[k] = [m[k][i] for i in m['keep']]
         m['frames'] = len(m.get('keep', range(m['frames'])))
-    json.dump(dict(px_per_m=ppm * scale, shadow_px_per_m=150 * SH, pages=sheets, shadow_pages=ssheets, regions=table(body), shadows=table(shade),
+    json.dump(dict(px_per_m=ppm * scale, shadow_px_per_m=150 * SH, pages=sheets, shadow_pages=ssheets, **(dict(first=[FIRST[who], FIRST[who + '_shadow']]) if ORDER else {}), regions=table(body), shadows=table(shade),
                    anims={a: dict(seconds=m['seconds'], loop=m['loop'], stride_mps=m['stride_mps'], frames=m['frames'], at=m['at'],
-                                  **{k: m[k] for k in ('path', 'strike', 'travel', 'lift') if m.get(k)}) for a, m in metas.items()}),
+                                  **{k: m[k] for k in ('path', 'strike', 'travel', 'lift', 'stamps', 'roars', 'source', 'stands') if m.get(k)}) for a, m in metas.items()}),
               open(os.path.join(dst, who + '.json'), 'w'))
     print('packed', len(body), 'frames,', len(shade), 'shadows')

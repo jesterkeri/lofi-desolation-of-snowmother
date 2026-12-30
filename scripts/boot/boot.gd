@@ -46,9 +46,15 @@ func _jump(room: Room) -> bool:
 	Survival.from_wave = maxi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('wave') || '') : ''", true))), 1)      # ?wave=6: survival begins there, in the canyon and in the hunt
 	Growth.first = clampi(int(str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('level') || '') : ''", true))), 1, Growth.TOP)      # ?level=9: Lofi's
 	Growth.level = Growth.first
+	var great := str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('great') || '') : ''", true)).to_float()      # &great=3: the golem's great attacks every three seconds, for a single wolf too
+	if great > 0.0:
+		Golem.GREAT_EVERY = great
+		Golem.GREAT_FOR = 1
 	for id in str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('own') || '') : ''", true)).split(",", false):      # &own=vine,tornado
 		Progress.given[id] = true
 		Progress.owned[id] = true
+		if id == "golem":                          # (on this computer he can be tried out before he is switched on for everybody)
+			Golem.live = true
 	var at := str(JavaScriptBridge.eval("['localhost', '127.0.0.1'].includes(location.hostname) ? (new URLSearchParams(location.search).get('at') || '') : ''", true))
 	if at.count(",") != 1:
 		return false

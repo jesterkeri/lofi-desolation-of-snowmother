@@ -43,7 +43,7 @@ Lofi: Desolation of Snowmother lets you play the story behind Lofi's ice. It is 
   </a>
 </p>
 
-Filmed by the game itself on 28 December. **Newer than the film:** Sui now referees every survival run while it is played, the hunt has its own leaderboard on Sui, and [anyone can check a run](https://lofi-snowmother.vercel.app/proof.html). Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5) · [the village](https://youtu.be/PNsiRXDPUkU?t=46) · [the fights](https://youtu.be/PNsiRXDPUkU?t=75) · [the mammoth](https://youtu.be/PNsiRXDPUkU?t=125) · [survival](https://youtu.be/PNsiRXDPUkU?t=157) · [the leaderboard on Sui](https://youtu.be/PNsiRXDPUkU?t=177).
+Filmed by the game itself on 28 December. **Newer than the film:** Lofi can call Hrungnir, a stone golem who fights beside him. Sui now referees every survival run while it is played, the hunt has its own leaderboard on Sui, and [anyone can check a run](https://lofi-snowmother.vercel.app/proof.html). Jump to [the story](https://youtu.be/PNsiRXDPUkU?t=5) · [the village](https://youtu.be/PNsiRXDPUkU?t=46) · [the fights](https://youtu.be/PNsiRXDPUkU?t=75) · [the mammoth](https://youtu.be/PNsiRXDPUkU?t=125) · [survival](https://youtu.be/PNsiRXDPUkU?t=157) · [the leaderboard on Sui](https://youtu.be/PNsiRXDPUkU?t=177).
 
 ## At a glance
 
@@ -55,13 +55,13 @@ Filmed by the game itself on 28 December. **Newer than the film:** Sui now refer
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,091 game tests, 300 tests of survival and the leaderboards, 88 of the tornado |
-| **Size** | About 64,000 lines of GDScript, shaders, Move and JavaScript, tests included |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,091 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado |
+| **Size** | About 69,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
 ### Judges: start here
 
-**Open [lofi-snowmother.vercel.app/?judge](https://lofi-snowmother.vercel.app/?judge).** It lends you a level 15 Lofi with his vines and his tornado, and opens a page with every part of the game, one press each. Nothing to install, no account, no fee. While it loads, it says what there is to see. Already in the normal game? Its menu has a line **For judges**, and its loading screen says **Judging? Press here**.
+**Open [lofi-snowmother.vercel.app/?judge](https://lofi-snowmother.vercel.app/?judge).** It lends you a level 15 Lofi with his vines, his tornado and Hrungnir, the stone golem, and opens a page with every part of the game, one press each. Nothing to install, no account, no fee. While it loads, it says what there is to see. Already in the normal game? Its menu has a line **For judges**, and its loading screen says **Judging? Press here**.
 
 | You have | Choose | What to look for |
 |---|---|---|
@@ -77,6 +77,7 @@ Filmed by the game itself on 28 December. **Newer than the film:** Sui now refer
 | Attack | Right mouse button, or J. Five in a row make the combo | X |
 | Dodge roll, flash step | Space, Q | B, A |
 | Tornado, vines | T, R | LT, LB |
+| Call Hrungnir, the stone golem, or send him away | G | Click the right stick |
 | Drink from the flask | F (in the story, and against the mammoth) | RT |
 
 On a phone everything has its own button. What you play with the lent Lofi never touches a game of your own ([how](scripts/story/judge.gd)). Survival runs count like everybody's, and the leaderboard shows Lofi's level next to each of them.
@@ -123,6 +124,10 @@ And a finished run, [for you to check](https://lofi-snowmother.vercel.app/proof.
   </a>
 </p>
 
+<p align="center">
+  <img src=".github/assets/golem.webp" alt="Hrungnir, a golem of stone, moss and vines, stands beside Lofi in the Bone Canyon, two and a half times as tall as he is, while a wolf comes at them." width="49%">
+  <img src=".github/assets/golem_beam.webp" alt="Hrungnir burns a beam of light and dark green bands at enemies far away among the rock spires, with Lofi standing behind him." width="49%">
+</p>
 <p align="center">
   <img src=".github/assets/survival.webp" alt="Survival in the Bone Canyon, wave 30: Lofi slams the ground between two mammoths, and ice falls around him." width="49%">
   <img src=".github/assets/vines.webp" alt="The same canyon, wave 11: Lofi's green vines hold wolves and yetis in place." width="49%">
@@ -219,8 +224,9 @@ Every number is in [`player_tuning.gd`](scripts/player/player_tuning.gd), the mo
 | **Sprint** | 1.3 times running speed, for seven seconds at a stretch. Wolves outrun a run, not a sprint |
 | **Stamina** | The small bar under his health. Sprints, rolls and flash steps take it, attacks never do. A moment after the last of them it comes back, all of it within three seconds. Whoever sprints until it is empty only runs until he has let go of the button |
 | **Vines** | He plants his sword, and thorny vines hurt whoever they reach and hold wolves, yetis and humans for a moment. A mammoth is too strong to be held, but the thorns stay round its legs and go on hurting it. Bought in the village ([`vines.gd`](scripts/player/vines.gd)) |
-| **Tornado** | He whirls, and a tornado taller than the mammoth rises in front of him and goes after his enemies by itself. Wolves, yetis and humans are lifted off their feet, carried round and hurt; the mammoth it follows and tears at. It breaks the ice of lakes in its way, with everybody who stands on it. The dearest thing at the workshop ([`tornado.gd`](scripts/player/tornado.gd)) |
-| **Abilities grow with him** | At a higher level both come sooner, last longer, reach further and strike faster ([`growth.gd`](scripts/story/growth.gd)) |
+| **Tornado** | He whirls, and a tornado taller than the mammoth rises in front of him and goes after his enemies by itself. Wolves, yetis and humans are lifted off their feet, carried round and hurt; the mammoth it follows and tears at. It breaks the ice of lakes in its way, with everybody who stands on it. Bought at the workshop too ([`tornado.gd`](scripts/player/tornado.gd)) |
+| **Hrungnir, the stone golem** | He plants his sword, and a golem of stone, moss and vines climbs out of the ground. He walks with Lofi and fights whoever is after the two of them, and enemies go for him before they go for Lofi. Four blows run into each other, the last with both fists. Now and then he burns a beam at those who stand in one line, short or up to eight metres long, or he drives his fists into the ground and a road of stone spikes tears open, except on a lake. He recovers when nobody fights them. The same button sends him back into the ground, where he heals twice as fast. If he falls, it takes a minute until Lofi can call him again, 45 seconds at level 30. The dearest thing at the workshop ([`golem.gd`](scripts/player/golem.gd)) |
+| **Abilities grow with him** | At a higher level vines and tornado come sooner, last longer, reach further and strike faster, and the golem has more health and hits harder ([`growth.gd`](scripts/story/growth.gd)) |
 | **Healing** | 5% of his health for every enemy beaten. After 4 quiet seconds, 2% a second |
 | **Flasks** | Two, filled by a rest at a fire. One gives back 45% of his health. He can run while he drinks, and only a blow in the first moment interrupts him. None in the canyon |
 
@@ -240,7 +246,7 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 - **The number of the wave is the level of everybody in it,** and that decides what they take and how hard they hit ([`growth.gd`](scripts/story/growth.gd)). The first waves are for learning. From wave 4 on they also run a little faster.
 - **Every tenth wave brings a mammoth,** smaller in health than the story's, with a few wolves that join later. From wave 30 on there are two. They take turns, and one that charges can run into the other ([`mammoth_pair.gd`](scripts/enemies/mammoth_pair.gd)).
 - **Points:** 100 for a wolf, 150 for a coward, 200 for a club yeti, 250 for a dagger yeti, 300 for a shield yeti, 1,000 for a mammoth, 50 more when the slam finishes it, and 250 times the wave number for clearing a wave.
-- **The story makes Lofi stronger here too.** His level and what he has bought come along ([`progress.gd`](scripts/story/progress.gd)): more health, harder blows, and the vines. A new player starts at level 1.
+- **The story makes Lofi stronger here too.** His level and what he has bought come along ([`progress.gd`](scripts/story/progress.gd)): more health, harder blows, the vines, the tornado and the golem. A new player starts at level 1.
 - **They come from all sides,** from just outside the picture and never twice running from the same one, and only from where they can walk to him. A test throws Lofi against the rocks everywhere and sends enemies out of every corner ([`run_tests.gd`](tests/run_tests.gd)).
 - **Sui hears of every wave** as soon as it is over ([`run_news.gd`](scripts/modes/run_news.gd)), and the points it adds up are the ones on the screen.
 - The card at the end offers **Try again**, the place on the leaderboard, the leaderboard, the proof of this very run, the profile and the main menu ([`score_screens.gd`](scripts/ui/score_screens.gd)).
@@ -283,7 +289,7 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 
 - **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
 - **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
-- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 15 for a wolf to 200 for the mammoth, and 15% more for every level the enemy has. He spends it on levels at a fire, up to level 30, or on what the merchant sells at his workshop: vines that hold small enemies for a moment, for 150 mork, and a tornado, for 750. Points only exist in survival.
+- **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 15 for a wolf to 200 for the mammoth, and 15% more for every level the enemy has. He spends it on levels at a fire, up to level 30, or on what the merchant sells at his workshop: vines that hold small enemies for a moment, for 150 mork, a tornado, for 750, and Hrungnir, the stone golem, for 1,800. Points only exist in survival.
 - **The trail climbs** from level 1 at the edge of the forest to level 12 at its end, and the mammoth waits at level 15. Places Lofi has outgrown follow him, three levels behind.
 - **Levels count** ([`growth.gd`](scripts/story/growth.gd)). With every level an enemy gains health, defence, harder blows and poise, which is how much it takes without flinching ([`poise.gd`](scripts/story/poise.gd)). Every kind grows in its own way: at the same level an assassin is the frailest and a shield yeti the toughest. And every level an enemy has over Lofi counts on top of that: his blows do less, and theirs hurt more. Four levels above him it takes nearly twice as many blows, and two or three of its own are his end. Somebody who dodges well can still win; ten levels above nobody can take a single blow. The map and the numbers over the enemies' heads show such places in red. Robots that can fall [measure how hard it is](DEVLOG.md).
 - **Everybody shows how strong they are** ([`foe_tags.gd`](scripts/ui/foe_tags.gd)): the level stands over every enemy's head, in red when it is far above Lofi's. The health bar only appears on those who are fighting him, and a shield has a bar of its own. In survival the level is the number of the wave.
@@ -327,6 +333,7 @@ The key tags on screen follow the last device you touched ([`input_device.gd`](s
 | Drink from a flask | F | Right trigger | Flask button |
 | Vines, once he has them | R | LB | Vine button |
 | Tornado, once he has it | T | Left trigger | Tornado button |
+| Call the stone golem, or send him away, once he has him | G | Click the right stick | Golem button |
 | Talk, light a fire, rest | E | Y | Talk button |
 | Map | M | View | Tap the small map |
 | Menu | Esc | Start | Pause button |
@@ -449,7 +456,7 @@ A missing or malformed setting stops all of it.
 - The engine wakes up while the last files still come in. In Chrome and Edge its shader programs are made ahead of time in a hidden drawing context, so it finds them ready ([`shaders_json.mjs`](tools/shaders_json.mjs)).
 - The mammoth's file is a third smaller without a changed pixel ([`squeeze_packs.mjs`](tools/squeeze_packs.mjs)). With the judges' link its fight begins with the 74 of its 272 pictures that the opening scene shows, and the rest is unpacked meanwhile ([`beast_view.gd`](scripts/enemies/beast_view.gd)).
 - iPhones close a page that takes too much memory, so they get a lighter one: smaller pictures of the village ([`pack_phone.py`](tools/pack_phone.py)), every file handed straight to the game without a second copy, and the rest only after the start has settled. Measured in Safari's own engine, the page takes about a third less than before and the drawing 60% less, not counting what an empty game needs. If a phone still closes the page, it comes back by itself with less ([`index.loader.js`](tools/web/index.loader.js)).
-- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (39 MB on a phone, 113 MB on a computer).
+- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (39 MB on a phone, 113 MB on a computer). The stone golem only comes for whoever has bought him (37 MB on a phone, 115 MB on a computer). The drawings in which he climbs out of the ground are unpacked first, so Lofi can call him while the rest still comes in.
 
 </details>
 
@@ -515,13 +522,14 @@ Run 8 was played by our test browser, as a guest, so it is on no leaderboard. Th
 
 ### Tests
 
-| Suite | Passing on 30 Dec 2026 | Command |
+| Suite | Passing on 31 Dec 2026 | Command |
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
 | Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
 | The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,091 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
+| The stone golem: calling him and sending him away, who goes for whom, his blows, his beam and the road of spikes, walls and lakes, healing, the mammoth, survival, and what the browser unpacks first | 139 | [`tests/golem_test.gd`](tests/golem_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
 
@@ -539,8 +547,8 @@ web/                      everything about Sui that is not Godot
   public/                 the proof page, privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 121 GDScript files
-  player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, drawings, tuning
+scripts/                  the game, 125 GDScript files
+  player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, the golem, drawings, tuning
   enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the canyon: waves and score
   modes/hunt.gd           the hunt across the map

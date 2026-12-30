@@ -8,7 +8,7 @@ extends RefCounted
 
 const LEVEL := 15                               ## as strong as the mammoth
 const MORK := 400                               ## so that a level at a fire can be tried too
-const OWNS := ["vine", "tornado"]
+const OWNS := ["vine", "tornado", "golem"]       ## (the golem shows only once he is switched on: Golem.live)
 const FILE := "user://judge.json"
 const STEPS := "user://judge_steps.json"
 const LEARNED := ["run", "yard", "attack", "roll", "flash", "gate", "road", "fire", "level"]      ## lessons that would lead him away from where he has been put (FirstSteps)

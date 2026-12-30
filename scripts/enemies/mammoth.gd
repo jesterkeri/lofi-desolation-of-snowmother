@@ -61,7 +61,7 @@ const MOVES := {
 
 var state := S.WAIT
 var hp := 150
-var target: Lofi
+var target: CharacterBody2D                    ## Lofi, or his golem
 var ring := PackedVector2Array()               ## where its middle may go: far enough from the rocks that it can turn round (BossFight; empty = anywhere)
 var clearing := Rect2()                        ## the whole clearing: when Lofi stands outside it doesn't follow him
 var home := Vector2.INF                        ## where it goes when Lofi stands outside
@@ -81,7 +81,12 @@ var _dir := Vector2.LEFT                       ## where a charge goes, on the fl
 var _speed := 0.0
 var _ran := 0.0                                ## how far this charge has gone (floor px)
 var _stuck := 0
-var _hit := false
+var _hit := false:                             ## its blow has met the one it is after
+	set(on):
+		_hit = on
+		if not on:
+			_had.clear()
+var _had := {}                                 ## everybody this blow has met
 var _landed := false
 var _again := false                            ## one more stomp straight after this one
 var _open_for := 1.2
@@ -538,8 +543,11 @@ func _tusk(to: Vector2, delta: float) -> void:
 		velocity = _screen(_floor_dir()) * (190.0 if _clip > s.x - 0.12 and _clip < s.y else 0.0)
 	if was < s.x - 0.06 and _clip >= s.x - 0.06:
 		Sound.at("yeti_swing", self, 1.3, 0.7)
-	if _clip >= s.x and was <= s.y and not _hit and to.length() < TUSKS + 25.0 and to.length() > NEAR_TUSKS and absf(_floor_dir().angle_to(to)) < 1.02:
-		_strike_him(tusk_damage, _floor_dir().rotated(0.5 * signf(_floor_dir().cross(to))))
+	if _clip >= s.x and was <= s.y:
+		for v: Node2D in _before_it():
+			var o := _floor(v.global_position - global_position)
+			if o.length() < TUSKS + 25.0 and o.length() > NEAR_TUSKS and absf(_floor_dir().angle_to(o)) < 1.02:
+				_strike_him(tusk_damage, _floor_dir().rotated(0.5 * signf(_floor_dir().cross(o))), v)
 	_swing_fx("tusk", s.x - 0.12, _floor_dir())
 	_show("tusk")
 	if _clip >= _secs("tusk"):
@@ -591,9 +599,10 @@ func _charge(to: Vector2, delta: float) -> void:
 	if view:
 		view.advance(delta, _speed)
 	var along := to.dot(_dir)
-	if not _hit:                                                      # its tusks, 205 px deep: a flash step carries him through 350, so he has nine frames
-		if along > TUSKS - 215.0 and along < TUSKS - 10.0 and absf(to.cross(_dir)) < WIDE + (45.0 if not wild else 150.0):
-			_strike_him(charge_damage, _dir.rotated(0.7 * (1.0 if _dir.cross(to) >= 0.0 else -1.0)))
+	for v: Node2D in _before_it():                                    # its tusks, 205 px deep: a flash step carries him through 350, so he has nine frames
+		var o := _floor(v.global_position - global_position)
+		if o.dot(_dir) > TUSKS - 215.0 and o.dot(_dir) < TUSKS - 10.0 and absf(o.cross(_dir)) < WIDE + (45.0 if not wild else 150.0):
+			_strike_him(charge_damage, _dir.rotated(0.7 * (1.0 if _dir.cross(o) >= 0.0 else -1.0)), v)
 	_ran += _speed * delta
 	# blocked: it has run into the rocks (measured after the step it takes now)
 	var rocks := _rocks(_dir)
@@ -636,12 +645,13 @@ func _toss(to: Vector2, delta: float) -> void:
 	_feet(delta)
 	if was < s.x - 0.05 and _clip >= s.x - 0.05:
 		Sound.at("yeti_swing", self, 1.4, 0.6)
-	if _clip >= s.x and was <= s.y and not _hit:
-		var along := to.dot(_dir)
-		if along > NEAR_TUSKS - 60.0 and along < TUSKS + 50.0 and absf(to.cross(_dir)) < WIDE + 120.0:
-			_strike_him(toss_damage, _dir)
-			if _hit and target and is_instance_valid(target):         # up and away with him
-				target.velocity += _screen(_dir) * 620.0
+	if _clip >= s.x and was <= s.y:
+		for v: Node2D in _before_it():
+			var o := _floor(v.global_position - global_position)
+			if o.dot(_dir) > NEAR_TUSKS - 60.0 and o.dot(_dir) < TUSKS + 50.0 and absf(o.cross(_dir)) < WIDE + 120.0:
+				_strike_him(toss_damage, _dir, v)
+				if _had.has(v.get_instance_id()) and v is Lofi:       # up and away with him (his golem is too heavy)
+					(v as Lofi).velocity += _screen(_dir) * 620.0
 	if _clip < s.x:
 		fx.charge(_dir, _speed, delta)
 	_swing_fx("toss", s.x - 0.04, _dir)
@@ -689,9 +699,10 @@ func _stomp(to: Vector2, delta: float) -> void:
 		_shake(3.4)
 		_ring()
 		fx.stomp(_floor_dir())
-		var from_feet := to - _floor_dir() * LONG * 0.8
-		if from_feet.length() < stomp_reach:
-			_strike_him(stomp_damage, from_feet)
+		for v: Node2D in _before_it():
+			var from_feet := _floor(v.global_position - global_position) - _floor_dir() * LONG * 0.8
+			if from_feet.length() < stomp_reach:
+				_strike_him(stomp_damage, from_feet, v)
 		if target and is_instance_valid(target):
 			_ice(8 if angry else 5, target.global_position + target.velocity * 0.45, 560.0)
 	_show("stomp")
@@ -735,15 +746,25 @@ func _breathe(seconds: float) -> void:
 	Sound.at("yeti_breath", self, 1.2, 0.5)
 
 
-func _strike_him(damage: int, push: Vector2) -> void:
-	if target == null or not is_instance_valid(target) or target.invincible or target.state == Lofi.State.DEAD:
+func _strike_him(damage: int, push: Vector2, whom: Node2D = target) -> void:
+	if whom == null or not is_instance_valid(whom) or bool(whom.get("invincible")) or int(whom.get("state")) == Lofi.State.DEAD:
 		return
-	var before := target.hp
-	target.take_hit(damage, global_position, _screen(push).normalized())
-	_hit = target.hp < before or _hit
-	if not _hit:
+	var before := int(whom.get("hp"))
+	whom.call("take_hit", damage, global_position, _screen(push).normalized())
+	if int(whom.get("hp")) >= before:
 		return
+	if is_same(whom, target):
+		_hit = true
+	_had[whom.get_instance_id()] = true
 	Sound.at("yeti_hit", self, 1.1, 0.75)
+
+
+## Whoever a blow of its can meet and hasn't yet: the one it is after, and the other of the two, who may stand in the way.
+func _before_it() -> Array:
+	var all := Golem.side(get_tree())
+	if target and is_instance_valid(target) and not all.has(target):
+		all.append(target)
+	return all.filter(func(v: Node2D) -> bool: return not _had.has(v.get_instance_id()))
 
 
 # --- what is done to it --------------------------------------------------------------------------------------------------
@@ -893,7 +914,7 @@ func _ring() -> void:
 	for k in 18:
 		var a := Vector2.from_angle(TAU * k / 18.0)
 		Fx.dust(get_parent(), at + _screen(a * 190.0), _screen(a) * 4.0, 3, 2.9, 0.65)
-	var trail := target._snow() if target and is_instance_valid(target) else null
+	var trail: Node = target._snow() if target and is_instance_valid(target) else null
 	if trail:
 		trail.crater(at, 170.0, 1.0)
 

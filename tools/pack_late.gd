@@ -27,6 +27,7 @@ const WHAT := {                                ## name -> [folder under art/, wh
 	"elk": [CH + "giant_elk", ["giant_elk"]],
 	"fox": [CH + "arctic_fox", ["arctic_fox"]],
 	"raven": [CH + "raven", ["raven"]],
+	"golem": [CH + "stone_golem", ["stone_golem"], "fx/golem_road", [""]],
 	"title": ["ui/title", ["title.ogv"]],
 	"story": ["story", ["intro_"]],
 	"pass": ["world/pass/parts", [""], "world/pass/props", [""], "world/pass/ice", [""], "world/shade", ["pass"]],      # (the ground paintings go in parts: tools/art/split_grounds.py)
@@ -40,7 +41,7 @@ func _initialize() -> void:
 	var out := OS.get_cmdline_user_args()[0]
 	var bad := 0
 	for pack: String in WHAT:
-		if pack in ["story", "spar", "shield", "mammoth", "band", "arena", "hunters", "elk", "fox", "raven"] and not DirAccess.dir_exists_absolute("res://art/%s" % WHAT[pack][0]):
+		if pack in ["story", "spar", "shield", "mammoth", "band", "arena", "hunters", "elk", "fox", "raven", "golem"] and not DirAccess.dir_exists_absolute("res://art/%s" % WHAT[pack][0]):
 			continue                                # (not in yet)
 		if pack == "vine" and not Vines.live:
 			continue

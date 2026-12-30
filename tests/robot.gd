@@ -3,7 +3,7 @@ extends RefCounted
 ## of the blows it sees coming in time (skill = how often), and drinks when it is hurt. What he owns it uses: the vines on two, the tornado on three or on a mammoth.
 
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
-const TAPS := ["attack", "roll", "flask", "vine", "tornado"]
+const TAPS := ["attack", "roll", "flask", "vine", "tornado", "golem"]
 
 var lofi: Lofi
 var skill := 0.7
@@ -79,6 +79,8 @@ func play(toward: Vector2) -> void:
 			return
 	if lofi.flasks > 0 and lofi.hp < lofi.max_hp * 0.42 and (near > 380.0 or lofi.hp < lofi.max_hp * 0.22):
 		tap("flask")                                               # (and on it goes: he can run and turn while he drinks)
+	if near < 900.0 and calls():
+		return
 	var giants := foes.filter(func(e: Node2D) -> bool: return e is Mammoth)
 	if not giants.is_empty():
 		var small := foes.filter(func(e: Node2D) -> bool: return not e is Mammoth and e.global_position.distance_to(here) < 230.0)
@@ -99,6 +101,60 @@ func play(toward: Vector2) -> void:
 		return
 	var goal: Vector2 = foes[0].global_position if foes else toward
 	steer((goal - here).normalized() if here.distance_to(goal) > 120.0 else Vector2.ZERO)
+
+
+## --golem: he has bought him, whether he is switched on yet or not, with his drawings or without.
+static func has_golem() -> void:
+	if "--golem" in OS.get_cmdline_user_args():
+		Golem.live = true
+		Golem.blind = true
+		Progress.owned["golem"] = true
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--temper="):
+				Golem.ANGRY = float(a.get_slice("=", 1))
+			if a.begins_with("--keen="):
+				Golem.KEEN = float(a.get_slice("=", 1))
+
+
+var _rests := "--rests" in OS.get_cmdline_user_args()
+var sent := 0                    ## how often he has sent his golem away
+var golems := []                 ## each of his golems: how long it has lived (seconds), how often its blows have met somebody, the share of its time in a blow, near Lofi (600 floor px), with somebody after it
+var _last_golem := 0
+
+## Call it every step.
+func watch_golem() -> void:
+	var g := Golem.one(lofi.get_tree())
+	if g == null or not g.up():
+		return
+	if g.get_instance_id() != _last_golem:
+		_last_golem = g.get_instance_id()
+		golems.append([0.0, 0, 0.0, 0.0, 0.0])
+	golems[-1][0] += 1.0 / 60.0
+	golems[-1][1] = g.struck
+	golems[-1][2] += float(g.doing == Golem.D.BLOW) / 60.0
+	golems[-1][3] += float(Golem._floor(g.global_position - lofi.global_position).length() < 600.0) / 60.0
+	golems[-1][4] += float(lofi.get_tree().get_nodes_in_group("enemies").any(func(e: Node) -> bool: return e.get("target") == g)) / 60.0
+
+
+func about_golems() -> String:
+	return "" if golems.is_empty() else " | golems: " + ", ".join(golems.map(func(g: Array) -> String: return "%d s, %d hits, striking %d%%, near him %d%%, hunted %d%%" % [g[0], g[1], 100.0 * g[2] / g[0], 100.0 * g[3] / g[0], 100.0 * g[4] / g[0]])) + " | sent away %d times | his attacks %s" % [sent, Golem.tally]
+
+
+## Calls the golem as soon as that can be done. --rests: and sends him away before he falls, as a good player would, and has him back when he has recovered.
+func calls() -> bool:
+	if not lofi.knows_golem() or lofi.state in [Lofi.State.ROLL, Lofi.State.VINE]:
+		return false
+	var g := Golem.one(lofi.get_tree())
+	if g:
+		if _rests and g.up() and not g._leaves and g.hp < g.max_hp * 0.2:
+			tap("golem")
+			sent += 1
+			return true
+		return false
+	if lofi.golem_ready() < 1.0 or _rests and lofi.golem_life < 0.8:
+		return false
+	tap("golem")
+	return true
 
 
 ## The mammoth: at its side, where the spears are; away from the tusks, the stomp and its way when it charges (as tests/probe_boss.gd does it).

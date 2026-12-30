@@ -187,6 +187,15 @@ static func _look_from(goal: int, until: int, so_far := 0) -> void:
 					_todo.append(j)
 
 
+## Each of them the way to whoever he is after: Lofi, or his golem.
+static func after(enemies: Array, lofi: Node2D) -> void:
+	var here := enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e))
+	show(here.filter(func(e: Node2D) -> bool: return is_same(Golem.whom(e, lofi), lofi)), lofi)
+	var golem := Golem.one(lofi.get_tree())
+	if golem:
+		show(here.filter(func(e: Node2D) -> bool: return is_same(Golem.whom(e, lofi), golem)), golem)
+
+
 static func show(enemies: Array, lofi: Node2D) -> void:
 	if not _read():
 		return

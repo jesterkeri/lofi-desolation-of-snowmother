@@ -288,7 +288,7 @@ func _put(kind: String, at: Vector2) -> void:
 ## Round the rocks, not against them; and whoever has lost him is out of the game (the next ones find him sooner).
 func _look_after_them() -> void:
 	var all := alive().filter(func(e: Node) -> bool: return e is Node2D and not e is Mammoth and int(e.get("hp")) > 0)
-	Ways.show(all, lofi)
+	Ways.after(all, lofi)
 	for e: Node2D in all:
 		var id := e.get_instance_id()
 		if e.global_position.distance_to(lofi.global_position) > LOST:

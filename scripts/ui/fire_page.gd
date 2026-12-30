@@ -55,6 +55,8 @@ func _abilities() -> String:
 		out += "Vines hold %s seconds, ready after %s. " % [secs(Vines.holds(next)), secs(story.lofi.vines_wait(next))]
 	if Tornado.known():
 		out += "The tornado lasts %s seconds, ready after %s. " % [secs(Tornado.lasts(next)), secs(story.lofi.tornado_wait(next))]
+	if Golem.known():
+		out += "The golem has %d health, and the next one comes after %s seconds. " % [Golem.health(roundi(story.lofi.tuning.max_hp * (1.0 + Growth.LOFI_HEALTH * Growth.level))), secs(story.lofi.golem_wait(next))]
 	return out
 
 

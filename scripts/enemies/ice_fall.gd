@@ -12,7 +12,7 @@ const SHARDS := "res://art/world/pass/ice/ice_shards_0%d.png"
 const POINT := Rect2(48, 46, 40, 122)           ## the single spike in shards 2
 
 var grow := 0.95                                ## seconds from the first shadow to the blow
-var target: Lofi
+var target: Node2D                              ## whom it was meant for (tests may have nobody else about)
 var damage := 14
 var landed := false
 var _t := 0.0
@@ -22,7 +22,7 @@ var _rim: Line2D
 var _piece: Sprite2D
 
 
-static func drop(world: Node, at: Vector2, wait: float, seconds: float, whom: Lofi, harm: int) -> IceFall:
+static func drop(world: Node, at: Vector2, wait: float, seconds: float, whom: Node2D, harm: int) -> IceFall:
 	var it := IceFall.new()
 	it.position = at
 	it.grow = seconds
@@ -88,10 +88,13 @@ func _physics_process(delta: float) -> void:
 
 func _land() -> void:
 	landed = true
-	if target and is_instance_valid(target) and not target.invincible and target.state != Lofi.State.DEAD:
-		var to := target.global_position - global_position
-		if Vector2(to.x, to.y / ISO).length() < WIDE + 14.0:
-			target.take_hit(damage, global_position, to.normalized() if to != Vector2.ZERO else Vector2.DOWN)
+	var below := Golem.side(get_tree())                  # Lofi, and his golem
+	if target and is_instance_valid(target) and not below.has(target):
+		below.append(target)
+	for v: Node2D in below:
+		var to := v.global_position - global_position
+		if not bool(v.get("invincible")) and int(v.get("state")) != Lofi.State.DEAD and Vector2(to.x, to.y / ISO).length() < WIDE + 14.0:
+			v.call("take_hit", damage, global_position, to.normalized() if to != Vector2.ZERO else Vector2.DOWN)
 	Sound.at("ice_break", self, 0.9, 0.9)
 	for i in 5:
 		var a := Vector2.from_angle(TAU * i / 5.0)

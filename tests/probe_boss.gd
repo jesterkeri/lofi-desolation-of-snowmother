@@ -1,7 +1,7 @@
 extends SceneTree
 ## A robot fights the wounded mammoth, without its drawings (the rules are the same): how long does it take, how much does it hurt, and does
 ## anything break? It steps aside when it is warned, and strikes from the side while the mammoth gets its breath back.
-##   godot --headless --fixed-fps 60 --path. --script res://tests/probe_boss.gd -- --seed=1 [--level=3] [--skill=0.8] [--skip] [--vines] [--tornado]
+##   godot --headless --fixed-fps 60 --path. --script res://tests/probe_boss.gd -- --seed=1 [--level=3] [--skill=0.8] [--skip] [--vines] [--tornado] [--golem]
 ## skill: how often it notices a warning in time (1 = always).
 
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
@@ -34,6 +34,7 @@ func _go() -> void:
 	for own: String in ["vine", "tornado"]:                  # whatever he has bought he uses as soon as it is ready
 		if "--%s" % {"vine": "vines"}.get(own, own) in OS.get_cmdline_user_args():
 			Progress.owned[own] = true
+	load("res://tests/robot.gd").has_golem()
 	var world := Node2D.new()
 	root.add_child(world)
 	var village: Node2D = load("res://scenes/levels/VillageSquare.tscn").instantiate()
@@ -137,11 +138,14 @@ func _tap(a: String) -> void:
 
 
 func _play(m: Mammoth) -> void:
-	for a in ["attack", "roll", "flash_step", "flask", "vine", "tornado"]:
+	for a in ["attack", "roll", "flash_step", "flask", "vine", "tornado", "golem"]:
 		if Input.is_action_pressed(a) and Engine.get_physics_frames() - int(_tapped.get(a, -99)) >= 3:
 			Input.action_release(a)
 	_wait -= 1.0 / 60.0
 	if lofi.state in [Lofi.State.ROLL, Lofi.State.FLASH_STEP, Lofi.State.TORNADO, Lofi.State.VINE]:
+		return
+	if lofi.knows_golem() and lofi.golem_ready() >= 1.0 and Golem.one(self) == null:
+		_tap("golem")
 		return
 	var to := Mammoth._floor(m.global_position - lofi.global_position)
 	if m.state in [Mammoth.S.OPEN, Mammoth.S.FLINCH, Mammoth.S.SKID] or m.state == Mammoth.S.STALK and to.length() > 500.0:

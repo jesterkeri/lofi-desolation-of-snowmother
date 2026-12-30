@@ -364,6 +364,12 @@ func _on_blow(area: Area2D) -> void:
 		Sound.at("yeti_hit", self)
 
 
+## Lofi's numbers, for those who can do what he can (his flash step), whoever they are after.
+func _his_tuning() -> PlayerTuning:
+	var lofi := get_tree().get_first_node_in_group("player") as Lofi
+	return lofi.tuning if lofi else PlayerTuning.new()
+
+
 ## Lofi's vines have wrapped around him (Vines): he can't move or strike until they let go.
 func hold(seconds: float) -> void:
 	if state == S.DEAD:

@@ -300,7 +300,7 @@ func _best_way(lofi: Lofi, at: Vector2) -> Vector2:
 	var near := INF
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var there := (e as Node2D).global_position
-		if there.distance_to(at) < near and e.get("target") == lofi and _piece(there) >= 0:
+		if there.distance_to(at) < near and Golem.hunts(e, lofi) and _piece(there) >= 0:
 			near = there.distance_to(at)
 			to = there
 	var first := (to - at).normalized()
@@ -327,7 +327,7 @@ func _lands_at(lofi: Lofi, from: Vector2, way: Vector2) -> Vector2:
 ## Is somebody who is after him on the ice just now?
 func _hunted_over_it(lofi: Lofi) -> bool:
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.get("target") == lofi and _piece((e as Node2D).global_position) >= 0:
+		if Golem.hunts(e, lofi) and _piece((e as Node2D).global_position) >= 0:
 			return true
 	return false
 

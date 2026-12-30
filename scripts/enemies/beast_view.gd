@@ -65,6 +65,11 @@ static func at_hand(name_: String) -> bool:
 	return not OS.has_feature("web") or _cache.has(name_) and _cache[name_]["whole"]
 
 
+## 0..1: how many of them are unpacked by now, of those that have to be there before it can show itself.
+static func share(name_: String) -> float:
+	return 1.0 if begun(name_) else float(_cache[name_].get("share", 0.0)) if _cache.has(name_) else 0.0
+
+
 ## Are those here that it is seen in first (warm_first)?
 static func begun(name_: String) -> bool:
 	return at_hand(name_) or _cache.has(name_) and _cache[name_]["first"]
@@ -91,29 +96,66 @@ static func forget(name_: String) -> void:
 
 ## The same, a page every few frames, so the picture keeps moving meanwhile (Gently), and one animal after the other: whoever was asked for
 ## first is there first (the wolves, in a survival run). Await it.
+## Whoever has pages for its first moves of their own ("first" in its file: pack_beast.py --order) comes in two parts: those go in between at once, and all its others when their turn has come.
 static func warm_slowly(name_: String, tree: SceneTree) -> void:
 	if _whole(name_):
 		return
-	if name_ in _line:                         # already asked for: wait for it, don't unpack it twice
-		while name_ in _line and not _whole(name_):
+	if name_ in _line or name_ + FIRST in _line:       # already asked for: wait for it, don't unpack it twice
+		while (name_ in _line or name_ + FIRST in _line) and not _whole(name_):
 			await tree.process_frame
 		return
-	_line.append(name_)
-	while _line[0] != name_:
-		await tree.process_frame
-	await _warm_now(name_, tree)
+	var c := _begin(name_)
+	var first: Array = (c["data"] as Dictionary).get("first", [])
+	if not first.is_empty() and not c["first"]:
+		await _turn(name_ + FIRST, tree, true)
+		await _unpack(c, [int(first[0]), int(first[1])], tree, name_ + FIRST)
+		c["first"] = true
+		_line.pop_front()
+	await _turn(name_, tree, false)
+	await _unpack(c, [(c["pages"] as Array).size(), (c["shadow_pages"] as Array).size()], tree, name_)
+	c["whole"] = true
 	_line.pop_front()
 
 
-static func _warm_now(name_: String, tree: SceneTree) -> void:
-	var c := _begin(name_)
-	for list: String in ["pages", "shadow_pages"]:
-		for i in (c[list] as Array).size():
+const FIRST := "!"                              ## (in the line: only its first moves)
+
+
+## It is here already: the rest of its drawings are next.
+static func hurry(name_: String) -> void:
+	if _line.find(name_) > 1:
+		_line.erase(name_)
+		_line.insert(1, name_)
+
+
+## Waits until this one stands at the head of the line. next: right behind whoever is being unpacked just now.
+static func _turn(token: String, tree: SceneTree, next: bool) -> void:
+	if next and _line.size() > 1:
+		_line.insert(1, token)
+	else:
+		_line.append(token)
+	while _line[0] != token:
+		await tree.process_frame
+
+
+## Its pages up to these: [of the body, of the shadows]. token: its place in the line; it steps aside for somebody's first moves.
+static func _unpack(c: Dictionary, upto: Array, tree: SceneTree, token: String) -> void:
+	var all := float(int(upto[0]) + int(upto[1]) + 1)
+	var n := 0
+	for k in 2:
+		var list: String = ["pages", "shadow_pages"][k]
+		for i in int(upto[k]):
+			n += 1
+			if not c["first"]:
+				c["share"] = n / all
 			if c["whole"]:                     # somebody needed them all at once meanwhile
 				return
+			if _line.size() > 1 and _line[0] == token and _line[1].ends_with(FIRST) and not token.ends_with(FIRST):
+				_line[0] = _line[1]
+				_line[1] = token
+				while _line[0] != token:
+					await tree.process_frame
 			if c[list][i] == null:
 				c[list][i] = await Gently.picture(c["dir"] + c["data"][list][i], tree)
-	c["whole"] = true
 
 
 static func _whole(name_: String) -> bool:
@@ -230,6 +272,29 @@ func at(seconds: float) -> void:
 	while i > 0 and float(times[i]) > _t + 0.0005:
 		i -= 1
 	_show(i)
+
+
+## Seconds into the move that is on.
+func clock() -> float:
+	return _t
+
+
+## The move that is on goes on from this moment of it (somebody sets off in the middle of a step).
+func wind(seconds: float) -> void:
+	_t = seconds
+
+
+## The way nearest to this one, an angle on the screen, in which a move is drawn. (Lofi's golem only climbs out of the ground facing us.)
+func nearest(m: String, angle: float) -> float:
+	var exact := fposmod(angle, TAU) / (TAU / 32.0)
+	var best := angle
+	var least := INF
+	for k in 32:
+		var off := absf(fposmod(k - exact + 16.0, 32.0) - 16.0)
+		if off < least and (_data["regions"].get(VIEWS[k], {}) as Dictionary).has(m):
+			least = off
+			best = k * TAU / 32.0
+	return best
 
 
 func has(m: String) -> bool:

@@ -57,6 +57,8 @@ var _had := 0.0
 
 var _tex := {}
 var _font: Font
+const HERE := Color(0.62, 1.0, 0.74)                       ## Lofi's golem is there: its button is as green as he glows
+
 var _root: Control
 var _canvas: Control                                       ## draws every piece (one _draw, laid out per frame)
 var _map: ColorRect
@@ -80,6 +82,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(KIT + "icon_vine.png"):
 		_tex["icon_vine"] = load(KIT + "icon_vine.png")
 	_tex["icon_tornado"] = load(KIT + "icon_tornado.png")
+	_tex["icon_golem"] = load(KIT + "icon_golem.png")
 	_font = load(FONT)
 	_root = Control.new()
 	_root.name = "Root"
@@ -187,7 +190,7 @@ func _on_it() -> int:
 	var all := [_laid_out, objective, area, boss, snappedf(boss_health, 0.002), snappedf(_boss_lag, 0.002), snappedf(_boss_there, 0.02), show_points, Growth.learned, Growth.level,
 		InputDevice.scheme(), InputDevice.has_roll(), key_tag("attack"), key_tag("flash"), key_tag("roll")]
 	if lofi:
-		all.append_array([lofi.hp, lofi.max_hp, snappedf(_lag, 0.003), roundi(lofi.aim.angle() * 20.0), roundi(lofi._flash_cooldown * 40.0), roundi(lofi.stamina * 2.0), lofi.winded, lofi.refused > 0.0, lofi.knows_vines(), roundi(lofi.vines_ready() * 60.0), lofi.knows_tornado(), roundi(lofi.tornado_ready() * 60.0), lofi.flasks, Lofi.flasks_full, lofi.is_poisoned()])
+		all.append_array([lofi.hp, lofi.max_hp, snappedf(_lag, 0.003), roundi(lofi.aim.angle() * 20.0), roundi(lofi._flash_cooldown * 40.0), roundi(lofi.stamina * 2.0), lofi.winded, lofi.refused > 0.0, lofi.knows_vines(), roundi(lofi.vines_ready() * 60.0), lofi.knows_tornado(), roundi(lofi.tornado_ready() * 60.0), lofi.knows_golem(), roundi(lofi.golem_ready() * 60.0), Golem.one(get_tree()) != null, roundi(lofi.golem_share() * 60.0), lofi.flasks, Lofi.flasks_full, lofi.is_poisoned()])
 		if not map_marks.is_empty():
 			all.append((lofi.global_position / 12.0).round())
 	return hash(all)
@@ -209,6 +212,7 @@ func _layout(s: Vector2) -> void:
 		L["vine"] = Rect2(s.x - 334, s.y - 100, 58, 58)
 		L["flask"] = Rect2(s.x - 406, s.y - 100, 58, 58)
 		L["tornado"] = Rect2(s.x - 478, s.y - 100, 58, 58)
+		L["golem"] = Rect2(s.x - 550, s.y - 100, 58, 58)
 		L["attack"] = Rect2(s.x - 106, s.y - 120, 78, 78)
 		L["feed"] = Rect2(s.x - 26 - 190, s.y * 0.38, 190, 26)
 		L["boss"] = Rect2((s.x - 520) * 0.5, 62, 520, 22)
@@ -281,11 +285,13 @@ func _draw_all() -> void:
 		_boss(_L["boss"])
 	# desktop buttons (on phones the touch controls draw them)
 	if not phone:
-		var places: Array = [_L["vine"], _L["flask"], _L["tornado"]]      # what he has bought, one beside the other, and his flasks after that
+		var places: Array = [_L["vine"], _L["flask"], _L["tornado"], _L["golem"]]      # what he has bought, one beside the other, and his flasks after that
 		if lofi and lofi.knows_vines():
 			_button(places.pop_front(), _tex["button"], _tex.get("icon_vine", _tex["bullet"]), lofi.vines_ready(), key_tag("vine"))
 		if lofi and lofi.knows_tornado():
 			_button(places.pop_front(), _tex["button"], _tex["icon_tornado"], lofi.tornado_ready(), key_tag("tornado"))
+		if lofi and lofi.knows_golem():                                 # (green while he is there)
+			_button(places.pop_front(), _tex["button"], _tex["icon_golem"], lofi.golem_ready(), key_tag("golem"), HERE if Golem.one(get_tree()) else Color.WHITE, lofi.golem_share() if lofi.golem_about() else -1.0)
 		if lofi and Lofi.flasks_full > 0:
 			_button(places[0], _tex["button"], _tex["icon_flask"], 1.0 if lofi.flasks > 0 else 0.0, key_tag("flask"))
 			draw_count(c, _font, places[0], lofi.flasks)
@@ -359,7 +365,7 @@ func key_tag(action: String) -> Variant:
 		return _tex["icon_mouse_right"]
 	if action == "roll":
 		return "B" if s == "pad" else _tex["icon_space"]
-	if action in ["vine", "tornado", "flask"]:
+	if action in ["vine", "tornado", "golem", "flask"]:
 		return InputDevice.key_name(action)
 	if s == "pad":
 		return "A"
@@ -434,8 +440,15 @@ static func draw_wait(c: CanvasItem, at: Vector2, radius: float, ready: float) -
 	c.draw_colored_polygon(pts, Color(0, 0, 0, 0.45))
 
 
+## The golem's health, a green ring round his button: while he is there, and while he rests in the ground and recovers.
+static func draw_life(c: CanvasItem, at: Vector2, radius: float, share: float) -> void:
+	c.draw_arc(at, radius, 0.0, TAU, 40, Color(0, 0, 0, 0.5), radius * 0.16, true)
+	if share > 0.01:
+		c.draw_arc(at, radius, -PI * 0.5, -PI * 0.5 + TAU * minf(share, 1.0), 40, HERE, radius * 0.11, true)
+
+
 ## A round button with its icon, dark while it recharges (ready < 1), and its key tag under it (a kit icon or a letter).
-func _button(r: Rect2, disc: Texture2D, icon: Texture2D, ready: float, key: Variant) -> void:
+func _button(r: Rect2, disc: Texture2D, icon: Texture2D, ready: float, key: Variant, tint := Color.WHITE, life := -1.0) -> void:
 	var c := _canvas
 	c.draw_texture_rect(disc, r, false)
 	var isz := r.size * 0.56
@@ -443,9 +456,11 @@ func _button(r: Rect2, disc: Texture2D, icon: Texture2D, ready: float, key: Vari
 	var iw := isz.x if asp >= 1.0 else isz.y * asp
 	var ih := iw / asp
 	var ic := r.position + r.size * 0.5
-	c.draw_texture_rect(icon, Rect2(ic - Vector2(iw, ih) * 0.5, Vector2(iw, ih)), false, Color(1, 1, 1, 0.95 if ready >= 1.0 else 0.4))
+	c.draw_texture_rect(icon, Rect2(ic - Vector2(iw, ih) * 0.5, Vector2(iw, ih)), false, Color(tint, 0.95 if ready >= 1.0 else 0.4))
 	if ready < 1.0:
 		draw_wait(c, ic, r.size.x * 0.43, ready)
+	if life >= 0.0:
+		draw_life(c, ic, r.size.x * 0.47, life)
 	var tag := Rect2(ic.x - 20, r.end.y + 2, 40, 15)
 	_plate(tag, "", false)
 	if key is String:

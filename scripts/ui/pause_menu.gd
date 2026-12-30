@@ -80,6 +80,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(StoryHud.KIT + "icon_vine.png"):
 		_tex["icon_vine"] = load(StoryHud.KIT + "icon_vine.png")
 	_tex["icon_tornado"] = load(StoryHud.KIT + "icon_tornado.png")
+	_tex["icon_golem"] = load(StoryHud.KIT + "icon_golem.png")
 	_back = ColorRect.new()
 	_back.name = "Backdrop"
 	_back.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -225,6 +226,9 @@ func _lofi_rows() -> Array:
 		add.call("icon_vine", "Vines", "%d x %d" % [Vines.blows(), hit.call(1.0)], "They hurt everyone they reach and hold them for %s seconds. Big animals tear themselves free and go on bleeding. Ready again after %s seconds." % [secs(Vines.holds()), secs(lofi.vines_wait())])
 	if Tornado.known():
 		add.call("icon_tornado", "Tornado", "%d x %d" % [Tornado.blows(), hit.call(1.0)], "It picks everyone up and hurts them for %s seconds. A big animal it can't lift loses up to %d percent of its health to one of them. Ready again after %s seconds." % [secs(Tornado.lasts()), roundi(Tornado.tears(Growth.level) * 100.0), secs(lofi.tornado_wait())])
+	if Golem.known():
+		var him := Golem.one(get_tree())
+		add.call("icon_golem", "Hrungnir", ("%d of %d" % [him.hp, him.max_hp]) if him else str(Golem.health(lofi.max_hp)), "His health. Each of his blows takes %d, his slam %d. Send him away and he rests in the ground and heals. If he falls, you can call him again after %s seconds." % [hit.call(Golem.BLOW), hit.call(Golem.BLOW * float(Golem.MOVES["blow_4"]["worth"])), secs(lofi.golem_wait())])
 	if Lofi.flasks_full > 0:
 		add.call("icon_flask", "Flask", "%d of %d" % [lofi.flasks, Lofi.flasks_full], "One drink gives you %d health. A rest at a fire fills them." % roundi(lofi.max_hp * lofi.tuning.flask_heal))
 	if story:
@@ -394,6 +398,11 @@ static func controls_list() -> Array:
 		rows.insert((4 if how in ["pad", "touch"] else 3) - int(not Vines.known()), _row("icon_tornado", "Tornado", ["@tornado"] if how == "touch" else ["K:" + InputDevice.key_name("tornado")],
 			"Spin, and a tornado goes after your enemies. It picks them up and hurts them, and it runs after big animals it can't lift.",
 			{"button": "tornado"} if how == "touch" else {"text": InputDevice.key_name("tornado")}))
+	if Golem.known():
+		var how := InputDevice.scheme()
+		rows.insert((5 if how in ["pad", "touch"] else 4) - int(not Vines.known()) - int(not Tornado.known()), _row("icon_golem", "Hrungnir", ["@golem"] if how == "touch" else ["K:" + InputDevice.key_name("golem")],
+			"Plant your sword, and the stone golem climbs out of the ground. Your enemies go for him first. Press it again to send him away: he rests in the ground and heals.",
+			{"button": "golem"} if how == "touch" else {"text": InputDevice.key_name("golem")}))
 	if Lofi.flasks_full > 0:
 		var how := InputDevice.scheme()
 		rows.insert(rows.find_custom(func(r: Dictionary) -> bool: return r["name"] == "Attack") + 1, _row("icon_flask", "Flask", ["@flask"] if how == "touch" else ["K:" + InputDevice.key_name("flask")],

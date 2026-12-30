@@ -43,12 +43,12 @@ func _process(delta: float) -> void:
 	if not _line.visible:
 		return
 	SeeThrough.copy_drawing(_line, his)
-	_lay_on(view._body)
+	lay(_line, view._body, _amount)
 
 
-## How a place in the world lands on its drawing: a piece of a big sheet, perhaps mirrored.
-func _lay_on(body: Sprite2D) -> void:
-	var m := _line.material as ShaderMaterial
+## How a place in the world lands on the drawing that hides him (`body`): a piece of a big sheet, perhaps mirrored, perhaps leaning. The outline only shows where that one is solid.
+static func lay(line: Sprite2D, body: Sprite2D, clear: float) -> void:
+	var m := line.material as ShaderMaterial
 	var into := body.get_global_transform().affine_inverse()
 	var r := body.get_rect()
 	var part := body.region_rect
@@ -60,4 +60,4 @@ func _lay_on(body: Sprite2D) -> void:
 	m.set_shader_parameter("thing_x", Vector3(into.x.x * kx, into.y.x * kx, x0 + (into.origin.x - r.position.x) * kx))
 	m.set_shader_parameter("thing_y", Vector3(into.x.y * ky, into.y.y * ky, part.position.y / sheet.y + (into.origin.y - r.position.y) * ky))
 	m.set_shader_parameter("thing_part", Vector4(part.position.x / sheet.x, part.position.y / sheet.y, part.end.x / sheet.x, part.end.y / sheet.y))
-	m.set_shader_parameter("amount", _amount)
+	m.set_shader_parameter("amount", clear)

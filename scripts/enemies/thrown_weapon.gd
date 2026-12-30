@@ -121,11 +121,16 @@ func _physics_process(delta: float) -> void:
 	_up = clampf((high - _high) * PX / step, -0.9, 0.6)
 	_high = high
 	_draw_it()
-	if _whom and is_instance_valid(_whom) and int(_whom.get("state")) != Lofi.State.DEAD and not bool(_whom.get("invincible")) and _high < 1.45:
-		var to := YetiMob._floor(_whom.global_position - was)
+	var there: Array = Golem.side(get_tree()) if _whom else []       # whoever of the two is in its way
+	if _whom and is_instance_valid(_whom) and not there.has(_whom):
+		there.append(_whom)
+	for v: Node2D in there:
+		if int(v.get("state")) == Lofi.State.DEAD or bool(v.get("invincible")) or _high >= 1.45:
+			continue
+		var to := YetiMob._floor(v.global_position - was)
 		var along := to.dot(_way)
-		if along > TIP - 30.0 - step and along < TIP + step and absf(to.cross(_way)) < WIDE:
-			_whom.call("take_hit", _damage, was, YetiMob._screen(_way))
+		if along > TIP - 30.0 - step and along < TIP + step and absf(to.cross(_way)) < (WIDE if v is Lofi else WIDE * 1.5):
+			v.call("take_hit", _damage, was, YetiMob._screen(_way))
 			Sound.at("yeti_hit", self, 0.9, 1.35)
 			_flies = false
 			_stay(0.0, 0.25)

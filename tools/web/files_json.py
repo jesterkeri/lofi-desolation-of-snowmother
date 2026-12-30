@@ -10,7 +10,7 @@ if 'ROLL_LIVE := true' in open(os.path.join(GAME, 'scripts', 'player', 'sprite_v
 if os.path.exists(os.path.join(D, 'late_story.pck')): MUST.append('late_story.pck')          # the opening, for New Game
 LATER = ['late_wolves.pck', 'late_pass.pck', 'late_spar.pck', 'late_road.pck', 'late_ends.pck', 'late_yeti.pck', 'late_shield.pck', 'late_open.pck', 'late_mammoth.pck', 'late_band.pck', 'late_turns.pck']      # in the order he needs them (the wolves first: Survival can be chosen as soon as the menu is there)
 # only fetched when he comes near them (LateArt.want): whoever just plays survival never downloads the hunter of the yard or the boss
-ASKED = [n for n in ('late_vine.pck', 'late_yeti_shield.pck', 'late_yeti_dagger.pck', 'late_hunters.pck', 'late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck', 'late_arena.pck', 'late_elk.pck', 'late_fox.pck', 'late_raven.pck') if os.path.exists(os.path.join(D, n))]
+ASKED = [n for n in ('late_vine.pck', 'late_yeti_shield.pck', 'late_yeti_dagger.pck', 'late_hunters.pck', 'late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck', 'late_arena.pck', 'late_elk.pck', 'late_fox.pck', 'late_raven.pck', 'late_golem.pck') if os.path.exists(os.path.join(D, n))]
 LATER = [n for n in LATER if n not in ('late_spar.pck', 'late_shield.pck', 'late_mammoth.pck', 'late_band.pck')]
 
 
@@ -40,7 +40,12 @@ if os.path.exists(os.path.join(D, 'index.music.json')):
 # the sound effects: two files, and what is where in them (index.sound.js)
 sounds = None
 if os.path.exists(os.path.join(D, 'index.sound.json')):
-    where = json.load(open(os.path.join(D, 'index.sound.json'))); sounds = dict(list=[dict(name=f, file=f, **entry(f)) for f in where.pop('files')], map=where)
+    where = json.load(open(os.path.join(D, 'index.sound.json'))); more = where.pop('more', {}); sounds = dict(list=[dict(name=f, file=f, **entry(f)) for f in where.pop('files')], map=where)
+    # those that only some players need, each in a file of its own (index.sound.js also): Lofi's golem, once he is switched on
+    if 'static var live := true' not in open(os.path.join(GAME, 'scripts', 'player', 'golem.gd'), encoding='utf-8').read() and '--golem' not in sys.argv:
+        gone = more.pop('golem', None)
+        if gone and os.path.exists(os.path.join(D, gone['file'])): os.remove(os.path.join(D, gone['file']))
+    if more: sounds['more'] = {k: dict(name=v['file'], file=v['file'], takes=v['takes'], **entry(v['file'])) for k, v in more.items()}
 # the storyteller's lines (index.voice.json from art_sources/intro/ship.py): one file, and where each line is in it
 if sounds and os.path.exists(os.path.join(D, 'index.voice.json')):
     v = json.load(open(os.path.join(D, 'index.voice.json'))); sounds['voice'] = dict(name=v['file'], **v, **entry(v['file']))

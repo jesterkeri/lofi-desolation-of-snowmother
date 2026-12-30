@@ -14,7 +14,8 @@ window.LofiSound = (() => {
 	let level = 1;
 	let veiled = false;
 	let map = null; // index.sound.json
-	const bank = []; // the two decoded files: { buffer, tick }
+	const bank = []; // the two decoded files: { buffer, tick }, and after them those that only some players need (also)
+	const asked = {}; // which of those are on their way
 	const last = {}; // name -> { take, at }
 	const loops = {}; // name -> { gain, pan }
 	const heard = {}; // name -> how often (for the tests)
@@ -50,6 +51,18 @@ window.LofiSound = (() => {
 				speech = null;
 			});
 		return speech;
+	}
+
+	/** Sounds that only some players need (Lofi's golem): a file of its own, fetched once somebody asks for it. */
+	async function also(id) {
+		if (asked[id]) return;
+		asked[id] = true;
+		while (!map || bank.length < 2) await new Promise((ok) => setTimeout(ok, 300));
+		const f = window.LofiLoader?.sounds()?.more?.[id];
+		if (!f) return;
+		const buffer = await ctx.decodeAudioData(await (await window.LofiLoader.keep(f)).arrayBuffer());
+		bank.push({ buffer, tick: tickOf(buffer) - map.mark });
+		for (const [name, takes] of Object.entries(f.takes)) map.takes[name] = [bank.length - 1, ...takes];
 	}
 
 	/** Where the file's tick is (some browsers put a little silence in front of a decoded file). */
@@ -92,6 +105,9 @@ window.LofiSound = (() => {
 	}
 
 	return Object.freeze({
+		also: (id) => {
+			also(id).catch((err) => console.warn('sounds:', id, err));
+		},
 		/** through = 'menu': a sound of the menus themselves, not dulled while one is open. */
 		play(name, gain = 1, pan = 0, rate = 1, through = '') {
 			heard[name] = (heard[name] || 0) + 1;

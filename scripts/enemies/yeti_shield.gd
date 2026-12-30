@@ -120,7 +120,7 @@ func _begin_step(way: Vector2) -> void:
 
 
 func _flash_step(to: Vector2, delta: float) -> void:
-	var tune: PlayerTuning = (target as Lofi).tuning
+	var tune := _his_tuning()
 	_hop += delta
 	_face = _turned(to, delta * 1.6)
 	if _hop <= tune.flash_step_duration:

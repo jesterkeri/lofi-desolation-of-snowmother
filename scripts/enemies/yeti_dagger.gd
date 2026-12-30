@@ -129,7 +129,7 @@ func _begin_step(way: Vector2) -> void:
 
 
 func _flash_step(to: Vector2, delta: float) -> void:
-	var tune: PlayerTuning = (target as Lofi).tuning
+	var tune := _his_tuning()
 	_hop += delta
 	if _hop <= tune.flash_step_duration:
 		velocity = _screen(_hop_dir) * tune.flash_step_speed
@@ -221,6 +221,8 @@ func _blind_spot() -> Vector2:
 	var face := Vector2.RIGHT
 	if target is Lofi:
 		face = _floor(Vector2.from_angle(Lofi.SECTORS.find((target as Lofi).facing) * PI / 4.0)).normalized()
+	elif target is Golem:
+		face = (target as Golem).front()
 	var space := get_world_2d().direct_space_state
 	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, PI]:                    # straight behind him if there is room
 		var way := _screen(-face.rotated(turn)) * BEHIND

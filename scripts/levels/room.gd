@@ -46,8 +46,10 @@ var _cam_z := 1.0                             ## its zoom (smoothed)
 var _cam_off := Vector2(0, -60)               ## the camera's spot over his feet
 var guest := Vector2.INF                      ## a scene shows this spot instead of him (BossFight); INF = him
 var guest_pace := 3.0                         ## how quickly the camera goes there and back
+var drift := Vector2.ZERO                     ## px: it looks so far past him, towards what his golem does just now (Golem._lean_along)
 var _coming_home := 0.0
 var wide := 1.0                               ## how far back the camera sits against usual (under 1 = further: the mammoth is big)
+var company := 1.0                            ## ... and how far while Lofi's golem is with him (the further of the two counts)
 var _back := 1.0
 var _plans := {}                              ## each link's camera path, per window size
 var _boxes: Array[Rect2] = []                 ## where each link's path can have a say at all
@@ -145,7 +147,8 @@ func _update_camera(delta: float, snap: bool) -> void:
 	elif _coming_home > 0.0:                    # back to him: slowly at first, then as always
 		_coming_home = maxf(_coming_home - delta / 1.3, 0.0)
 		pace = lerpf(camera_follow, guest_pace, _coming_home)
-	_back = wide if snap else lerpf(_back, wide, 1.0 - exp(-1.6 * delta))
+	eye += drift
+	_back = minf(wide, company) if snap else lerpf(_back, minf(wide, company), 1.0 - exp(-1.6 * delta))
 	var want := _frame(at, eye, vp)             # (centre x, centre y, zoom)
 	var k := 1.0 if snap else 1.0 - exp(-pace * delta)
 	_cam_c = _cam_c.lerp(Vector2(want.x, want.y), k)

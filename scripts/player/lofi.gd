@@ -19,6 +19,7 @@ signal died
 signal drank
 signal poisoned                                  ## the assassin has got his poison into him
 signal out_of_breath                             ## he has sprinted until nothing was left
+signal turned_down(why: String)                  ## something can't be done here (Story says why)
 
 enum State { IDLE, RUN, ATTACK, FLASH_STEP, DEAD, ROLL, VINE, TORNADO }
 
@@ -427,6 +428,8 @@ func _physics_process(delta: float) -> void:
 	_roll_cooldown = maxf(_roll_cooldown - delta, 0.0)
 	_vine_wait = maxf(_vine_wait - delta, 0.0)
 	_tornado_wait = maxf(_tornado_wait - delta, 0.0)
+	_golem_wait = maxf(_golem_wait - delta, 0.0)
+	golem_life = minf(golem_life + Golem.RESTS * delta, 1.0)
 	_update_hurt_look(delta)
 	_recover(delta)
 	_drink(delta)
@@ -446,7 +449,7 @@ func _physics_process(delta: float) -> void:
 	var input := _stick_filter(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 	if input != Vector2.ZERO:
 		input = input.normalized()
-	if _menu_press and not ["attack", "attack_mouse", "move_mouse", "roll", "flash_step", "vine", "tornado", "flask", "sprint_toggle"].any(
+	if _menu_press and not ["attack", "attack_mouse", "move_mouse", "roll", "flash_step", "vine", "tornado", "golem", "flask", "sprint_toggle"].any(
 			func(a: String) -> bool: return InputMap.has_action(a) and Input.is_action_pressed(a)):
 		_menu_press = false
 	_aim_stick = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down") if InputMap.has_action("aim_left") else Vector2.ZERO
@@ -485,6 +488,8 @@ func _physics_process(delta: float) -> void:
 	var attack_pressed := (_pressed("attack") or mouse_attack) and _attacks_in
 	# the roll's button; until its drawings are in, the same press is a flash step, as it was before there was a roll
 	var dodge := _pressed("roll")
+	if _pressed("golem") and Golem.one(get_tree()) != null:
+		Golem.one(get_tree()).leave()            # (it costs him nothing: he can go on with whatever he is doing)
 	if state == State.VINE or state == State.TORNADO:
 		pass                                 # the sword is on its way into the ground, or he is whirling: _process_vines, _process_tornado say when he is free again
 	elif _pressed("tornado") and state != State.ROLL and state != State.FLASH_STEP and knows_tornado() and _tornado_wait <= 0.0:
@@ -492,6 +497,9 @@ func _physics_process(delta: float) -> void:
 			mouse_aim = true
 		_goal = Vector2.INF
 		_start_tornado(_at_foe(_attack_dir(input), true))
+	elif _pressed("golem") and state != State.ROLL and state != State.FLASH_STEP and can_call_golem():
+		_goal = Vector2.INF
+		_start_vines(_attack_dir(input), true)
 	elif _pressed("vine") and state != State.ROLL and state != State.FLASH_STEP and knows_vines() and _vine_wait <= 0.0:
 		if mouse_attack or _cursor_aims():
 			mouse_aim = true
@@ -1517,7 +1525,7 @@ func _recover(delta: float) -> void:
 		calm = 0.0
 		return
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.get("target") == self and (e as Node2D).global_position.distance_to(global_position) < 1600.0:
+		if Golem.hunts(e, self) and (e as Node2D).global_position.distance_to(global_position) < 1600.0:      # (whoever fights his golem is after him, too)
 			calm = 0.0
 			return
 	calm += delta
@@ -1821,8 +1829,9 @@ func vines_wait(at := Growth.level) -> float:
 	return minf(tuning.vine_cooldown, Growth.grows(tuning.vine_cooldown, Vines.WAIT_LEAST, at))
 
 
-## He leaps, turns the sword point down and plants it. Ends a swing, like the roll does.
-func _start_vines(dir: Vector2) -> void:
+## He leaps, turns the sword point down and plants it. Ends a swing, like the roll does. calls = this time it is the golem that comes out of the ground, not the vines.
+func _start_vines(dir: Vector2, calls := false) -> void:
+	_calls = calls
 	_end_move_visuals()
 	_after = ""
 	_cancel_move_tr()
@@ -1835,13 +1844,15 @@ func _start_vines(dir: Vector2) -> void:
 	_was_running = false
 	_vine_time = 0.0
 	_vine_out = false
-	_vine_wait = vines_wait()
+	if not calls:
+		_vine_wait = vines_wait()
 	_play("atk_vine")
 	_set_aim(dir if dir != Vector2.ZERO else aim, true)
 	(_view.get_node("Anim") as AnimationPlayer).speed_scale = 1.0
 	var a := deg_to_rad(_dir32 * 11.25)                # the way he is drawn, which can be a few degrees beside his aim
 	_slash = SLASH.cut(get_parent(), "atk_vine", global_position, Vector2(cos(a), sin(a) / ISO_Y), rig.scale.x < 0.0, _px_per_m())
-	Vines.ready_up(self)
+	if not calls:
+		Vines.ready_up(self)
 
 
 func _process_vines(delta: float, input: Vector2) -> void:
@@ -1869,8 +1880,11 @@ func _process_vines(delta: float, input: Vector2) -> void:
 		_attack_prints_stance(1.0)
 		Fx.dust(get_parent(), global_position + _ground_dir() * 60.0, Vector2.ZERO, 6, 1.3)
 		Sound.at("slam", self, 0.9)
-		Sound.at("break_wood", self, 0.7, 0.55)
-		Vines.burst(self)
+		if _calls:
+			Golem.rise(self)
+		else:
+			Sound.at("break_wood", self, 0.7, 0.55)
+			Vines.burst(self)
 		_shake(1.6)
 		_hitstop()
 	if _vine_time >= length or (_vine_time >= float(about.get("free", 1.4)) and input != Vector2.ZERO):
@@ -1879,6 +1893,68 @@ func _process_vines(delta: float, input: Vector2) -> void:
 		state = State.IDLE
 		_after = "guard" if _has_anim("atk_guard") and input == Vector2.ZERO else ""       # the sword stays on his shoulder for a while, as after a combo
 		_after_time = 0.0
+
+
+# --- The golem ------------------------------------------------------------------------------
+# He plants his sword as he does for the vines, and out of the ground comes somebody of stone (Golem). There is only ever one. The same button sends him away again: then he rests in the ground and
+# recovers there, and can be called back almost at once. After he has fallen it takes long until the next one.
+
+var _golem_wait := 0.0           ## seconds until he can call the next one ...
+var _golem_waits := 1.0          ## ... of so many
+var golem_life := 1.0            ## how much of his health the golem has when he is called (1 = all of it). It grows while he is away
+var golem_rests := false         ## he has only been sent away: he comes back quicker, and without a roar
+var _calls := false              ## the sword is on its way into the ground for him, not for the vines
+
+
+## Bought. In the story, in survival and in the hunt.
+func knows_golem() -> bool:
+	return Golem.known() and _has_anim("atk_vine")
+
+
+## 0 = he has just fallen, 1 = he can be called, or is there (the ring on its button). In the browser his drawings come some time after the start: until then the ring fills with them.
+func golem_ready() -> float:
+	return minf(1.0 - clampf(_golem_wait / maxf(_golem_waits, 0.01), 0.0, 1.0), 1.0 if Golem.blind else BeastView.share(Golem.WHO))
+
+
+## Is he there, or resting and not whole yet? (Then his health shows as a green ring round his button.)
+func golem_about() -> bool:
+	return golem_life < 1.0 or Golem.one(get_tree()) != null
+
+
+## How much of his health the golem has, there or resting.
+func golem_share() -> float:
+	var g := Golem.one(get_tree())
+	return float(g.hp) / maxi(g.max_hp, 1) if g else golem_life
+
+
+## Seconds from his fall to the next one at Lofi's level.
+func golem_wait(at := Growth.level) -> float:
+	return Growth.grows(Golem.WAIT[0], Golem.WAIT[1], at)
+
+
+func golem_fell() -> void:
+	_golem_waits = golem_wait()
+	_golem_wait = _golem_waits
+	golem_life = 1.0
+	golem_rests = false
+
+
+## He has gone into the ground because Lofi sent him away, with so much of his health.
+func golem_left(share: float) -> void:
+	_golem_waits = Golem.AWAY
+	_golem_wait = _golem_waits
+	golem_life = clampf(share, 0.0, 1.0)
+	golem_rests = true
+
+
+## Is it time for him, and is this the place? (In the village he hears why not.)
+func can_call_golem() -> bool:
+	if not knows_golem() or _golem_wait > 0.0 or not Golem.at_hand() or Golem.one(get_tree()) != null:
+		return false
+	if Golem.barred(get_tree(), global_position):
+		turned_down.emit("Hrungnir stays out of the village")
+		return false
+	return true
 
 
 # --- The tornado ----------------------------------------------------------------------------

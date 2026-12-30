@@ -67,6 +67,10 @@ static var from_wave := 1                         ## localhost/?wave=6: it begin
 
 func _ready() -> void:
 	Progress.bring_along()                                # his level and what he has bought in the story
+	Golem.way = _lead
+	tree_exited.connect(func() -> void:
+		if Golem.way.get_object() == self:
+			Golem.way = Callable())
 	if from_wave == 1:
 		news = RunNews.new("canyon")                      # (first of all: Sui should know the run by the time the first wolf comes)
 	LateArt.want("arena")                                 # before everything else the page still fetches: the canyon, and those who come first
@@ -564,27 +568,35 @@ func _show_the_way(delta: float) -> void:
 		return
 	_way_t = 0.25
 	_look_at_the_ground()
-	for who: Node2D in get_tree().get_nodes_in_group("enemies") + [lofi]:      # nobody stays outside, however he got there: from there he could never come in again
+	for who: Node2D in get_tree().get_nodes_in_group("enemies") + Golem.side(get_tree()):      # nobody stays outside, however he got there: from there he could never come in again
 		if _beyond(who.global_position + Ground.FEET):
 			who.global_position = Ground.nearest(_spots, who.global_position, APART)
-	var space := lofi.get_world_2d().direct_space_state
-	var far := {}
+	var steps := {}
 	for e: Node2D in get_tree().get_nodes_in_group("enemies"):
-		if Ground.clear_way(space, e.global_position, lofi.global_position):
-			e.set("detour", Vector2.INF)
-			continue
-		if far.is_empty():
-			far = Ground.steps_from(_spots, Ground.nearest(_spots, lofi.global_position, APART))
-		var at := Ground.nearest(_spots, e.global_position, APART)
-		for k in 5:                                    # a few steps on, as far as it can walk there in one line
-			var next := at
-			for n: Vector2 in _spots.get(at, []):
-				if int(far.get(n, 99999)) < int(far.get(next, 99999)):
-					next = n
-			if next == at or (k > 0 and not Ground.clear_way(space, e.global_position, next, 24.0, 4.0)):
-				break
-			at = next
-		e.set("detour", at)
+		_lead(e, Golem.whom(e, lofi), steps)
+
+
+## Its way to whoever it is after (Lofi or his golem), and the golem's way to whoever he goes for. steps: what has been worked out already this time, goal by goal.
+func _lead(e: Node2D, to: Node2D, steps := {}) -> void:
+	_look_at_the_ground()
+	var space := lofi.get_world_2d().direct_space_state
+	if Ground.clear_way(space, e.global_position, to.global_position):
+		e.set("detour", Vector2.INF)
+		return
+	var goal := Ground.nearest(_spots, to.global_position, APART)
+	if not steps.has(goal):
+		steps[goal] = Ground.steps_from(_spots, goal)
+	var far: Dictionary = steps[goal]
+	var at := Ground.nearest(_spots, e.global_position, APART)
+	for k in 5:                                        # a few steps on, as far as it can walk there in one line
+		var next := at
+		for n: Vector2 in _spots.get(at, []):
+			if int(far.get(n, 99999)) < int(far.get(next, 99999)):
+				next = n
+		if next == at or (k > 0 and not Ground.clear_way(space, e.global_position, next, 24.0, 4.0)):
+			break
+		at = next
+	e.set("detour", at)
 
 
 ## Beyond the rocks? (Asked twice, a hair apart: on a few lines through the corners the engine's answer is wrong.)

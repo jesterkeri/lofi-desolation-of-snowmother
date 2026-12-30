@@ -1389,6 +1389,17 @@ try {
 				await wait(150);
 			}
 			console.log(`${id}: ${was}% of its files were here, all of them after ${((files - t) / 1000).toFixed(1)} s, it began after ${((Date.now() - t) / 1000).toFixed(1)} s (music: ${await song()})`);
+			if (opt('golem', '') && ['canyon', 'hunt', 'map'].includes(id)) { // --golem=60: he calls his golem, as soon as he can within so many seconds
+				const t1 = Date.now();
+				let there = false;
+				while (!there && Date.now() - t1 < Number(opt('golem', '')) * 1000) {
+					if (PHONE) await press(W - (264 * H) / 720, H - (474 * H) / 720);
+					else await key('g', 'KeyG', 71);
+					await wait(500);
+					there = (await js('JSON.parse(LofiSound.state()).heard.golem_rise || 0')) > 0;
+				}
+				console.log(there ? `  his golem comes ${((Date.now() - t1) / 1000).toFixed(1)} s after the first press` : "  HIS GOLEM DIDN'T COME");
+			}
 			for (let i = 1; i <= Number(opt('looks', 3)); i += 1) {
 				await wait(Number(opt('every', 2500)));
 				await picture(`${id}_${i}`);
@@ -1785,6 +1796,72 @@ try {
 		}
 		await spins;
 		await frames('afterwards', 3);
+	}
+	if (what === 'golem') {
+		// Lofi calls his golem among the wolves in the forest: does he come, are his drawings and his sounds here, how long does a frame take? (--url of a build with him in it)
+		await start(`${URL_}?${opt('wave', '') ? `wave=${opt('wave', '')}` : `at=${opt('at', '6900,1150')}`}&hour=${opt('hour', '12')}&level=${opt('level', '8')}&own=vine,tornado,golem${opt('great', '') ? `&great=${opt('great', '')}` : ''}`);
+		await wait(2500);
+		await frames('before he comes', 3);
+		const t0 = Date.now();
+		const own = [W - (264 * H) / 720, H - (474 * H) / 720];          // (his button on a phone, and the middle of the left thumb's: touch_layout.gd)
+		const thumb = [(190 * H) / 720, H - (175 * H) / 720];
+		for (let i = 0; i < Number(opt('calls', 30)); i += 1) {      // (his drawings are a big file of their own, and unpacked page by page)
+			if (PHONE) await press(...own);
+			else await key('g', 'KeyG', 71);
+			await wait(700);
+			if ((await js('JSON.parse(LofiSound.state()).heard.golem_rise || 0')) > 0) break;
+		}
+		const there = (await js('JSON.parse(LofiSound.state()).heard.golem_rise || 0')) > 0;
+		console.log(there ? `he comes ${((Date.now() - t0) / 1000).toFixed(1)} s after the first press` : `HE DIDN'T COME in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+		if (opt('way', '')) {                                            // --way=wd:2500,d:1500 : Lofi walks there with him, to where the next enemies are
+			const K = { w: ['w', 'KeyW', 87], a: ['a', 'KeyA', 65], s: ['s', 'KeyS', 83], d: ['d', 'KeyD', 68] };
+			for (const leg of opt('way', '').split(',')) {
+				const names = [...leg.split(':')[0]];
+				if (PHONE) {
+					const to = names.reduce((a, n) => [a[0] + { a: -1, d: 1 }[n] * 60 || a[0], a[1] + { w: -1, s: 1 }[n] * 60 || a[1]], thumb);
+					await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: thumb[0], y: thumb[1], id: 0 }] });
+					for (let k = 1; k <= 4; k += 1) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: thumb[0] + ((to[0] - thumb[0]) * k) / 4, y: thumb[1] + ((to[1] - thumb[1]) * k) / 4, id: 0 }] });
+					await wait(Number(leg.split(':')[1]));
+					await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+					continue;
+				}
+				for (const n of names) await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: K[n][0], code: K[n][1], windowsVirtualKeyCode: K[n][2] });
+				await wait(Number(leg.split(':')[1]));
+				for (const n of names) await send('Input.dispatchKeyEvent', { type: 'keyUp', key: K[n][0], code: K[n][1], windowsVirtualKeyCode: K[n][2] });
+			}
+		}
+		if (opt('tell', '')) console.log(await js("JSON.stringify(performance.getEntriesByType('resource').filter((r) => /golem|late_/.test(r.name)).map((r) => [r.name.split('/').pop(), Math.round(r.startTime), Math.round(r.duration), r.transferSize]))"));
+		const fight = frames('while he fights', 9);
+		for (let i = 1; i <= (opt('great', '') ? 9 : 5); i += 1) {      // (--great=3: his great attacks, a picture every 0.9 seconds)
+			await wait(opt('great', '') ? 900 : 1700);
+			await picture(String(i));
+		}
+		await fight;
+		if (opt('away', '')) {                                           // --away=1: he is sent away with the same button, rests, and is called back; then the menu that says so
+			const button = async () => (PHONE ? press(...own) : key('g', 'KeyG', 71));
+			await button();
+			await wait(3600);
+			await picture('away');
+			await wait(1500);
+			await button();
+			await wait(3200);
+			await picture('back');
+			if (!PHONE) {
+				await key('Escape', 'Escape', 27);
+				await wait(900);
+				await picture('menu');
+				for (const page of ['map', 'lofi', 'controls']) {        // (E: the next page; down to his row)
+					await key('e', 'KeyE', 69);
+					await wait(700);
+					if (page === 'map') continue;
+					for (let i = 0; i < Number(opt(`down_${page}`, page === 'lofi' ? 10 : 7)); i += 1) await key('ArrowDown', 'ArrowDown', 40);
+					await wait(300);
+					await picture(page);
+				}
+			}
+		}
+		const s = JSON.parse(await js('LofiSound.state()'));
+		console.log(`sound files: ${s.loaded}; his sounds asked for: ${Object.entries(s.heard).filter(([k]) => k.startsWith('golem')).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
 	}
 	if (what === 'fight') {
 		await start(`${URL_}?at=6900,1150`);

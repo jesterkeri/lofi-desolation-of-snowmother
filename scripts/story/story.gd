@@ -42,6 +42,9 @@ func _begin() -> void:
 	lofi.drank.connect(func() -> void:
 		if lofi.flasks <= 0 and lofi._pour <= 0.0 and room.hud:      # (he has pressed, and there was nothing left)
 			room.hud.pickup("Your flasks are empty. Rest at a fire"))
+	lofi.turned_down.connect(func(why: String) -> void:
+		if room.hud:
+			room.hud.pickup(why))
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	if hunting:
 		for what in ["boss", "trade", "encounters", "people"]:
@@ -204,6 +207,10 @@ func grow() -> void:
 	if full:
 		lofi.hp = lofi.max_hp
 	lofi.health_changed.emit(lofi.hp, lofi.max_hp)
+	var golem := Golem.one(get_tree())
+	if golem:                                             # he grows with him, and keeps his wounds
+		golem.hp += Golem.health(lofi.max_hp) - golem.max_hp
+		golem.max_hp = Golem.health(lofi.max_hp)
 
 
 var _look_t := 0.0
@@ -362,6 +369,7 @@ func _travel(stand: Vector2, toward: Vector2, title: String, there := Callable()
 	lofi.velocity = Vector2.ZERO
 	lofi.global_position = stand
 	lofi.face_toward(toward - stand)
+	Golem.with_him(lofi)
 	Progress.here = _world_now()
 	Progress.here.merge({"at": [stand.x, stand.y], "hp": lofi.hp})
 	Progress.save()
@@ -420,6 +428,7 @@ func rest(fire: SaveFire) -> void:
 	grow()
 	lofi.heal(lofi.max_hp)
 	lofi.fill_flasks()
+	Golem.with_him(lofi, true)
 	Progress.here = {"hour": snappedf(DayNight.hour, 0.1)}
 	Progress.save()
 	await get_tree().create_timer(0.9).timeout
@@ -435,7 +444,7 @@ func rest(fire: SaveFire) -> void:
 ## Is someone after him right now? Then a fire is no way out of the fight.
 func hunted() -> bool:
 	return boss != null and boss.fighting or encounters.any(func(e: Encounter) -> bool: return e.awake and e.living.any(func(w: Variant) -> bool:
-		return is_instance_valid(w) and w.get("target") == lofi and w.global_position.distance_to(lofi.global_position) < 1500.0))
+		return is_instance_valid(w) and Golem.hunts(w, lofi) and w.global_position.distance_to(lofi.global_position) < 1500.0))
 
 
 ## May the game be saved as it is? Not in the middle of a hunt, or that would be the way out of every fight.
@@ -651,6 +660,7 @@ func _wake(dark: CanvasLayer, wait: float) -> void:
 		at = boss.gate.back
 	lofi.revive(at)
 	lofi.fill_flasks()
+	Golem.with_him(lofi, true)
 	if boss and boss.gate:
 		boss.gate.gone()
 	Progress.here = _world_now()

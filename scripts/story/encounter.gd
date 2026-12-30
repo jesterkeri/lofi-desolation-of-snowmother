@@ -264,7 +264,7 @@ func _physics_process(delta: float) -> void:
 	var near := INF
 	var health := 0
 	for e in living:
-		near = minf(near, e.global_position.distance_to(_lofi.global_position))
+		near = minf(near, e.global_position.distance_to(Golem.whom(e, _lofi).global_position))      # (who has his golem before him hasn't lost him)
 		health += _life(e)
 	_sore = DEFENDS if health < _health else maxf(_sore - delta, 0.0)
 	_health = health
@@ -288,7 +288,7 @@ func _physics_process(delta: float) -> void:
 		_calm_t = 0.0
 		_hunt(_lofi)
 	if look:                                              # round the rocks, not against them
-		Ways.show(living, _lofi)
+		Ways.after(living, _lofi)
 
 
 ## Are more after him than he can fight? Then the ones who have come the longest way stay behind, and only come again when there is room.

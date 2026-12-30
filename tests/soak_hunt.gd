@@ -1,6 +1,6 @@
 extends SceneTree
 ## A robot is hunted (scripts/modes/hunt.gd): how long does it hold out, who beats it, does anybody get stuck, does anything break?
-##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--wave=15] [--vines] [--tornado] [--tell] [--real=80] [--news=<file>] (--news, --real: soak_waves.gd)
+##   Godot --headless --fixed-fps 60 --path. --script res://tests/soak_hunt.gd -- --seed=1 [--level=5] [--skill=0.7] [--most=600] [--wave=15] [--vines] [--tornado] [--golem] [--tell] [--real=80] [--news=<file>] (--news, --real: soak_waves.gd)
 ## It runs from fire to fire, fights whoever is close, rolls out of the way of the blows it sees coming (skill = how often), and drinks when it is hurt.
 
 class Me extends Node2D:
@@ -38,6 +38,7 @@ func _run() -> void:
 		Progress.owned["vine"] = true
 	if "--tornado" in OS.get_cmdline_user_args():
 		Progress.owned["tornado"] = true
+	load("res://tests/robot.gd").has_golem()
 	Progress.save()
 	Hunt.from_wave = int(_arg("wave", "1"))
 	hunt = Hunt.new()
@@ -63,6 +64,7 @@ func _run() -> void:
 	var end := Time.get_ticks_msec() + int(_arg("real", "100000")) * 1000
 	while lofi.state != Lofi.State.DEAD and hunt.t < most and Time.get_ticks_msec() < end:
 		_play(ways)
+		_hands.watch_golem()
 		var b := Time.get_ticks_usec()
 		await physics_frame
 		worst = maxi(worst, Time.get_ticks_usec() - b)
@@ -91,6 +93,8 @@ func _run() -> void:
 						stuck.append([(e as Node2D).global_position.round(), named(e)])
 	if _arg("news", "") != "":
 		SuiLink.pretend().write_down(_arg("news", ""))
+	if not _hands.golems.is_empty():
+		print(_hands.about_golems())
 	print("%s after %s | level %d, wave %d | %d beaten | flasks left %d | health taken by %s | stood still for 8 s: %s | longest step %d ms" % ["FELL" if lofi.state == Lofi.State.DEAD else "HELD OUT", Hunt.clock(hunt.t), Growth.level, hunt.foe(), hunt.kills, lofi.flasks, taken, stuck, worst / 1000])
 	for a in MOVES + ["attack", "roll", "flask", "vine", "tornado"]:
 		if Input.is_action_pressed(a):
@@ -117,7 +121,7 @@ func _notice(e: Node, what: String) -> bool:
 
 
 func _play(ways: Array) -> void:
-	for a in ["attack", "roll", "flask", "vine", "tornado"]:
+	for a in ["attack", "roll", "flask", "vine", "tornado", "golem"]:
 		if Input.is_action_pressed(a) and Engine.get_physics_frames() - int(_hands._tapped.get(a, -99)) >= 3:
 			Input.action_release(a)
 	if lofi.state in [Lofi.State.ROLL, Lofi.State.FLASH_STEP]:
@@ -135,6 +139,8 @@ func _play(ways: Array) -> void:
 			return
 	if lofi.flasks > 0 and lofi.hp < lofi.max_hp * 0.42 and (near > 380.0 or lofi.hp < lofi.max_hp * 0.22):
 		_tap("flask")
+	if near < 900.0 and _hands.calls():
+		return
 	var giants := foes.filter(func(e: Node2D) -> bool: return e is Mammoth and e.global_position.distance_to(here) < 1100.0)
 	if not giants.is_empty():                                     # the one that strikes comes first, unless somebody small is at his heels
 		giants.sort_custom(func(a: Mammoth, _b: Mammoth) -> bool: return a.state in [Mammoth.S.TUSK, Mammoth.S.BRACE, Mammoth.S.CHARGE, Mammoth.S.TOSS, Mammoth.S.STOMP])

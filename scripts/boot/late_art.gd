@@ -34,6 +34,7 @@ const PACKS := {                              ## name -> a file that shows it is
 	"elk": "res://art/characters/giant_elk/giant_elk_0.png",                        ## the animals of the open land (world/wildlife.gd): each comes when Astra has drawn it
 	"fox": "res://art/characters/arctic_fox/arctic_fox_0.png",
 	"raven": "res://art/characters/raven/raven_0.png",
+	"golem": "res://art/characters/stone_golem/stone_golem_0.png",                ## the golem Lofi calls, once he has bought him
 }
 const FILE := "/late/late_%s.pck"
 const LOOK_EVERY := 0.25                      ## seconds between two looks for new files

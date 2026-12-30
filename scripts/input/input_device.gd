@@ -74,6 +74,8 @@ static func key_name(action: String) -> String:
 			return "LB" if s == "pad" else "R"
 		"tornado":
 			return "LT" if s == "pad" else "T"
+		"golem":
+			return "R3" if s == "pad" else "G"
 		"flask":
 			return "RT" if s == "pad" else "F"
 		"sprint":

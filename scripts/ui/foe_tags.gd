@@ -19,6 +19,7 @@ const EMPTY := Color(0.30, 0.13, 0.11)         ## the kit's health bar, empty an
 const FULL := Color(0.93, 0.38, 0.27)
 const PALE := Color(1.0, 0.86, 0.74)
 const SHIELD := Color(0.72, 0.76, 0.83)
+const HIS := Color(0.36, 0.86, 0.56)            ## the green of Lofi's blade, for his golem
 const GOLD := TitleScreen.GOLD                 ## what the menus show with it is chosen, too
 
 var lofi: Lofi
@@ -70,7 +71,7 @@ func tag(e: Node2D) -> Dictionary:
 
 ## Is it after him, or in a bout with him? The mammoth has the big bar at the top of the screen, except in the hunt, where there may be several.
 func fights(e: Node2D) -> bool:
-	return is_instance_valid(lofi) and lofi.state != Lofi.State.DEAD and not (e is Mammoth and (e as Mammoth).land == null) and is_same(e.get("target"), lofi)
+	return is_instance_valid(lofi) and lofi.state != Lofi.State.DEAD and not (e is Mammoth and (e as Mammoth).land == null) and Golem.hunts(e, lofi)
 
 
 ## How high over its feet the number stands (px).
@@ -105,11 +106,12 @@ func _process(delta: float) -> void:
 		still[id] = k
 	_know = still
 	_canvas.visible = not (DialogueBox.active or MammothScene.playing or TitleScreen.is_open(get_tree()) or PictureStory.is_open(get_tree()))
-	if _canvas.visible and not (_know.is_empty() and _shown == 0):
+	if _canvas.visible and not (_know.is_empty() and _shown == 0 and Golem.one(get_tree()) == null):
 		_canvas.queue_redraw()
 
 
 var _shown := 0
+var _golem_lag := 1.0
 
 func _paint() -> void:
 	_shown = 0
@@ -158,6 +160,24 @@ func _paint() -> void:
 		if float(k["meant"]) > 0.0:
 			var wide := lerpf(tw, maxf(tw, w), float(k["bar"]))
 			_corners(Rect2(p.x - wide * 0.5, at.y - fs * 0.68, wide, low - at.y + fs * 0.68), smoothstep(0.0, 1.0, float(k["meant"])), size, a)
+	_his_golem(view, size)
+
+
+## What is left of Lofi's golem: the same bar, in his green. No number, he is as strong as Lofi.
+func _his_golem(view: Transform2D, size: float) -> void:
+	var g := Golem.one(get_tree())
+	if g == null or not g.up():
+		_golem_lag = 1.0
+		return
+	var left := float(g.hp) / maxi(g.max_hp, 1)
+	_golem_lag = maxf(_golem_lag - LAG * get_process_delta_time(), left)
+	var p := view * (g.global_position - Vector2(0, Golem.TALL * PX * 0.9 + 14.0))
+	var s := _canvas.size
+	if p.x < -80.0 or p.x > s.x + 80.0 or (view * g.global_position).y < 0.0 or p.y > s.y:
+		return
+	_shown += 1
+	var w := WIDE * 1.35 * size
+	_bar(Rect2(p.x - w * 0.5, maxf(p.y, 40.0), w, HIGH * size), left, _golem_lag, HIS, Color(0.07, 0.20, 0.14), 1.0)
 
 
 ## Four thin gold corners round it, with an ink edge as everything here. there: 0..1, they come in from a little further out.

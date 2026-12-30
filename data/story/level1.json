@@ -616,6 +616,12 @@
     "name": "Tornado",
     "price": 750,
     "text": "Spin, and a tornado goes after your enemies and breaks the ice in its way. It picks them up and hurts them while they spin, and it runs after big animals it can't lift."
+   },
+   {
+    "id": "golem",
+    "name": "Hrungnir, the stone golem",
+    "price": 1800,
+    "text": "Plant your sword, and Hrungnir climbs out of the ground. He fights beside you, and your enemies go for him first. Send him away, and he rests and heals. If he falls, it takes a while before you can call him again."
    }
   ]
  }

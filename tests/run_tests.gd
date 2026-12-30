@@ -5745,7 +5745,7 @@ func _test_judge() -> void:
 		if story.boss.fighting:
 			break
 	_check(known["first"] and not known["whole"] and few < 90 and unpacked.call() <= few + 14, "with a few of its pictures the scene can play (%d of %d, %d when it was over)" % [few, known["pages"].size() + known["shadow_pages"].size(), unpacked.call()])
-	_check(story.boss.fighting and story.boss._tips != null and story.boss._tips._on and SurvivalTips.rows().size() == 6, "then it is his, and he is told the buttons, those of the lent abilities too")
+	_check(story.boss.fighting and story.boss._tips != null and story.boss._tips._on and SurvivalTips.rows().size() == 7, "then it is his, and he is told the buttons, those of the lent abilities too")
 	lofi._invuln = 0.0
 	lofi.invincible = false
 	lofi.hp = 1
@@ -6067,6 +6067,8 @@ func _test_sounds() -> void:
 				for m in code.search_all(FileAccess.get_file_as_string("res://scripts/%s/%s" % [dir, f])):
 					for n in names.search_all(m.get_string(1)):
 						asked[n.get_string(1)] = true
+	for m: Dictionary in (map.get("more", {}) as Dictionary).values():      # (Lofi's golem has a file of his own)
+		map["takes"].merge(m["takes"])
 	for n: String in asked:
 		if not map["takes"].has(n) and not map["loops"].has(n) and not n in ["small", "wolf", "straw", "slam", "hp", "kind", "title", "sounds"]:
 			unknown[n] = true
