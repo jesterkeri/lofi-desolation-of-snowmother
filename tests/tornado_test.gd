@@ -652,6 +652,7 @@ func _test_tornado_fair_ice() -> void:
 		if not is_instance_valid(it) or it.over:
 			break
 		it.global_position = lofi.global_position + Vector2(250, 30)
+		broke = maxi(broke, lake.gone.size())
 		var on: int = lake._piece(lofi.global_position)
 		if lofi.resting or on < 0:
 			continue
@@ -659,7 +660,6 @@ func _test_tornado_fair_ice() -> void:
 			last = on
 			stood[on] = 0
 		stood[on] += 1
-		broke = lake.gone.size()
 		if lake.gone.has(on) and stood[on] < 55:
 			too_soon.append([on, stood[on]])
 	_release_all()

@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_judge, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_canyon_things, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_answers, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_judge, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_canyon_things, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -587,18 +587,135 @@ func _test_move_transitions() -> void:
 	Input.action_release("move_right")
 	Input.action_press("move_left")
 	await _frames(3)
-	_check(lofi._anim_name == "run_turn", "reversing plays the turn (got %s)" % lofi._anim_name)
-	await _frames(50)
 	Input.action_release("move_left")
-	_check(lofi.velocity.x < -100.0, "and he runs off the other way")
+	await _press_for("attack", 2)
+	_check(lofi.aim.x < -0.9, "a blow in the middle of turning round goes the new way")
+
+
+## He does what the thumb says, at once, and a blow goes where it is meant. (The first review from outside, 30 Dec: he answers the stick too late, and now and then
+## a blow goes the other way. tests/probe_controls.gd prints all the numbers.)
+func _test_answers() -> void:
+	print("He does what the thumb says")
+	var lofi := await _setup()
+	if lofi._moves != Lofi.COMBO_2:
+		return
 	Input.action_press("move_right")
 	await _frames(40)
 	Input.action_release("move_right")
+	var x0 := lofi.position.x
+	var far := x0
 	Input.action_press("move_left")
-	await _frames(3)
+	for i in 7:
+		await _frames(1)
+		far = maxf(far, lofi.position.x)
+	_check(lofi.position.x < x0 - 10.0 and far < x0 + 8.0 and lofi.aim.x < -0.9, "turning round at a run: back within an eighth of a second (%.0f px), and hardly on the old way first (%.0f px)" % [lofi.position.x - x0, far - x0])
 	Input.action_release("move_left")
+	# out of a blow: as soon as the blade has come through
+	for k in 5:
+		lofi = await _setup()
+		lofi._combo_next = k
+		lofi._combo_grace = 1.0
+		await _press_for("attack", 1)
+		var last := float(lofi._moves[k]["hits"][-1][1]) + 1.0
+		for i in 90:
+			if lofi._attack_time * 30.0 >= last and lofi._slam_hidden <= 0.0:
+				break
+			await _frames(1)
+		Input.action_press("move_left")
+		var n := 0
+		while lofi.velocity.x > -200.0 and n < 40:
+			await _frames(1)
+			n += 1
+		_check(n <= (12 if k == 4 else 6), "blow %d: he runs off %d ms after the blade has come through" % [k + 1, roundi(n * 1000.0 / 60.0)])
+		Input.action_release("move_left")
+	# but nobody strikes faster by it
+	var when := []
+	for early: bool in [false, true]:
+		lofi = await _setup()
+		var began := []
+		lofi.attacked.connect(func() -> void: began.append(Engine.get_physics_frames()))
+		await _press_for("attack", 2)
+		await _frames(2)
+		if early:
+			for i in 60:
+				if lofi._attack_time * 30.0 >= 9.0:
+					break
+				await _frames(1)
+			Input.action_press("move_right")
+			for i in 30:
+				if lofi.state != Lofi.State.ATTACK:
+					break
+				await _frames(1)
+			Input.action_release("move_right")
+		await _press_for("attack", 2)
+		for i in 60:
+			if began.size() > 1:
+				break
+			await _frames(1)
+		when.append(began[1] - began[0] if began.size() > 1 else 999)
+	_check(when[1] >= when[0] - 1 and when[1] <= when[0] + 3, "running out of a blow brings the next one no sooner (%d and %d frames from one to the next)" % when)
+	# a flick of the thumb during a blow: the next one goes there, although the stick has long been let go
+	lofi = await _setup()
 	await _press_for("attack", 2)
-	_check(lofi.aim.x < 0.0, "attacking mid-turn faces the way he was turning")
+	await _frames(4)
+	Input.action_press("move_left")
+	await _press_for("attack", 2)
+	await _frames(2)
+	Input.action_release("move_left")
+	for i in 60:
+		if lofi.combo_index == 1:
+			break
+		await _frames(1)
+	_check(lofi.combo_index == 1 and lofi.aim.x < -0.9, "a flick during a blow: the next one goes there")
+	lofi = await _setup()
+	Input.action_press("move_up")
+	await _frames(3)
+	Input.action_release("move_up")
+	await _frames(5)
+	await _press_for("attack", 2)
+	_check(lofi.state == Lofi.State.ATTACK and lofi.aim.y < -0.9, "and a flick just before the first one counts too")
+	# a phone's thumbs
+	var tc := TouchControls.new()
+	root.add_child(tc)
+	await process_frame
+	tc.mobile = true
+	tc._set_shown(true)
+	TouchLayout.reset()
+	var s := tc._screen()
+	var b: Array = tc.buttons()["attack"]
+	var astray := 0
+	for ring: float in [0.0, 30.0, 50.0, 70.0]:
+		for k in 8:
+			lofi = await _setup()
+			tc._finger_down(1, Vector2(200, s.y - 200))
+			tc._finger_move(1, Vector2(260, s.y - 200))
+			await _frames(4)
+			tc._finger_down(2, (b[0] as Vector2) + Vector2.from_angle(k * TAU / 8.0) * ring)
+			await _frames(2)
+			astray += int(lofi.state != Lofi.State.ATTACK or lofi.aim.x < 0.95)
+			tc._finger_up(2)
+			tc._finger_up(1)
+	_check(astray == 0, "wherever on the attack button a thumb lands, the blow goes where the stick points (%d of 32 went astray)" % astray)
+	lofi = await _setup()
+	tc._finger_down(2, (b[0] as Vector2) + Vector2(-40, 30))
+	tc._finger_move(2, (b[0] as Vector2) + Vector2(-40, -30))
+	_check(tc.stick("attack").y < -0.5 and absf(tc.stick("attack").x) < 0.01, "a slide from there still aims, the way the thumb has slid")
+	tc._finger_up(2)
+	tc._finger_down(2, (b[0] as Vector2) + Vector2(0.0, 74.0 * 1.45))
+	_check(tc._touches.has(2) and tc._touches[2]["kind"] == "attack", "and a thumb just beside the button means it")
+	tc._finger_up(2)
+	tc._finger_down(1, Vector2(30, s.y - 25))
+	_check(tc.stick("move") == Vector2.ZERO and not Input.is_action_pressed("move_left") and not Input.is_action_pressed("move_down"), "a thumb that lands in the corner of the screen pushes nowhere yet")
+	tc._finger_move(1, Vector2(44, s.y - 25))
+	_check(Input.get_vector("move_left", "move_right", "move_up", "move_down").x > 0.99, "and 14 px are enough to send him off at full pace")
+	tc._finger_move(1, Vector2(300, s.y - 25))
+	tc._finger_move(1, Vector2(300 - 74, s.y - 25))
+	_check(Input.get_vector("move_left", "move_right", "move_up", "move_down").x < -0.99, "from the far end of the stick back over its middle is a short way (74 px)")
+	tc._finger_up(1)
+	tc._release_everything()
+	tc.queue_free()
+	TouchControls.active = false
+	await _frames(3)                               # (or the last tap would be the next test's)
 
 
 func _test_sheet_matches_anim() -> void:

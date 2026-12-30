@@ -20,8 +20,11 @@ const ICE := Color("7fe3f0")            ## ice cyan (aiming)
 
 @export var stick_radius := 92.0        ## how far the knob travels from the stick's centre (px on the 720-high screen)
 @export var knob_radius := 38.0
-@export var dead := 0.18                ## share of the stick's travel that does nothing
-@export var attack_aim_start := 30.0    ## px a finger must slide off the Attack button before it aims
+@export var follow := 0.62              ## the thumb is at the stick's edge after this share of its radius, and from there the stick comes along: so turning round is a short way too
+@export var dead := 0.2                 ## share of that way that does nothing (11 px on the 720-high screen; until 30 Dec it was 31) ...
+@export var dead_keep := 0.1            ## ... and less than this lets go of the stick again
+@export var dead_aim := 0.3             ## the same for the aim stick, which nobody should push by accident
+@export var attack_aim_start := 40.0    ## px a finger must slide from where it came down on the Attack button before it aims
 
 const SHOW_ON_MOBILE := true            ## false hides the buttons everywhere
 
@@ -186,10 +189,16 @@ func _finger_down(index: int, pos: Vector2) -> void:
 	var kind := ""
 	var origin := pos
 	var b := buttons()
-	for k in b:
-		if pos.distance_to(b[k][0]) <= float(b[k][1]) * 1.2:
+	var least := 1.2
+	for k in b:                                  # the button it is nearest to, by their sizes
+		var off := pos.distance_to(b[k][0]) / float(b[k][1])
+		if off <= least:
+			least = off
 			kind = k
 			origin = b[k][0]
+	if kind == "" and pos.distance_to(b["attack"][0]) <= float(b["attack"][1]) * 1.55:
+		kind = "attack"                          # just beside it, on nothing else: in a fight nobody looks at their thumb
+		origin = b["attack"][0]
 	if kind == "pause":
 		PauseMenu.open(get_tree())
 		return
@@ -200,12 +209,11 @@ func _finger_down(index: int, pos: Vector2) -> void:
 		var s := _screen()
 		var stick_side := pos.x < s.x * 0.45 if TouchLayout.stick_on_left(s) else pos.x > s.x * 0.55
 		kind = "move" if stick_side else "aim"
-		var m := _stick_r(kind) + 16.0           # keep the whole stick on screen
-		origin = Vector2(clampf(pos.x, m, s.x - m), clampf(pos.y, m, s.y - m))
+		origin = pos                             # its middle is under the thumb, also right at the edge of the screen: landing there is no push (until 30 Dec it was one)
 	for f in _touches.values():
 		if f["kind"] == kind:
 			return                               # that control already has a finger on it
-	_touches[index] = {"kind": kind, "origin": origin, "pos": pos}
+	_touches[index] = {"kind": kind, "origin": origin, "pos": pos, "from": pos}
 	if PRESS.has(kind):
 		Input.action_press(PRESS[kind])
 	_apply()
@@ -216,7 +224,7 @@ func _finger_move(index: int, pos: Vector2) -> void:
 	f["pos"] = pos
 	if f["kind"] == "move" or f["kind"] == "aim":
 		var off: Vector2 = pos - f["origin"]
-		var r := _stick_r(f["kind"])
+		var r := _stick_r(f["kind"]) * follow
 		if off.length() > r:
 			f["origin"] = pos - off.normalized() * r   # the stick follows a thumb that runs past its edge
 	_apply()
@@ -244,17 +252,19 @@ func _release_everything() -> void:
 func stick(kind: String) -> Vector2:
 	for f in _touches.values():
 		if f["kind"] == kind:
-			var off: Vector2 = f["pos"] - f["origin"]
-			if kind == "attack" and off.length() < attack_aim_start:
-				return Vector2.ZERO               # a tap on Attack swings where he faces; only a slide aims
-			var v := off / _stick_r(kind)
-			v = v.limit_length(1.0)
-			return v if v.length() >= dead else Vector2.ZERO
+			if kind == "attack":
+				# a tap swings where he is pushed, wherever on the button it lands; only a slide aims. (Until 30 Dec it was measured from the button's middle: a tap on its
+				# left half sent the blow to the left. The first review from outside found it.)
+				var slid: Vector2 = f["pos"] - f["from"]
+				return (slid / _stick_r(kind)).limit_length(1.0) if slid.length() >= attack_aim_start else Vector2.ZERO
+			var v := ((f["pos"] - f["origin"]) as Vector2 / (_stick_r(kind) * follow)).limit_length(1.0)
+			var least := dead_aim if kind == "aim" else (dead_keep if _move_on else dead)
+			return v if v.length() >= least else Vector2.ZERO
 	return Vector2.ZERO
 
 
 func _apply() -> void:
-	_move_on = _drive(MOVE_ACTIONS, stick("move"), _move_on)
+	_move_on = _drive(MOVE_ACTIONS, stick("move").normalized(), _move_on)      # (any push runs at full pace: he only has to know which way)
 	var aim := stick("aim")
 	if aim == Vector2.ZERO:
 		aim = stick("attack")

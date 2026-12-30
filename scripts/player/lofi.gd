@@ -106,6 +106,11 @@ var combo_index := -1           ## the move playing now (0..4), -1 when not atta
 var _combo_next := 0            ## the move the next press starts
 var _combo_grace := 0.0         ## time left to carry on the combo after a move ended
 var _combo_queued := false      ## attack was pressed during the move: go on to the next one
+var _queued_way := Vector2.ZERO  ## the way that was meant when it was pressed, or since then
+var _strike_wait := 0.0         ## he has run off out of a blow: seconds until the next one could have begun without that (so nobody strikes faster by it)
+var _pushed := Vector2.ZERO     ## the last way the stick was pushed ...
+var _pushed_ago := INF          ## ... and how long ago
+var _spin := false              ## a sharp turn: he goes the new way at once, and his body comes round as fast as it can
 var _hit_window := -1           ## index of the strike in progress (each strike can hit a target again)
 var _atk_step_dist := 0.0       ## ground covered since the last footprint during an attack
 var _atk_left_foot := true      ## which foot steps next during an attack
@@ -404,7 +409,13 @@ func _turn_toward(dir: Vector2, delta: float) -> void:
 		return
 	var diff := angle_difference(aim.angle(), dir.angle())
 	var still := velocity.length() < tuning.run_speed * 0.35
-	var step := deg_to_rad(tuning.turn_rate_still if still else tuning.turn_rate) * delta
+	if absf(diff) >= deg_to_rad(tuning.turn_sharp_from):
+		if not _spin and velocity.length() > tuning.run_speed * 0.6:
+			Fx.dust(get_parent(), global_position + aim * 14.0, aim, 6, 1.5, 0.5)      # his foot stops him: snow flies on the old way
+		_spin = true
+	elif absf(diff) < deg_to_rad(8.0):
+		_spin = false
+	var step := deg_to_rad(tuning.turn_sharp if _spin else (tuning.turn_rate_still if still else tuning.turn_rate)) * delta
 	if absf(diff) <= step:
 		_set_aim(dir)
 	else:
@@ -443,6 +454,11 @@ func _physics_process(delta: float) -> void:
 	if _aim_stick != Vector2.ZERO:
 		mouse_aim = false                   # the right stick (or the phone's aim stick) took over
 	input = _click_move(input)              # left button held / clicked: run to the cursor (keys and sticks win)
+	_strike_wait = maxf(_strike_wait - delta, 0.0)
+	_pushed_ago += delta
+	if input != Vector2.ZERO:
+		_pushed = input
+		_pushed_ago = 0.0
 	meant.step(input, delta)
 	if _pressed("sprint_toggle"):
 		_sprint_latch = not _sprint_latch
@@ -503,11 +519,12 @@ func _physics_process(delta: float) -> void:
 		_roll_then = "attack"
 	elif attack_pressed and state == State.ATTACK:
 		_combo_queued = true  # buffered: the next move starts when this one allows it
+		_queued_way = _attack_dir(input)
 	elif (attack_pressed or _swing_after) and can_act:
 		if mouse_attack:
 			mouse_aim = true
-		_swing_after = drinking              # first he drinks, then he swings
-		if not drinking:
+		_swing_after = drinking or _strike_wait > 0.0      # first he drinks, then he swings
+		if not _swing_after:
 			_goal = Vector2.INF              # swinging stops a click-move (PoE2: you plant and swing)
 			_start_attack(_attack_dir(input))
 	if state not in [State.IDLE, State.RUN]:
@@ -650,7 +667,9 @@ func _process_move(delta: float, input: Vector2) -> void:
 			if input != Vector2.ZERO and heading == Vector2.ZERO and tuning.turn_arc:
 				var still := velocity.length() < tuning.run_speed * 0.35
 				_turn_toward(input, delta)               # turn first, then run the way he faces: feet and body go together
-				if still:                                    # setting off: he pivots, and only pushes off once he faces that way
+				if _spin:                                    # back, or nearly: he goes there from the first step, and is round a moment later
+					pass
+				elif still:                                  # setting off: he pivots, and only pushes off once he faces that way
 					push = smoothstep(0.1, 0.6, aim.dot(input))
 				else:
 					go = aim
@@ -1031,16 +1050,20 @@ func _facing_speed(input: Vector2, heading: Vector2) -> float:
 func _steer(delta: float, input: Vector2, speed_scale: float) -> void:
 	var target := _screen_velocity(input, tuning.run_speed * speed_scale)
 	var rate := tuning.accel if input != Vector2.ZERO else tuning.decel
+	if velocity.dot(target) < 0.0:
+		rate *= tuning.turn_grip
 	velocity = velocity.move_toward(target, rate * delta)
 
 
 # --- Sword combo ----------------------------------------------------------------------------
 
 ## Where a move aims: whatever aims (the cursor, the right stick, the phone's aim stick), else the way he is
-## running, else the way he already faces.
+## running or was pushed a moment ago (a flick of the thumb is over sooner than the blow begins), else the way he already faces.
 func _attack_dir(input: Vector2) -> Vector2:
 	var a := _aim_device_dir()
-	return a if a != Vector2.ZERO else input
+	if a != Vector2.ZERO:
+		return a
+	return input if input != Vector2.ZERO or _pushed_ago > tuning.push_memory else _pushed
 
 
 func _start_attack(dir: Vector2) -> void:
@@ -1252,11 +1275,22 @@ func _process_attack(delta: float, input: Vector2) -> void:
 			if f >= float(hits[i][1]) + 1.0 and not i in _holds_done:
 				_holds_done.append(i)
 				_hold_left = tuning.strike_hold   # freeze on the strike pose
+	if _combo_queued and input != Vector2.ZERO:
+		_queued_way = input                    # (the thumb's last word before it begins)
 	if _combo_queued and combo_index < _moves.size() - 1 and f >= float(move["next"]) and _hold_left <= 0.0:
-		_begin_move(combo_index + 1, _attack_dir(input))
+		var way := _attack_dir(input)
+		_begin_move(combo_index + 1, way if way != Vector2.ZERO else _queued_way)
 		return
 	if f >= float(move["end"]):
 		_finish_combo_move()
+		return
+	# the blade has come through, no further blow is asked for, and the thumb says go: he goes, instead of standing through the rest of it
+	var slam: bool = move.get("slam", false)
+	if input != Vector2.ZERO and not _combo_queued and (_slam_landed or not slam) and f >= float(hits[-1][1]) + 1.0 + 30.0 * rate * (tuning.recover_run_slam if slam else tuning.recover_run):
+		_strike_wait = (float(move["next"]) - f) / 30.0 / maxf(rate, 0.1)
+		_finish_combo_move()
+		_after = ""
+		_process_move(delta, input)
 
 
 ## The drawing to show at move-clock frame f. Hand-drawn fights are pose to pose: the wind-up and recovery

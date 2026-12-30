@@ -23,16 +23,19 @@ extends Resource
 @export var face_cursor_at_rest := false  ## Standing still, the cursor turns him. Off = Path of Exile 2's way: he keeps the way he faced until he moves or swings.
 @export var turn_rate := 1100.0          ## Degrees a second he turns while running.
 @export var turn_rate_still := 1300.0   ## And from a standstill: quick, but still a turn, not a jump.
+@export var turn_sharp := 2600.0        ## A turn further round than turn_sharp_from, running or not: his body comes round so fast, and he is on his way at once (30 Dec, after the first review from outside: he took too long to answer the stick).
+@export var turn_sharp_from := 100.0    ## Degrees.
+@export var turn_grip := 2.5            ## Pushing against his own run he changes pace so many times faster than accel.
 @export var turn_arc := true            ## He runs the way he faces while turning (a small arc), not sideways into the new way.
-@export var stick_start := 0.18         ## A thumbstick push (past its dead zone, 0..1) needed to start him running.
-@export var stick_keep := 0.08          ## Once running, he keeps going down to this push (no stutter at the edge).
+@export var stick_start := 0.1          ## A thumbstick push (past its dead zone, 0..1) needed to start him running. (0.18 until 30 Dec: a third of the way to the edge.)
+@export var stick_keep := 0.04          ## Once running, he keeps going down to this push (no stutter at the edge).
 @export var camera_zoom := 0.62  ## How far the camera sits back: below 1 shows more of the world.
 @export var vertical_speed_scale := 0.6 ## Up/down on screen is slower: the floor is seen at an angle (true iso would be 0.5).
 @export var accel := 7000.0             ## How fast Lofi reaches top speed.
 @export var decel := 7000.0             ## How fast Lofi stops when the keys are released.
 @export var move_transitions := true  ## Play the start / stop / turn clips when the views have them.
 @export var stop_slide_time := 0.15      ## Stopping from a run: seconds he slides to a halt while the stop clip plants and settles.
-@export var turn_angle := 135.0          ## A change of direction at least this sharp while running plays the turn clip.
+@export var turn_angle := 200.0          ## A change of direction at least this sharp while running plays the turn clip. 200 = never: it is 0.7 s long, he slid on for a part of it and nobody could steer him meanwhile (135 until 30 Dec).
 @export var turn_pivot := 0.45           ## Share of the turn clip spent braking along the old direction before pushing off the new way.
 @export var start_run_phase := 0.0       ## Where in the run loop (0..1) the start clip hands over to the run.
 
@@ -100,6 +103,9 @@ extends Resource
 @export var strike_hold := 0.0         ## Seconds frozen on the strike pose after each strike, hit or miss. 0 = none (the hit-stop on a landed blow stays).
 @export var recover_rate := 1.5        ## The recovery after a strike plays at this share of combo_speed.
 @export var recover_cancel := 0.25      ## Share of a move's recovery into the guard after which moving cuts it short (he gets up first).
+@export var recover_run := 0.06          ## Seconds after the blade has come through from which a pushed stick ends the rest of the move: he runs. (Until 30 Dec he stood through all of it, 0.3 s and more.)
+@export var recover_run_slam := 0.14     ## The same after move 5 has landed.
+@export var push_memory := 0.2           ## Seconds a push still counts for a blow after the stick has been let go: a flick is enough.
 @export var recover_steer := 0.0       ## Share of attack_move_scale he may steer during a move's recovery. 0 = feet planted until the move ends (no gliding with the sword down).
 @export var attack_step := 1  ## Drawings per N frames in wind-ups/recoveries. 1 = every frame.
 @export var strike_step := 1           ## The strikes and the slam's dive show a new drawing every N frames (1 = every frame: the swing itself stays fluid).

@@ -55,7 +55,7 @@ Filmed by the game itself on 28 December. **Newer than the film:** Sui now refer
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,078 game tests, 300 tests of survival and the leaderboards, 88 of the tornado |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,091 game tests, 300 tests of survival and the leaderboards, 88 of the tornado |
 | **Size** | About 64,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
@@ -320,7 +320,7 @@ The key tags on screen follow the last device you touched ([`input_device.gd`](s
 | | Mouse and keyboard | Controller | Touch |
 |---|---|---|---|
 | Move | Hold left mouse or click a spot, or W A S D | Left stick | Thumbstick |
-| Attack | Right mouse, or J | X, aim with the right stick | Attack button, slide off it to aim |
+| Attack | Right mouse, or J | X, aim with the right stick | Attack button, slide your thumb to aim |
 | Dodge roll | Space | B | Roll button |
 | Flash step | Q or K | A or RB | Flash button |
 | Sprint | Hold Shift | Click the left stick | Sprint button |
@@ -519,7 +519,7 @@ Run 8 was played by our test browser, as a guest, so it is on no leaderboard. Th
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
 | Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,078 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,091 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 

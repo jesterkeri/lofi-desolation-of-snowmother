@@ -15,7 +15,7 @@
 //                server as ranking. --menu: only the main menu, which needs no sign-in (also on the live site)
 //        tap phones: does the first tap ("Tap to start") also press something in the menu behind it? --slow=8: on a phone that is busy just then,
 //                --stuck=900: on one that stands still for so many ms while the finger is lifted
-//        thumbs phones: the left thumb runs, the right one strikes meanwhile, rolls, flashes and drinks; then the pause button and the small map, each with a picture and what was heard
+//        thumbs phones: the left thumb runs, the right one strikes meanwhile (Chrome's test touches only bring the first of the three taps, --safari all of them), rolls, flashes and drinks; then the pause button and the small map, each with a picture and what was heard
 //        yeti signs in from the main menu with the stand-in wallet, which holds Mystic Yetis, takes one as the picture, and looks at both leaderboards.
 //                By keys, by controller alone with --pad, by touch with --phone; --google: signs in with Google, which holds none. Needs the same server as ranking
 //        turn a phone that is held upright, as after a tap on a link in another app: is he told to turn it, on the loading screen and in the menu, and is that gone once he has?
@@ -827,14 +827,15 @@ try {
 		await wait(1200);
 		await picture('2_runs');
 		await say('the left thumb runs');
-		for (let i = 0; i < 3; i += 1) {
-			await down(thumb, strike);
+		for (const [dx, dy] of [[-48, -22], [-20, 50], [-52, 26]]) {      // (as thumbs do, beside its middle: until 30 Dec that sent the blow off that way. He must strike to the right, where he runs)
+			await down(thumb, [strike[0] + dx * u, strike[1] + dy * u, 1]);
 			await wait(120);
 			await down(thumb);
 			await wait(260);
 		}
 		await picture('3_strikes_while_he_runs');
 		await say('and the right one strikes three times');
+		if (args.includes('--events')) console.log('the game got:', await js('__got.join(" | ")', false));
 		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 		await wait(2500);
 		was = await heard();
