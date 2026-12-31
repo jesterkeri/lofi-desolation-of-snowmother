@@ -548,7 +548,7 @@ web/                      everything about Sui that is not Godot
   public/                 the proof page, privacy page, player numbers, Google's return page
   tests/                  tests, and a local server with a stand-in wallet
   make_site.js            puts a release together
-scripts/                  the game, 125 GDScript files
+scripts/                  the game, 126 GDScript files
   player/                 Lofi: moves, combo, soft aim, flasks, vines, tornado, the golem, drawings, tuning
   enemies/                wolves, yetis, the Cowards (`hunter_*`), the mammoth, and how packs hunt
   modes/survival.gd       the canyon: waves and score
