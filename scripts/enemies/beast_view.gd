@@ -171,6 +171,7 @@ func _ready() -> void:
 	_shade.z_as_relative = false
 	_shade.z_index = -1                   # on the ground, under everyone
 	_body = _sprite("Body", float(_data["px_per_m"]))
+	_body.material = Fine.paint()
 	if coat >= 0:
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://scripts/fx/coat.gdshader")

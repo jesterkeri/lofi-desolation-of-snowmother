@@ -49,7 +49,9 @@ if os.path.exists(os.path.join(D, 'index.sound.json')):
 # the storyteller's lines (index.voice.json from art_sources/intro/ship.py): one file, and where each line is in it
 if sounds and os.path.exists(os.path.join(D, 'index.voice.json')):
     v = json.load(open(os.path.join(D, 'index.voice.json'))); sounds['voice'] = dict(name=v['file'], **v, **entry(v['file']))
-json.dump(dict(must=MUST, later=LATER, asked=ASKED, files=files, songs=songs, sounds=sounds), open(os.path.join(D, 'index.files.json'), 'w'), indent=1)
+LIST = os.path.join(D, 'index.files.json')
+with open(LIST + '.new', 'w') as out: json.dump(dict(must=MUST, later=LATER, asked=ASKED, files=files, songs=songs, sounds=sounds), out, indent=1)
+os.replace(LIST + '.new', LIST)      # (a new file: another build may share the old one, as a hard link)
 w = lambda f: f.get('wire', f.get('down', f['size'])) / 1e6
 for who, pick in (('computer', lambda f: f), ('Android', lambda f: f.get('phone', f)), ('iPhone', lambda f: {k: v for k, v in f.get('apple', f.get('phone', f)).items() if k != 'wire'})):
     print('%-9s before the start %5.1f MB, after it %5.1f MB, only when he gets there %5.1f MB' % (who, *(sum(w(pick(files[n])) for n in l) for l in (MUST, LATER, ASKED))))

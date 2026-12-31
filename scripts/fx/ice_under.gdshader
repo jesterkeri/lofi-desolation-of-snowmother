@@ -1,5 +1,6 @@
 shader_type canvas_item;
 // Somebody who has fallen into the water (ice_patch.gd): what lies under the waterline is gone. The fur colours are those of coat.gdshader.
+#include "res://scripts/fx/fine.gdshaderinc"
 uniform float line = 100000.0;     // world y of the waterline
 uniform sampler2D strip : filter_nearest, repeat_disable;
 uniform int row = -1;
@@ -7,7 +8,8 @@ uniform float clock = 0.0;
 varying vec2 at;
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; }
 void fragment() {
-	vec4 c = texture(TEXTURE, UV);
+	vec4 c;
+	FINE(c, UV)
 	if (row >= 0 && c.a > 0.004) {
 		float l = clamp(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0) * 255.0;
 		int i = int(floor(l));

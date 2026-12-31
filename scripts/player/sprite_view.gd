@@ -57,6 +57,7 @@ static func make(key: String) -> SpriteView:
 	body.offset = Vector2(-float(v["anchor"][0]), -float(v["anchor"][1]))
 	body.scale = Vector2.ONE * SCALE * 320.0 / float(meta["base_px"])     # shown at the same size whatever size they are stored
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	body.material = Fine.paint()
 	view.add_child(body)
 	var player := AnimationPlayer.new()
 	player.name = "Anim"
@@ -94,6 +95,8 @@ func _ready() -> void:
 	var body := get_node_or_null("Body") as Sprite2D
 	if body and body.texture:
 		_kept[body.texture.resource_path.get_file()] = body.texture
+	if body and body.material == null:      # (the main directions come ready-made out of his scene)
+		body.material = Fine.paint()
 	if body == null or has_node("BodyAtk"):
 		return
 	# The sprite the packed moves are drawn on. It has to be here before they come: a level that is loaded again ("Try again",
@@ -104,6 +107,7 @@ func _ready() -> void:
 	s.region_enabled = true
 	s.scale = body.scale
 	s.texture_filter = body.texture_filter
+	s.material = Fine.paint()
 	s.visible = false
 	add_child(s)
 	move_child(s, body.get_index() + 1)

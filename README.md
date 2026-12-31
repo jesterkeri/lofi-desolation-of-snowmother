@@ -55,7 +55,7 @@ Filmed by the game itself on 28 December. **Newer than the film:** Lofi can call
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,091 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,104 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado |
 | **Size** | About 69,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
@@ -452,11 +452,12 @@ A missing or malformed setting stops all of it.
 
 - [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
 - Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
-- Phones get their own, smaller drawings: 62 MB before the menu opens, 57 MB on an iPhone, instead of 99 MB on a computer. After that, 57 or 153 MB come in the background. The judges' link needs 78 MB on a computer, because the people of the village come after the menu there.
+- Phones get their own, smaller drawings: 55 MB before the menu opens, 50 MB on an iPhone, instead of 82 MB on a computer. After that, 44 or 115 MB come in the background. The judges' link needs 66 MB on a computer, because the people of the village come after the menu there.
 - The engine wakes up while the last files still come in. In Chrome and Edge its shader programs are made ahead of time in a hidden drawing context, so it finds them ready ([`shaders_json.mjs`](tools/shaders_json.mjs)).
-- The mammoth's file is a third smaller without a changed pixel ([`squeeze_packs.mjs`](tools/squeeze_packs.mjs)). With the judges' link its fight begins with the 74 of its 272 pictures that the opening scene shows, and the rest is unpacked meanwhile ([`beast_view.gd`](scripts/enemies/beast_view.gd)).
+- The files with the drawings are almost a third smaller than Godot makes them ([`squeeze_packs.mjs`](tools/squeeze_packs.mjs)): packed tighter, and without the shrunken copies (mipmaps) of every sheet. Where a character is shown smaller than it was drawn, a shader reads the drawing at four spots for every pixel of the screen instead ([`fine.gdshaderinc`](scripts/fx/fine.gdshaderinc)). Measured against a perfect picture, that is clearer than the copies were ([`probe_fine.gd`](tools/probe_fine.gd)).
+- With the judges' link the mammoth's fight begins with the 74 of its 272 pictures that the opening scene shows, and the rest is unpacked meanwhile ([`beast_view.gd`](scripts/enemies/beast_view.gd)).
 - iPhones close a page that takes too much memory, so they get a lighter one: smaller pictures of the village ([`pack_phone.py`](tools/pack_phone.py)), every file handed straight to the game without a second copy, and the rest only after the start has settled. Measured in Safari's own engine, the page takes about a third less than before and the drawing 60% less, not counting what an empty game needs. If a phone still closes the page, it comes back by itself with less ([`index.loader.js`](tools/web/index.loader.js)).
-- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (39 MB on a phone, 113 MB on a computer). The stone golem only comes for whoever has bought him (37 MB on a phone, 115 MB on a computer). The drawings in which he climbs out of the ground are unpacked first, so Lofi can call him while the rest still comes in.
+- What not everybody meets is only fetched when it comes near: the vines, the shield and dagger yetis, and the mammoth with its canyon (37 MB on a phone, 107 MB on a computer). The stone golem only comes for whoever has bought him (26 MB on a phone, 80 MB on a computer). The drawings in which he climbs out of the ground are unpacked first, so Lofi can call him while the rest still comes in.
 
 </details>
 
@@ -526,7 +527,7 @@ Run 8 was played by our test browser, as a guest, so it is on no leaderboard. Th
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
 | Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link | 1,091 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link, how the drawings are read | 1,104 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 | The stone golem: calling him and sending him away, who goes for whom, his blows, his beam and the road of spikes, walls and lakes, healing, the mammoth, survival, and what the browser unpacks first | 139 | [`tests/golem_test.gd`](tests/golem_test.gd) |

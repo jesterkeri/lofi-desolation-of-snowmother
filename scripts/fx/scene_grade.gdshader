@@ -6,6 +6,8 @@ shader_type canvas_item;
 //   warm_amount / warm_dir firelight on the side facing the fire
 // region (x, y, w, h in atlas texels) tells the shader where the current frame sits, for the firelight's gradient.
 
+#include "res://scripts/fx/fine.gdshaderinc"
+
 uniform vec3 ambient : source_color = vec3(1.0);
 uniform float value = 1.0;
 uniform float contrast = 1.0;
@@ -34,7 +36,8 @@ uniform float ring_keep = 1.0;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 void fragment() {
-	vec4 c = texture(TEXTURE, UV);
+	vec4 c;
+	FINE(c, UV)
 	vec3 col = c.rgb;
 	float alpha = c.a;
 	if (line_soft > 0.0 && c.a > 0.01) {

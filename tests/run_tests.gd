@@ -21,7 +21,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = [int(a.get_slice("=", 1).get_slice("/", 0)), int(a.get_slice("/", 1))]
-	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_answers, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_judge, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_canyon_things, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target]
+	var all: Array[Callable] = [_test_idle_at_start, _test_straight_speed, _test_diagonal_not_faster, _test_eight_facings, _test_wall_blocks, _test_flash_step_distance_and_invincibility, _test_flash_step_diagonal, _test_flash_step_cooldown, _test_roll, _test_attack_hits_in_aim_direction, _test_attack_misses_behind, _test_faces_and_sword, _test_analog_run, _test_combo_chain, _test_sixteen_facings, _test_dialogue, _test_combo_recovery, _test_slash, _test_blast, _test_move_transitions, _test_answers, _test_sheet_matches_anim, _test_see_through, _test_village_collision, _test_street, _test_hard_floor_prints, _test_mouse_aim, _test_turning, _test_pivot, _test_pad_feel, _test_right_stick_aim, _test_touch_controls, _test_one_world, _test_yard_props, _test_health, _test_wolf, _test_wolf_pack, _test_pack_after_a_wave, _test_wolf_fury, _test_nerve, _test_yeti, _test_yeti_pack, _test_shield_yeti, _test_dagger_yeti, _test_hunters, _test_thirty_two_directions, _test_wildlife, _test_animals_at_home, _test_foxes, _test_fox_places, _test_new_yetis_on_the_road, _test_survival, _test_yard_holds, _test_villagers, _test_shadows, _test_interface, _test_growth, _test_kinds, _test_grit, _test_poise, _test_poison, _test_stamina, _test_road, _test_encounters, _test_followers, _test_shuffle, _test_flask, _test_map_and_profile, _test_hunt, _test_hunt_giants, _test_talk_by_touch, _test_damage_numbers, _test_points, _test_fires, _test_travel, _test_saving, _test_old_saves, _test_quiet_saves, _test_save_copies, _test_two_games, _test_fall, _test_hunter, _test_title, _test_judge, _test_run_menu, _test_vines, _test_healing, _test_sounds, _test_steps, _test_first_steps, _test_night, _test_sparring, _test_mammoth, _test_arena, _test_canyon_things, _test_picture_story, _test_open_land, _test_village_gate, _test_ground_parts, _test_village_path, _test_foe_tags, _test_soft_target, _test_read_finely]
 	# -- --only=wolf --seed=3 runs just the tests with that in their name, on that luck
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -7568,3 +7568,32 @@ func _test_soft_target() -> void:
 	_check(lofi.meant.foe() == null and tags._know.values().all(func(k: Dictionary) -> bool: return k["meant"] == 0.0), "nobody there any more: no corners anywhere")
 	_release_all()
 	Progress.forget()
+
+
+# --- How the drawings are read (31 Dec: the drawing files carry no shrunken copies of the sheets any more) ------------------------
+
+## Whoever is drawn from one of the big sheets has to be read at four spots, or he would flicker in small windows.
+func _test_read_finely() -> void:
+	print("\n[drawings are read finely]")
+	var lofi := await _setup()
+	var views := lofi.rig.get_children().filter(func(n: Node) -> bool: return n is SpriteView)
+	var plain := []
+	for v: SpriteView in views:
+		for part in ["Body", "BodyAtk"]:
+			if v.has_node(part) and not Fine.reads(v.get_node(part)):
+				plain.append("%s/%s" % [v.name, part])
+	_check(views.size() > 0 and plain.is_empty(), "Lofi, from every side and in every move (%d views%s)" % [views.size(), "" if plain.is_empty() else ", not: " + ", ".join(plain)])
+	_check(Fine.reads(SpriteView.make("d11").get_node("Body")), "his in-between sides too")
+	for who: Array in [["dire_wolf", 1], ["dire_wolf", -1], ["yeti_club", -1], ["mammoth", -1], ["stone_golem", -1]]:
+		var b := BeastView.new()
+		b.who = who[0]
+		b.coat = who[1]
+		_world.add_child(b)
+		_check(Fine.reads(b._body), "%s%s" % [who[0], " in another coat" if who[1] >= 0 else ""])
+		IcePatch.wet(b._body, who[1])
+		_check(Fine.reads(b._body), "... and in the water")
+	var villager := Villager.new()
+	villager.who = "mother"
+	_world.add_child(villager)
+	_check(Fine.reads(villager._sprite), "the villagers")
+	await _frames(2)
