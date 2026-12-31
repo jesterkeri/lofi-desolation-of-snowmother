@@ -37,12 +37,27 @@ static func all(story := "") -> String:
 	return JSON.stringify({"game": story if story != "" else Progress.text(), "more": more})
 
 
-## The game has saved something: the copies hear of it at once.
-static func hand_over(story := "") -> void:
+## The game has saved something: the copies hear of it at once. Is it safe with them? (Without such a page there is only the file.)
+static func hand_over(story := "") -> bool:
+	var p := page()
+	if p == null:
+		return false
+	var safe := str(p.keep(all(story), _anew)) == "yes"
+	_anew = false
+	return safe
+
+
+## From here on he plays his own game in this tab: an older tab with an older game in it can't put that over this one any more.
+static func play_here() -> void:
 	var p := page()
 	if p:
-		p.keep(all(story), _anew)
-		_anew = false
+		p.play()
+
+
+## May the game be written here? Not when he has begun to play in another tab since.
+static func mine() -> bool:
+	var p := page()
+	return p == null or str(p.mine()) == "yes"
 
 
 ## The old game is given up; the next save is a new one's. (Continue takes it back.)

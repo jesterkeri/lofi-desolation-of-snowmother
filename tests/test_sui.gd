@@ -732,6 +732,10 @@ func _test_sign_in_from_menus() -> void:
 class PretendCopies extends RefCounted:
 	var owner := ""
 	var state := ""
+	func play() -> void:
+		pass
+	func mine() -> String:
+		return "yes"
 	func server() -> String:
 		return "yes"
 	func whose() -> String:

@@ -5118,6 +5118,12 @@ func _test_saving() -> void:
 	PauseMenu.open(self)
 	press.call("save")
 	_check(PauseMenu.is_open() and pm.items()[1]["name"] == "Saved", "Save says that it is saved")
+	var full := PretendPage.new()                      # the browser's storage is full
+	full.safe = ""
+	SaveLink.pretend = full
+	press.call("save")
+	_check(pm.items()[1]["name"] == "Not saved" and full.given.size() == 1, "and says so when it could not be saved")
+	SaveLink.pretend = null
 	pm.focus = row.call("resume")
 	await _pad(JOY_BUTTON_A)
 	await _frames(6)
@@ -5297,8 +5303,16 @@ class PretendPage extends RefCounted:
 	var two := {}
 	var there := ""                                    # what "there" puts into the files
 	var chosen := ""
-	func keep(t: String, anew: bool) -> void:
+	var safe := "yes"                                  # what keep() answers
+	var ours := "yes"                                  # "" = he plays in another tab
+	var plays := 0
+	func keep(t: String, anew: bool) -> String:
 		given.append([JSON.parse_string(t), anew])
+		return safe
+	func play() -> void:
+		plays += 1
+	func mine() -> String:
+		return ours
 	func meet(t: String) -> String:
 		met = JSON.parse_string(t)
 		return better
@@ -5372,6 +5386,15 @@ func _test_save_copies() -> void:
 	Progress.save()
 	SaveLink.off = false
 	_check(page.given.size() == 3, "a place that is only tried out is never handed on")
+	# he plays in another tab since: this one has an older game, and must not write it over the newer one
+	_check(Progress.save(), "a save says when it is safe")
+	var before := Progress.text()
+	page.ours = ""
+	Growth.level = 2
+	_check(not Progress.save() and Progress.text() == before and page.given.size() == 4, "nothing is written while the game goes on in another tab")
+	page.ours = "yes"
+	page.safe = ""
+	_check(not Progress.save(), "nor is it called safe when the browser has no room for it")
 	Growth.level = 1
 	_no_own_files()
 

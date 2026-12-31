@@ -166,7 +166,7 @@ function inWords(run, { cleared, over }, sent, told, claimed) {
 			[last ? `It heard of ${some(run.waves.length, ['wave', 'waves'])} one after the other while they were played, in ${some(told.length, ['message', 'messages'])} over ${clock(last.toldAt - run.openedAt)}.` : 'It has not heard of a wave yet.'],
 			['Its waves don\'t follow one after the other, or somebody else has written into it.'],
 		],
-		clock: [['The game\'s clock never ran ahead of Sui\'s.'], ['The game\'s clock ran ahead of Sui\'s.']],
+		clock: [['The game\'s clock never ran more than two seconds ahead of Sui\'s.'], ['The game\'s clock ran more than two seconds ahead of Sui\'s.']],
 		waves: [['No wave has more enemies than the game sends, and none was over faster than anyone can be.'], ['A wave has more enemies than the game sends, or was over faster than anyone can be.']],
 		points: [[`${some(run.kills, ['enemy', 'enemies'])} and ${some(cleared, ['cleared wave', 'cleared waves'])} add up to ${some(run.score, ['point', 'points'])}${over ? '' : ' so far'}.`], ['The points don\'t add up.']],
 		player: [[transaction(claimed?.digest, `${nameOf(run.player)} signed for it`), profiles[run.player]?.name ? ` with the address ${short(run.player)}.` : '.'], ['Its player has not signed for it.']],

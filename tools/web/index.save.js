@@ -67,8 +67,10 @@ window.LofiSave = (() => {
 	/** The server has this one: what went out before it can't take its place any more. */
 	const confirm = (it, tag) => ({ past: [...it.past.filter((t) => t !== tag), tag], sent: it.sent.slice(it.sent.indexOf(tag) + 1) });
 	let inHand = null; // where the browser lets a page store nothing
+	let stuck = false; // the last one didn't go into the browser's storage: then the one in hand counts, or an older one would be taken for it
 	/** Read anew every time: the game may be open in two tabs. */
 	function read() {
+		if (stuck) return inHand;
 		let kept = null;
 		try {
 			kept = parse(localStorage.getItem(KEY));
@@ -81,8 +83,9 @@ window.LofiSave = (() => {
 		inHand = { ...it, past: it.past.slice(-MOST), sent: it.sent.slice(-MOST), given: it.given.slice(-MOST) };
 		try {
 			localStorage.setItem(KEY, JSON.stringify(inHand));
+			stuck = false;
 		} catch {
-			// (then the one in hand has to do)
+			stuck = true; // (then the one in hand has to do)
 		}
 	}
 	function putAside(all) {
@@ -93,6 +96,43 @@ window.LofiSave = (() => {
 			// (the same)
 		}
 	}
+
+	// --- one tab at a time ----------------------------------------------------------------------------------------------
+	// The game may be open in two tabs, and the one from yesterday has yesterday's game in it. It would save that over the newer one, in every copy (found by a review, 31 Dec 2026).
+	// So only the tab in which he began to play last may keep the game. The other one says so and offers to go on there: with the newest game, because the page is loaded anew.
+	const TAB = 'lofi-game-tab';
+	const me = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+	let playing = false; // he plays his own game here, or did
+	let alone = false; // nothing can be stored: then no tab knows of another
+	function mine() {
+		if (alone) return true;
+		try {
+			return localStorage.getItem(TAB) === me;
+		} catch {
+			return true;
+		}
+	}
+	function elsewhere() {
+		if (!playing || mine() || document.getElementById('elsewhere')) return;
+		const make = (tag, what) => Object.assign(document.createElement(tag), what);
+		const button = make('button', { type: 'button', textContent: 'Go on here' });
+		const text = make('div', {});
+		text.append(make('h2', { textContent: 'Your game is open in another tab' }), make('p', { textContent: 'You can play in one tab at a time.' }), button);
+		const sheet = make('div', { id: 'elsewhere' });
+		sheet.append(text);
+		document.body.append(sheet);
+		const here = () => location.reload();
+		button.addEventListener('click', here);
+		button.focus();
+		// (a controller presses no buttons of a page)
+		let was = true;
+		setInterval(() => {
+			const down = document.hasFocus() && [...(navigator.getGamepads?.() || [])].some((p) => p?.buttons.some((b) => b.pressed));
+			if (down && !was) here();
+			was = down;
+		}, 80);
+	}
+	addEventListener('storage', (event) => event.key === TAB && elsewhere());
 
 	// --- the one on the server ------------------------------------------------------------------------------------------
 	let there = null; // its last answer: { who, mark, tag, at, all }
@@ -214,11 +254,20 @@ window.LofiSave = (() => {
 		send(true); // (not in the line: there may be no later)
 	}
 	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden) elsewhere();
 		if (document.hidden) leaving();
 		else if (!off && Date.now() - Math.max(askedAt, sentAt) > AGAIN) line(get);
 	});
 	addEventListener('pagehide', leaving);
 	addEventListener('online', () => (wait = 0));
+
+	/** Is what was just written safe? In the browser's storage, or else it goes to the server at once. */
+	function safe() {
+		if (!stuck) return 'yes';
+		if (off) return '';
+		line(() => send(false));
+		return 'yes';
+	}
 
 	// --- what the game asks, always with text -------------------------------------------------------------------------------
 	return Object.freeze({
@@ -236,16 +285,37 @@ window.LofiSave = (() => {
 			return same(all, own) ? '' : JSON.stringify(all);
 		},
 
-		/** The game has written its files. anew = it is a new game, and the old one is given up. */
+		/** From here on he plays his own game in this tab. Another one in which he did can't keep it any more. */
+		play() {
+			playing = true;
+			try {
+				localStorage.setItem(TAB, me);
+				alone = localStorage.getItem(TAB) !== me;
+			} catch {
+				alone = true;
+			}
+		},
+		/** 'yes' as long as this tab may write the game. */
+		mine: () => (!playing || mine() ? 'yes' : ''),
+
+		/** The game has written its files. anew = it is a new game, and the old one is given up. The answer: 'yes' when it is safe, here or because it goes to the server now. */
 		keep(text, anew) {
 			const own = parse(text);
-			if (!isGame(own)) return;
+			if (!isGame(own)) return '';
 			const it = read() ?? NEW();
+			if (!mine()) {
+				// The game itself belongs to another tab. The smaller things of this one go along: a hunt from the main menu, settings.
+				const all = { game: it.all.game || own.game, more: merge(own.more, it.all.more) };
+				write({ ...it, all, dirty: it.dirty || !same(all, it.all) });
+				elsewhere();
+				return playing ? '' : safe();
+			}
 			if (anew) {
 				putAside(it.all);
 				Object.assign(it, { given: known(it), past: [], sent: [] });
 			}
 			write({ ...it, all: own, dirty: it.dirty || !!anew || !same(own, it.all) });
+			return safe();
 		},
 
 		/** For the main menu: '' nothing to do, 'take' a newer one has come from elsewhere, 'ask' there are two. */

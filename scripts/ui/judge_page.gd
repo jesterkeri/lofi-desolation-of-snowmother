@@ -11,7 +11,7 @@ const STOPS := [
 	{"id": "canyon", "name": "Survival: the canyon", "takes": "5 minutes",
 		"text": "Wave after wave, until you fall. Sui is told of every wave while you play, times it and adds up your points. Afterwards you can see the proof and sign in for the leaderboard."},
 	{"id": "hunt", "name": "Survival: the hunt", "takes": "5 minutes",
-		"text": "They come after you across the whole map, more and more of them. Every fire heals you once. The longest time wins, and Sui is the clock."},
+		"text": "They come after you across the whole map, more and more of them. Every fire heals you once. The longest time wins. Sui checks it and writes down every wave."},
 	{"id": "map", "name": "The whole map", "takes": "As long as you like",
 		"text": "You begin at the hunter's camp, in the middle of the trail. Every fire is lit: rest at one to level up, or to travel to another. Your map shows how strong the enemies are."},
 	{"id": "story", "name": "The story", "takes": "From level 1",

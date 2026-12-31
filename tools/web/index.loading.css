@@ -267,7 +267,7 @@ body {
 }
 
 /* phones: the button for the whole screen, on the kit's plate like the game's own buttons */
-#fill, #fill-how button, #fill-swipe button, #wallet-app button, #wallet-app a, #turn button {
+#fill, #fill-how button, #fill-swipe button, #wallet-app button, #wallet-app a, #turn button, #elsewhere button {
 	border: 0;
 	padding: 0;
 	width: calc(var(--u) * 34);
@@ -278,7 +278,7 @@ body {
 	touch-action: manipulation;
 }
 
-#fill:active, #fill-how button:active, #fill-swipe button:active, #wallet-app button:active, #wallet-app a:active, #turn button:active {
+#fill:active, #fill-how button:active, #fill-swipe button:active, #wallet-app button:active, #wallet-app a:active, #turn button:active, #elsewhere button:hover, #elsewhere button:active {
 	color: #e6c68c;
 }
 
@@ -333,7 +333,7 @@ html.swipe, html.swipe body, #fill-swipe {
 	inset: calc(var(--u) * -3);
 }
 
-#fill-how, #fill-swipe, #wallet-app, #turn {
+#fill-how, #fill-swipe, #wallet-app, #turn, #elsewhere {
 	position: fixed;
 	inset: 0;
 	z-index: 3;
@@ -376,11 +376,11 @@ html.swipe, html.swipe body, #fill-swipe {
 	85%, 100% { transform: translateY(-20%); opacity: 0; }
 }
 
-#fill-how > div, #fill-swipe > div, #wallet-app > div, #turn > div {
+#fill-how > div, #fill-swipe > div, #wallet-app > div, #turn > div, #elsewhere > div {
 	max-width: min(86vw, calc(var(--u) * 110));
 }
 
-#fill-how h2, #fill-swipe h2, #wallet-app h2, #turn h2 {
+#fill-how h2, #fill-swipe h2, #wallet-app h2, #turn h2, #elsewhere h2 {
 	margin: 0 0 calc(var(--u) * 3);
 	font: 600 calc(var(--u) * 7.5) / 1.2 'Crimson Pro', Georgia, serif;
 	color: #e6c68c;
@@ -411,11 +411,11 @@ html.swipe, html.swipe body, #fill-swipe {
 	vertical-align: middle;
 }
 
-#turn {
+#turn, #elsewhere {
 	text-align: center;
 }
 
-#turn p {
+#turn p, #elsewhere p {
 	margin: 0 0 calc(var(--u) * 6);
 }
 
@@ -429,7 +429,7 @@ html.swipe, html.swipe body, #fill-swipe {
 		font-size: calc(var(--u) * 3.1); /* here it says that the phone wants to be turned */
 	}
 
-	#fill, #fill-how, #fill-swipe, #wallet-app, #turn {
+	#fill, #fill-how, #fill-swipe, #wallet-app, #turn, #elsewhere {
 		--u: 1.2vw;
 	}
 }

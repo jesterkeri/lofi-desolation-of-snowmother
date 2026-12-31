@@ -4,6 +4,7 @@
 //        restart the page is closed; the browser is killed, as when the computer goes off; he comes back a little later
 //        forget everything the page has stored is gone, only the cookie is left: Safari does that after seven days without a visit
 //        devices he signs in on one device and then on another; then he plays on both, one of them without a connection
+//        tabs the game is open in two tabs: the older one must not save its older game over the newer one, says so, and can take it over (Chrome only)
 //        left he leaves the page open on the phone, plays on on the laptop, and comes back to the phone (takes a minute and a half)
 //        wallet the whole site as it goes online (--site), with its real sign-in code, its security policy and a real signature (web/tests/test_wallet.js)
 //        runs the whole site again, with a real Sui network behind it: survival written down wave by wave (web/lib/runs.js), as a guest, claimed with a wallet, with the connection gone in
@@ -21,7 +22,7 @@ const args = process.argv.slice(2);
 const which = args.find((a) => !a.startsWith('--')) || 'restart';
 const opt = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) || `=${or}`).split('=').slice(1).join('=');
 const [OLD, NEW, OUT] = [opt('old', 'build/site_sui'), opt('new', 'build/web_try'), opt('out', 'build/clips')];
-const PORT = 3100 + ['update', 'restart', 'forget', 'devices', 'left', 'offline', 'wallet', 'runs', 'yeti'].indexOf(which);
+const PORT = 3100 + ['update', 'restart', 'forget', 'devices', 'left', 'offline', 'wallet', 'runs', 'yeti', 'tabs'].indexOf(which);
 const ON_CHAIN = { LOFI_CHAIN: 'web/tests/on_chain.json' };
 const SITE = `http://localhost:${PORT}/`;
 const [W, H] = [1280, 720];
@@ -110,12 +111,23 @@ function device(name, extra = '') {
 		session = undefined;
 		targetId = (await send('Target.createTarget', { url: 'about:blank', newWindow: true, width: W, height: H }, null)).targetId;
 		session = (await send('Target.attachToTarget', { targetId, flatten: true }, null)).sessionId;
+		(self.tabs ||= []).push([targetId, session]);
 		await send('Page.enable');
 		await send('Runtime.enable');
 		await send('Network.enable');
 		await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 		if (extra) await send('Page.addScriptToEvaluateOnNewDocument', { source: extra });
 		await send('Page.navigate', { url: SITE });
+		await self.starts();
+	};
+	/** To one of the tabs that are open already. */
+	self.turnTo = async (i) => {
+		[targetId, session] = self.tabs[i];
+		await send('Target.activateTarget', { targetId }, null);
+		await wait(900);
+	};
+	/** The page loads, up to the main menu. */
+	self.starts = async () => {
 		for (const t = Date.now(); ; ) {
 			await wait(200);
 			const c = await self.js("(() => { const l = document.getElementById('load'); return l ? l.className : 'gone'; })()").catch(() => '');
@@ -295,6 +307,51 @@ if (which === 'restart') {
 	await pc.key('Enter');
 	await wait(1800);
 	await pc.picture('after_the_crash');
+	console.log(pc.problems.length ? `console: ${pc.problems.join('\n')}` : 'console: clean');
+}
+
+if (which === 'tabs') {
+	await serve(NEW, 'pretend');
+	const pc = device('pc');
+	const says = () => pc.js("document.getElementById('elsewhere')?.innerText.replace(/\\s+/g, ' ') ?? ''");
+	await pc.open();
+	await pc.newGame();
+	await pc.walk();
+	await pc.key('Escape');
+	await pc.line(1); // Save
+	await pc.key('Escape');
+	const first = await pc.game();
+	await pc.open(); // a second tab
+	await pc.key('Enter'); // Continue
+	await wait(1800);
+	await pc.walk('KeyD', 1500);
+	await pc.key('Escape');
+	await pc.line(1);
+	await wait(600);
+	const newer = await pc.game();
+	check(!!newer && newer.x > first.x + 40 && !(await says()), `in the second tab he goes on: from ${at(first)} to ${at(newer)}`);
+	await pc.turnTo(0);
+	await pc.picture('elsewhere');
+	check(/open in another tab/.test(await says()), `the first tab says: "${await says()}"`);
+	await pc.js("dispatchEvent(new Event('pagehide')); 1");
+	await wait(21500); // (every twenty seconds a game that runs is saved by itself)
+	const still = await pc.game();
+	const file = JSON.parse(await pc.file());
+	check(near(still, newer, 3) && near({ x: file.here.at[0], y: file.here.at[1] }, newer, 3), `and saves nothing: the newer game is still there, in both places (${at(still)})`);
+	check(near(await onServer(pc).then((g) => ({ x: g.here.at[0], y: g.here.at[1] })), newer, 3), 'on the server too');
+	pc.js("document.querySelector('#elsewhere button').click(); 1").catch(() => {});
+	await wait(1500);
+	await pc.starts();
+	await pc.key('Enter');
+	await wait(1800);
+	await pc.walk('KeyD', 900);
+	await pc.key('Escape');
+	await pc.line(1);
+	await wait(600);
+	const last = await pc.game();
+	check(last.at > newer.at && near(last, newer, 400) && !(await says()), `"Go on here" goes on with the newest game (${at(last)})`);
+	await pc.turnTo(1);
+	check(/open in another tab/.test(await says()), 'and now the other tab says it');
 	console.log(pc.problems.length ? `console: ${pc.problems.join('\n')}` : 'console: clean');
 }
 

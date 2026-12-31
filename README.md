@@ -18,7 +18,7 @@
   Judging? <a href="https://lofi-snowmother.vercel.app/?judge">Open the judges' link</a>
 </h3>
 <p align="center">
-  A level 15 Lofi with all his abilities, and every part of the game one press away. <a href="#judges-start-here">What to see in 2, 5 or 15 minutes</a>.<br>
+  A level 15 Lofi with all his abilities, and every part of the game one press away. <a href="#judges-start-here">What to see in 3, 5 or 15 minutes</a>.<br>
   The first visit loads for 20 to 60 seconds. After that it is quick.
 </p>
 
@@ -55,7 +55,7 @@ Filmed by the game itself on 28 December. **Newer than the film:** Lofi can call
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,107 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 154 server and page tests, 1,111 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado, 15 of the hunt's fires |
 | **Size** | About 69,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
@@ -65,7 +65,7 @@ Filmed by the game itself on 28 December. **Newer than the film:** Lofi can call
 
 | You have | Choose | What to look for |
 |---|---|---|
-| **2 minutes** | **The mammoth** | The boss at the end of the chapter. A band of humans fights it first, then it turns on you. Step aside when it charges: if it runs into the rocks, it is dazed. If it beats you, you wake in front of its canyon, one press from the next try |
+| **3 minutes** | **The mammoth** | The boss at the end of the chapter. A band of humans fights it first, then it turns on you. Step aside when it charges: if it runs into the rocks, it is dazed. If it beats you, you wake in front of its canyon, one press from the next try |
 | **5 minutes** | **Survival: the canyon** | 1. Fight wave after wave until you fall. The run is already on Sui by then, also without an account<br>2. Press **See the proof on Sui**: your own run, timed by Sui's clock while you played, its points added up by the contract and checked again by your browser<br>3. **Sign in to put this score on the leaderboard**, with Google. No wallet, no fee |
 | **10 minutes** | **Survival: the hunt**, or **The whole map** | The hunt: they come after you across the whole land, and the longest time wins. The map: you begin at the hunter's camp with every fire lit. Rest at one to level up or to travel, press M to see where the strong enemies are |
 | **15 minutes** | **The story** | The game as everybody plays it, from level 1: the opening, the village and its people, and the road into the snow forest. It is saved, so you can go on later |
@@ -194,7 +194,7 @@ sequenceDiagram
     S-->>P: "You are number 1 on the leaderboard."
 ```
 
-The game never waits for any of this. On a bad line the waves pile up and go out together later. Enoki pays for every step.
+The game never waits for any of this. On a bad line the waves pile up and go out together later. Only a run that can't reach Sui when it begins stays in the browser, and can't go on the leaderboard. Enoki pays for every step.
 
 ### Built on
 
@@ -260,7 +260,7 @@ Lofi is drawn in 32 directions when he stands, runs and sprints, and he turns th
 [`hunt.gd`](scripts/modes/hunt.gd) runs it. What counts is how long Lofi holds out.
 
 - He starts somewhere out in the land, and party after party picks up his trail: wolves, Ullr's yetis and the Cowards.
-- **A new wave begins every 25 seconds, and its number is the level of everybody in it.** It starts at 1 for everybody, so Lofi's own level decides how far he gets. Three are after him at first, up to eight later.
+- **A new wave begins every 25 seconds, and its number is the level of everybody who comes in it.** It starts at 1 for everybody, so Lofi's own level decides how far he gets. At first a new party comes whenever fewer than three are after him, later whenever fewer than eight are.
 - **From wave 15 on the mammoths come:** one at first, one more every two waves, up to four. They look for a way round the rocks that is wide enough for them, turn round where there is none, and strike one after another while the others come up from other sides ([`mammoth_herd.gd`](scripts/enemies/mammoth_herd.gd), [`ways.gd`](scripts/world/ways.gd)). A frozen lake doesn't carry them. Where no mammoth can follow, everybody else comes in greater numbers.
 - He may run wherever he likes. Only the village and the boss's canyon are shut.
 - **There are three cold fires.** Lighting one gives health and full flasks, once. Then it burns down for good, and when all three have burnt there is no more help.
@@ -290,7 +290,7 @@ Places, fires, fights and people are listed in [`level1.json`](data/story/level1
 - **Fires are save points** ([`save_fire.gd`](scripts/story/save_fire.gd)). Lofi lights them himself. Resting heals him and brings every beaten enemy back.
 - **Travel** goes from any fire to the others he has lit, and from one rune stone to the other ([`travel_page.gd`](scripts/ui/travel_page.gd)). It brings the enemies back too.
 - **Mork** is what Lofi gets for every enemy he beats in the story ([`growth.gd`](scripts/story/growth.gd)): from 15 for a wolf to 200 for the mammoth, and 15% more for every level the enemy has. He spends it on levels at a fire, up to level 30, or on what the merchant sells at his workshop: vines that hold small enemies for a moment, for 150 mork, a tornado, for 750, and Hrungnir, the stone golem, for 1,800. Points only exist in survival.
-- **The trail climbs** from level 1 at the edge of the forest to level 12 at its end, and the mammoth waits at level 15. Places Lofi has outgrown follow him, three levels behind.
+- **The trail climbs** from level 1 at the edge of the forest to level 12 at its end, and the mammoth waits at level 15. Places Lofi has outgrown follow him, three levels behind, and from his level 19 on the mammoth does too.
 - **Levels count** ([`growth.gd`](scripts/story/growth.gd)). With every level an enemy gains health, defence, harder blows and poise, which is how much it takes without flinching ([`poise.gd`](scripts/story/poise.gd)). Every kind grows in its own way: at the same level an assassin is the frailest and a shield yeti the toughest. And every level an enemy has over Lofi counts on top of that: his blows do less, and theirs hurt more. Four levels above him it takes nearly twice as many blows, and two or three of its own are his end. Somebody who dodges well can still win; ten levels above nobody can take a single blow. The map and the numbers over the enemies' heads show such places in red. Robots that can fall [measure how hard it is](DEVLOG.md).
 - **Everybody shows how strong they are** ([`foe_tags.gd`](scripts/ui/foe_tags.gd)): the level stands over every enemy's head, in red when it is far above Lofi's. The health bar only appears on those who are fighting him, and a shield has a bar of its own. In survival the level is the number of the wave.
 - **Nobody stands where they stood before.** After every rest, journey or new level the enemies in the open land are dealt anew ([`shuffle.gd`](scripts/story/shuffle.gd)). Only the forest always belongs to the wolves. One or two wait at a place. A crowd only stands where one can see it coming: at the followers' tents, and under the last spire.
@@ -378,8 +378,8 @@ The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and chec
 [`runs.move`](move/sources/runs.move), tested by [46 Move tests](move/tests/runs_tests.move), one of them with a real signature. (The [first leaderboard](move/sources/leaderboard.move), with 29 more, took whatever a player's browser said. It is still there to be read.)
 
 - **A run is an object.** `open` makes it when survival begins, `mark` tells it of every wave, `close` ends it. It keeps who has fallen in which wave, the game's clock and Sui's clock beside each other, the points, and the rules it was played by.
-- **There is no function that takes a score.** The contract multiplies who has fallen with what they are worth. In the hunt it is the time that counts, and that is Sui's.
-- **It refuses what can't be:** more or stronger enemies than a wave brings, a mammoth before its time, a wave cleared faster than half of what the fastest robot needs, a time ahead of Sui's clock, a wave twice, a wave left out, anything after the end. Each has an error with a name.
+- **There is no function that takes a score.** The contract multiplies who has fallen with what they are worth. In the hunt it is the time played that counts. The game tells it wave by wave, and Sui refuses one that is more than two seconds ahead of its own clock.
+- **It refuses what can't be:** more or stronger enemies than a wave brings, a mammoth before its time, a wave cleared faster than half of what the fastest robot needs, a time more than two seconds ahead of Sui's clock, a wave twice, a wave left out, anything after the end. Each has an error with a name.
 - **Only the referee writes:** one address, whose key only our server has. It can tell of waves, and not change one that has been told.
 - **`claim`** needs two signatures: the player's own, and the referee's word that this player has played this run. A run can be claimed once. Each leaderboard keeps the best run of each player, a hundred of them.
 - **The rules** (points, how strong a wave is, how long one lasts) are in the shared object, because the game still grows, and a run keeps the ones it began with. [`test_sui.gd`](tests/test_sui.gd) compares them with the game's own waves and points, so a balance change can't quietly make honest runs impossible.
@@ -403,7 +403,7 @@ The game asks the page through [`sui_link.gd`](scripts/net/sui_link.gd) and chec
 | Claims from one network | 6 a minute, 100 a day |
 | Claims from one player | 40 a day |
 | Everybody together | 2,000 runs and 1,000 claims a day |
-| Store commands | 1,000,000 a month, then new runs on Sui and counting stop and the game goes on |
+| Store commands | 1,000,000 a month, then everything that needs our server stops: runs on Sui, saved games on the server, names and counting. The game goes on, and saves in the browser |
 
 A missing or malformed setting stops all of it.
 
@@ -412,7 +412,7 @@ A missing or malformed setting stops all of it.
 <details>
 <summary><b>The proof page</b>: your browser checks it, not our server</summary>
 
-[`proof.html`](https://lofi-snowmother.vercel.app/proof.html) asks Sui's public index for the leaderboards, for a run and for every transaction that has touched it. Then [`check_run.js`](web/lib/check_run.js) works the run out again in your browser: who opened it, whether its waves came one after the other, whether the game's clock ever ran ahead of Sui's, whether a wave could be, whether the points add up, and who signed for it. Our server is only asked for the players' names. A run that still goes on grows wave by wave while you look. Its [tests](web/tests/check_run.test.js) change a run in fourteen ways, and every one shows.
+[`proof.html`](https://lofi-snowmother.vercel.app/proof.html) asks Sui's public index for the leaderboards, for a run and for every transaction that has touched it. Then [`check_run.js`](web/lib/check_run.js) works the run out again in your browser: who opened it, whether its waves came one after the other, whether the game's clock ever ran more than two seconds ahead of Sui's, whether a wave could be, whether the points add up, and who signed for it. Our server is only asked for the players' names. A run that still goes on grows wave by wave while you look. Its [tests](web/tests/check_run.test.js) change a run in fourteen ways, and every one shows.
 
 </details>
 
@@ -423,7 +423,7 @@ A missing or malformed setting stops all of it.
 
 - The player signs a [short plain text](web/lib/profile_text.js) with the name, picture, address and time. It is not a transaction. A Sui node checks the signature ([`verify.js`](web/lib/verify.js)), because only a node can check a zkLogin signature.
 - A signature is good for 5 minutes. A player can change the profile 10 times a day.
-- Letters with accents and dots work, for example "Ṣadé". Slurs and names that pretend to be the team are refused, and the maker can take a name off.
+- Letters with an accent or a dot work, for example "Ṣadé". Slurs and names that pretend to be the team are refused, and the maker can take a name off.
 - Names live in the same Redis store as the counters for 400 days after the last visit. The contract has no field for them.
 
 </details>
@@ -435,7 +435,8 @@ A missing or malformed setting stops all of it.
 
 - **Three copies:** the game's own file in the browser's database, one in localStorage that is written at once, and one on our server. Safari deletes everything a page has stored after a week without a visit, but not a cookie that comes from the server, so guests find their game again as well.
 - **Whose game it is** stands in a sealed cookie that no script can read. A profile proves itself once per browser with a signature over a [short plain text](web/lib/save_text.js). It is not a transaction.
-- **Which copy counts:** every game sent gets a tag, and a browser says which tags its game has grown out of. The server never lets a game land on one it doesn't know. The page then takes the newer one, or the player is asked.
+- **Which copy counts:** every game sent gets a tag, and a browser says which tags its game has grown out of. The server never lets a game land on one it doesn't know. The page then takes the newer one, or the player is asked. One gap is left: two devices that save in the very same moment.
+- **One tab at a time:** a tab from yesterday can't save its old game over the newer one. It says that the game is open elsewhere, and goes on with the newest one if the player wants to play there.
 - **How we know that nothing gets lost:** a test lets three devices and two people do anything in any order, with lost answers, crashes and wiped browsers, and checks at every step that a game only gives way to one that has grown out of it, or because its player said so. Another opens a real save of every version since the first one.
 
 </details>
@@ -453,6 +454,7 @@ A missing or malformed setting stops all of it.
 - [`index.loader.js`](tools/web/index.loader.js) downloads what the game can't start without behind a living title picture, keeps every file in the browser under its fingerprint, and next time fetches only what changed.
 - Enemies and extra drawings come in while you already play ([`late_art.gd`](scripts/boot/late_art.gd)).
 - Phones get their own, smaller drawings: 55 MB before the menu opens, 50 MB on an iPhone, instead of 82 MB on a computer. After that, 44 or 115 MB come in the background. The judges' link needs 66 MB on a computer, because the people of the village come after the menu there.
+- One file that doesn't come holds up no other, a line that breaks at the same place every time ends in a clear message instead of trying for ever, and nobody waits longer than five seconds for sounds alone ([`page_loader.test.js`](web/tests/page_loader.test.js)).
 - The engine wakes up while the last files still come in. In Chrome and Edge its shader programs are made ahead of time in a hidden drawing context, so it finds them ready ([`shaders_json.mjs`](tools/shaders_json.mjs)).
 - The files with the drawings are almost a third smaller than Godot makes them ([`squeeze_packs.mjs`](tools/squeeze_packs.mjs)): packed tighter, and without the shrunken copies (mipmaps) of every sheet. Where a character is shown smaller than it was drawn, a shader reads the drawing at four spots for every pixel of the screen instead ([`fine.gdshaderinc`](scripts/fx/fine.gdshaderinc)). Measured against a perfect picture, that is clearer than the copies were ([`probe_fine.gd`](tools/probe_fine.gd)).
 - With the judges' link the mammoth's fight begins with the 74 of its 272 pictures that the opening scene shows, and the rest is unpacked meanwhile ([`beast_view.gd`](scripts/enemies/beast_view.gd)).
@@ -526,11 +528,12 @@ Run 8 was played by our test browser, as a guest, so it is on no leaderboard. Th
 | Suite | Passing on 31 Dec 2026 | Command |
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
-| Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link, how the drawings are read | 1,107 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| Server and page: loading on a bad connection, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices and in two tabs, Mystic Yetis | 154 | `npm test` in [`web/`](web) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link, how the drawings are read | 1,111 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 | The stone golem: calling him and sending him away, who goes for whom, his blows, his beam and the road of spikes, walls and lakes, healing, the mammoth, survival, and what the browser unpacks first | 139 | [`tests/golem_test.gd`](tests/golem_test.gd) |
+| The hunt's fires: each burns once, and none is wasted on somebody who needs nothing | 15 | [`tests/hunt_fire_test.gd`](tests/hunt_fire_test.gd) |
 
 What was tried on the live site, and what was not, is listed in [`web/README.md`](web/README.md#what-has-been-run-and-what-has-not).
 

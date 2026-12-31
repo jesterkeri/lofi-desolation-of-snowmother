@@ -28,6 +28,7 @@ var tab := "controls"
 var focus := 0
 var _sure := false                         ## the chosen row asked once: the next press does it
 var _done := ""                            ## what the chosen row just did ("save"), so that it can say so
+var _unsaved := false                      ## ... or that it could not be saved
 var _full := ""                            ## full screen: "on", "off", or "" where the browser can't
 var _look := 0.0                           ## seconds until it looks at that again
 var _last_ms := 0
@@ -124,6 +125,7 @@ func set_tab(t: String) -> void:
 func _forget() -> void:
 	_sure = false
 	_done = ""
+	_unsaved = false
 
 
 func _choose(i: int) -> void:
@@ -190,6 +192,9 @@ func _game_rows() -> Array:
 	elif _done != "" and _done == on["do"]:
 		on["name"] = "Saved"
 		on["text"] = "Continue in the main menu brings you back to this spot."
+	elif _unsaved and on["do"] == "save":
+		on["name"] = "Not saved"
+		on["text"] = "Your browser has no room for it. Free some space on this device, then try again."
 	return rows
 
 
@@ -335,6 +340,8 @@ func activate() -> void:
 			if story and story.save_here():
 				_done = "save"
 				Sound.menu("save")
+			else:
+				_unsaved = true
 		"fire":
 			close()
 			if story:

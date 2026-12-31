@@ -25,6 +25,7 @@ const RING := {"texture": "res://art/world/road/props/road_fire_ring_02.png", "t
 var spot: TalkSpot                              ## null once it is spent
 var spent := false                              ## it has burnt down for good (a hunt)
 var _burning := false
+var may_light := Callable()                     ## asked before a press lights it (a hunt: not while he needs nothing from it); none = always
 
 
 ## The ring and the flames of another fire (`other` = its entry in the story file), moved to `here`.
@@ -79,7 +80,8 @@ func _put_ring() -> void:
 
 func _on_used() -> void:
 	if not lit:
-		kindle()
+		if may_light.is_null() or may_light.call():
+			kindle()
 	else:
 		rested.emit(self)
 

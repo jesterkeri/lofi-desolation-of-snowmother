@@ -459,13 +459,13 @@ func save_here() -> bool:
 		return false
 	Progress.here = _world_now()
 	Progress.here.merge({"at": [lofi.global_position.x, lofi.global_position.y], "hp": lofi.hp})
-	Progress.save()
-	return true
+	return Progress.save()
 
 
 ## From here on it is his game that runs here.
 func _go() -> void:
 	going = true
+	SaveLink.play_here()
 	var steps := get_node_or_null("FirstSteps") as FirstSteps
 	if steps:
 		steps.read()                                   # (they may have come from another device while the menu was open)

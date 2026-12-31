@@ -76,14 +76,15 @@ static func bring_along() -> void:
 		Judge.strengthen()
 
 
-static func save() -> void:
-	if locked:
-		return
+## Is it safe? False when it could be written nowhere, and when the game goes on in another tab.
+static func save() -> bool:
+	if locked or not SaveLink.mine():
+		return false
 	stamp = maxi(int(Time.get_unix_time_from_system() * 1000.0), stamp + 1)
 	var t := JSON.stringify({"v": VERSION, "at": stamp, "lit": lit.keys(), "stones": stones.keys(), "last_fire": last_fire, "level": Growth.level, "learned": Growth.learned,
 			"owned": owned.keys(), "sparred": sparred, "opened": opened.keys(), "met": met.keys(), "told": told.keys(), "done": done, "seen": Seen.text(), "here": here})
-	if _write(t):
-		SaveLink.hand_over(t)
+	var written := _write(t)                    # (the copies hear of it in any case: they may have room for it when the file has none)
+	return SaveLink.hand_over(t) if SaveLink.page() else written
 
 
 static func _write(t: String) -> bool:

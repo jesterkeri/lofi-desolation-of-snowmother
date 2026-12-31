@@ -93,6 +93,7 @@ func _ready() -> void:
 	lofi.hp = lofi.max_hp
 	for f: SaveFire in story.fires.values():
 		f.kindled.connect(_on_fire)
+		f.may_light = _needs_a_fire
 	_bar_the_village()
 	if room.hud:
 		room.hud.show_points = false
@@ -390,6 +391,7 @@ func _bring_a_giant(at: Vector2, others: int) -> void:
 	m.died.connect(func(who: Mammoth, by_slam: bool) -> void:
 		_one_more("mammoth", by_slam)
 		herd.leave(who)
+		_behind.erase(who.get_instance_id())
 		_giant_t = maxf(_giant_t, GIANTS_AGAIN)
 		Story.FLOW.send(story.world, who.global_position, 60, lofi, false)
 		get_tree().create_timer(4.2, false).timeout.connect(func() -> void:
@@ -406,6 +408,15 @@ func _bring_a_giant(at: Vector2, others: int) -> void:
 ## Is one of them close? (For the music.)
 func close_by() -> bool:
 	return lofi != null and is_instance_valid(lofi) and alive().any(func(e: Node) -> bool: return e is Node2D and (e as Node2D).global_position.distance_to(lofi.global_position) < 1500.0)
+
+
+## Each fire burns only once, so a press doesn't waste it on somebody who has everything already.
+func _needs_a_fire() -> bool:
+	if lofi.hp < lofi.max_hp or lofi.flasks < Lofi.flasks_full or lofi.is_poisoned():
+		return true
+	if room.hud:
+		room.hud.pickup("You are unhurt and your flasks are full. Keep this fire for later")
+	return false
 
 
 ## A fire he has lit: health and full flasks, this once.

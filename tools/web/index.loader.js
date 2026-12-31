@@ -81,7 +81,7 @@ window.LofiLoader = (() => {
 		if (!PHONE) return;
 		far = where;
 		try {
-			if (where) localStorage.setItem(NOTE, JSON.stringify({ where, light, at: Date.now() }));
+			if (where && !document.hidden) localStorage.setItem(NOTE, JSON.stringify({ where, light, at: Date.now() }));
 			else localStorage.removeItem(NOTE);
 		} catch {
 			// no storage: then it can't know
@@ -102,6 +102,7 @@ window.LofiLoader = (() => {
 		}
 		setInterval(() => far && !document.hidden && note(far), 5000);
 		addEventListener('pagehide', () => note('')); // he leaves: that is no accident
+		document.addEventListener('visibilitychange', () => note(far)); // (nor is another tab in front: a second visit seconds later must not take this one for closed by the phone)
 		addEventListener('pageshow', (event) => event.persisted && note('playing'));
 	}
 	// The screen of an iPhone has three dots for every point. Everything the size of the screen is there several times over, and nobody sees the third dot.
@@ -244,6 +245,7 @@ window.LofiLoader = (() => {
 	async function download(f, onBytes) {
 		let parts = [];
 		let have = 0;
+		let best = 0; // as far as it has ever come: only what goes beyond that is progress (a line that always breaks at the same place would try for ever)
 		let tight = f.br; // the same file, squeezed harder beforehand; the browser opens it, if the server says what it is
 		for (let tries = 0; ; ) {
 			const stop = new AbortController();
@@ -274,7 +276,10 @@ window.LofiLoader = (() => {
 					parts.push(value);
 					have += value.length;
 					onBytes(value.length);
-					tries = 0;
+					if (have > best) {
+						best = have;
+						tries = 0;
+					}
 				}
 				if (have === f.size) return new Blob(parts);
 				if (have > f.size) {
@@ -345,6 +350,7 @@ window.LofiLoader = (() => {
 				const name = (i) => f.key + '&part=' + i;
 				const all = new Uint8Array(f.size);
 				let have = 0, safe = 0; // bytes here, and how many of them are in the browser's storage
+				let best = 0; // as far as it has ever come (see download)
 				while (store && have < f.size) {
 					const hit = await store.match(name(have / PART)).catch(() => null);
 					const part = hit && new Uint8Array(await hit.arrayBuffer().catch(() => new ArrayBuffer(0)));
@@ -378,7 +384,7 @@ window.LofiLoader = (() => {
 							all.set(value, have);
 							have += value.length;
 							say(value.length);
-							tries = 0;
+							if (have > best) { best = have; tries = 0; }
 							if (have - safe >= PART) { clearTimeout(quiet); await save(); quiet = setTimeout(() => stop.abort(), QUIET); }
 						}
 						if (have < f.size) throw new Error(f.file + ': ' + have + ' of ' + f.size);
@@ -514,9 +520,15 @@ window.LofiLoader = (() => {
 		// (a shaky connection may lose this first small file: try a few times before giving up)
 		for (let tries = 1; !list; tries += 1) {
 			try {
-				const answer = await fetch('index.files.json', { cache: 'no-store' });
-				if (!answer.ok) throw new Error(`index.files.json: ${answer.status}`);
-				list = await answer.json();
+				const stop = new AbortController();
+				const quiet = setTimeout(() => stop.abort(), QUIET);
+				try {
+					const answer = await fetch('index.files.json', { cache: 'no-store', signal: stop.signal });
+					if (!answer.ok) throw new Error(`index.files.json: ${answer.status}`);
+					list = await answer.json();
+				} finally {
+					clearTimeout(quiet);
+				}
 			} catch (err) {
 				if (tries >= 5) throw err;
 				await wait(500 * tries);
@@ -589,10 +601,10 @@ window.LofiLoader = (() => {
 			return;
 		}
 
-		// Three at a time, the engine first (it can wake up while the rest comes in), then the big ones. On computers in workers beside the page: it stands
-		// still now and then, and would read nothing meanwhile.
+		// Three at a time, the engine first (it can wake up while the rest comes in), then the big ones, and the sounds last: the game can start without them, and on a phone
+		// three slow songs held up the last file it can't start without. On computers in workers beside the page: it stands still now and then, and would read nothing meanwhile.
 		const got = {};
-		const queue = [...must].sort((a, b) => weight(b) - weight(a));
+		const queue = [...must].sort((a, b) => !!a.tune - !!b.tune || weight(b) - weight(a));
 		if (!PHONE) {
 			queue.unshift(...queue.splice(queue.findIndex((f) => f.name === 'index.wasm'), 1));
 			if (bar.fresh > 2e7) shadersAhead();
@@ -692,7 +704,7 @@ window.LofiLoader = (() => {
 	}
 
 	/** The rest, one after another, while he already walks about; what the game asks for (want) goes first. Never gives up, and never ends.
-	 *  running: from when on the game can take a file. asked: a second line beside it, only for what the game asks for, so that a big file
+	 *  running: from when on the game can take a file. asked: a second line beside it, only for what the game asks for (and what of that didn't come at once), so that a big file
 	 *  which nobody waits for doesn't hold it up. Computers only: two files at once take more memory. */
 	async function rest(running, asked = false) {
 		const queue = asked ? [] : [...list.later];
@@ -707,26 +719,28 @@ window.LofiLoader = (() => {
 			}
 		}
 		for (;;) {
-			const name = wanted.shift() || queue.shift();
+			const asked1 = wanted.shift();
+			const name = asked1 || queue.shift();
 			if (!name) {
 				await new Promise((ok) => sleepers.push(ok));
 				continue;
 			}
 			if (later[name] === 1 || underway.has(name)) continue;
 			underway.add(name);
-			for (;;) {
-				try {
-					const bytes = await (ahead[name] || fetchLater(name));
-					delete ahead[name];
-					await running;
-					hand(`/late/${name}`, bytes);
-					later[name] = 1;
-					break;
-				} catch (err) {
-					delete ahead[name];
-					console.warn(`${name}: trying again`, err);
-					await wait(5000);
-				}
+			try {
+				const bytes = await (ahead[name] || fetchLater(name));
+				delete ahead[name];
+				await running;
+				hand(`/late/${name}`, bytes);
+				later[name] = 1;
+			} catch (err) {
+				// It holds up nobody else: the others may well be there. One that the game has asked for comes again after the next, the rest at the end of the line.
+				delete ahead[name];
+				underway.delete(name);
+				later[name] = 0;
+				console.warn(`${name}: trying again`, err);
+				queue.splice(asked1 ? 1 : queue.length, 0, name);
+				if (!wanted.length && queue.length === 1) await Promise.race([wait(5000), new Promise((ok) => sleepers.push(ok))]); // (nothing else to do)
 			}
 		}
 	}

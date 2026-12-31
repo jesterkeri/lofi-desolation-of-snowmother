@@ -28,10 +28,11 @@ const settle = async (rounds = 12) => {
 	for (let i = 0; i < rounds; i += 1) await new Promise((ok) => setImmediate(ok));
 };
 
-/** One browser on one device: what it stores, its cookies, and the game on its page. The game does what scripts/net/save_link.gd and progress.gd do. */
-function device({ ip = '1.2.3.4', server = true, keepsCookies = true } = {}) {
+/** One browser on one device: what it stores, its cookies, and the game on its page. The game does what scripts/net/save_link.gd and progress.gd do. beside: another tab of the same browser. */
+function device({ ip = '1.2.3.4', server = true, keepsCookies = true, beside = null } = {}) {
 	const self = {
-		stored: {}, // localStorage
+		stored: beside?.stored ?? {}, // localStorage
+		full: false, // it takes nothing more
 		files: {}, // the game's own files, as the browser's database has them
 		cookie: '',
 		online: true,
@@ -47,10 +48,22 @@ function device({ ip = '1.2.3.4', server = true, keepsCookies = true } = {}) {
 			self.page = page;
 			const window = {
 				console: { info() {}, warn() {}, log() {} },
-				document: { querySelector: (what) => (server && what.includes('lofi-server') ? {} : null), addEventListener: (name, f) => (on[name] = f), get hidden() {
-					return page.hidden;
+				document: {
+					querySelector: (what) => (server && what.includes('lofi-server') ? {} : null),
+					getElementById: (what) => (page.says === what ? {} : null),
+					createElement: () => ({ append() {}, addEventListener: (_name, f) => (page.press = f), focus() {} }),
+					body: { append: (sheet) => (page.says = sheet.id) },
+					hasFocus: () => false,
+					addEventListener: (name, f) => (on[name] = f),
+					get hidden() {
+						return page.hidden;
+					},
+				},
+				location: { reload: () => (page.anew = true) },
+				localStorage: { getItem: (k) => self.stored[k] ?? null, setItem: (k, v) => {
+					if (self.full) throw new Error('QuotaExceededError');
+					self.stored[k] = String(v);
 				} },
-				localStorage: { getItem: (k) => self.stored[k] ?? null, setItem: (k, v) => void (self.stored[k] = String(v)) },
 				crypto: { getRandomValues: (a) => a.map((_, i) => (a[i] = Math.floor(world.luck() * 256))) && a },
 				addEventListener: (name, f) => (on[name] = f),
 				setInterval: (f, ms) => timers.push([f, ms, world.now]),
@@ -108,10 +121,13 @@ function device({ ip = '1.2.3.4', server = true, keepsCookies = true } = {}) {
 		game: () => JSON.parse(self.page.files['progress.json'] ?? 'null'),
 		/** He plays on and the game saves. `lost`: the browser didn't get round to putting the files away. */
 		play(change = {}, { anew = false, lost = false } = {}) {
+			if (self.page.plays && self.page.save.mine() !== 'yes') return void (self.page.said = ''); // (he plays in another tab: then nothing is written at all)
 			const old = anew ? { level: 1 } : self.game() ?? { level: 1 };
 			self.page.files['progress.json'] = JSON.stringify({ ...old, ...change, at: Math.max(world.now, (old.at ?? 0) + 1) });
 			if (!lost) self.files = { ...self.page.files };
-			self.page.save.keep(self.text(), anew);
+			if (!self.page.plays) self.page.save.play(); // (Continue, or New Game)
+			self.page.plays = true;
+			self.page.said = self.page.save.keep(self.text(), anew);
 		},
 		/** Some time goes by; the page's timers run. */
 		async pass(ms) {
@@ -511,6 +527,75 @@ test('a page that may store nothing still sends its games', async () => {
 	pc.play({ level: 4 });
 	await pc.close();
 	assert.equal(levelOn(), 4);
+});
+
+test('two tabs: the one from yesterday never puts its old game over the newer one, in no copy', async () => {
+	for (const server of [true, false]) {
+		const old = device({ server });
+		await old.open();
+		old.play({ level: 3 });
+		await old.pass(MINUTE * 6);
+		const fresh = device({ server, beside: old });
+		fresh.cookie = old.cookie;
+		fresh.files = { ...old.files };
+		await fresh.open();
+		fresh.play({ level: 6 });
+		await fresh.hide();
+		// back to the old tab: it goes on saving by itself, and once more as he leaves
+		assert.equal(old.page.save.mine(), '', 'the game asks before it writes its own file');
+		await old.show();
+		assert.equal(old.page.says, 'elsewhere', 'he is told');
+		old.play({ learned: 5 });
+		assert.equal(old.page.said, '', 'and nothing says "Saved"');
+		assert.equal(old.page.save.keep(old.text(), false), '', 'and if it did hand its game over, that would change nothing');
+		await old.hide();
+		await old.close();
+		assert.equal(JSON.parse(JSON.parse(old.stored['lofi-game']).all.game).level, 6);
+		if (server) assert.equal(levelOn(), 6);
+		// "Go on here" loads the page anew, with the newest game in it, and now this is the tab that keeps it
+		await old.open();
+		assert.equal(old.game().level, 6);
+		old.play({ level: 7 });
+		assert.equal(old.page.said, 'yes');
+		assert.equal(JSON.parse(JSON.parse(old.stored['lofi-game']).all.game).level, 7);
+		assert.equal(fresh.page.save.mine(), '');
+	}
+});
+
+test('two tabs: a hunt from the menu of one goes along, the story of the other stays', async () => {
+	const story = device();
+	await story.open();
+	story.play({ level: 5 });
+	const hunt = device({ beside: story });
+	hunt.files = { ...story.files };
+	await hunt.open();
+	story.play({ level: 6 });
+	hunt.page.files['hunt.json'] = JSON.stringify({ time_ms: 90_000 });
+	assert.equal(hunt.page.save.keep(hunt.text(), false), 'yes');
+	const { all } = JSON.parse(story.stored['lofi-game']);
+	assert.deepEqual([JSON.parse(all.game).level, JSON.parse(all.more['hunt.json']).time_ms], [6, 90_000]);
+	assert.equal(story.page.says, undefined, 'nobody has taken the game away from it');
+});
+
+test('a browser that takes nothing more: the newest game goes to the server, and an older one is not taken for it', async () => {
+	const pc = device();
+	await pc.open();
+	pc.play({ level: 3 });
+	await pc.pass(MINUTE * 6);
+	pc.full = true;
+	pc.play({ level: 6 });
+	assert.equal(pc.page.said, 'yes', 'safe: it goes out at once');
+	await settle();
+	assert.equal(levelOn(), 6);
+	pc.full = false;
+	pc.play({ level: 7 });
+	assert.equal(JSON.parse(JSON.parse(pc.stored['lofi-game']).all.game).level, 7);
+	// without a server there is no such place
+	const alone = device({ server: false });
+	await alone.open();
+	alone.full = true;
+	alone.play({ level: 2 });
+	assert.equal(alone.page.said, '');
 });
 
 // --- by chance -----------------------------------------------------------------------------------------------------------------------------------------------
