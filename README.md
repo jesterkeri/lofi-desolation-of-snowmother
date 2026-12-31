@@ -55,7 +55,7 @@ Filmed by the game itself on 28 December. **Newer than the film:** Lofi can call
 | **Sui** | [A Move contract](move/sources/runs.move) on testnet that referees every survival run while it is played and holds both leaderboards. Google sign-in, wallet sign-in, sponsored fees |
 | **How you control it** | Mouse and keyboard, controller, or touch with [buttons you can move and resize](scripts/ui/touch_editor.gd) |
 | **Safety** | Nobody can send a score, not even us. The server only pays for [calls it builds itself](web/lib/chain.js), nobody can claim a run or a name for someone else, and guests can play everything |
-| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,104 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado |
+| **Proof** | [Every run, for you to check](https://lofi-snowmother.vercel.app/proof.html), 75 Move tests, 144 server tests, 1,107 game tests, 300 tests of survival and the leaderboards, 139 of the stone golem, 88 of the tornado |
 | **Size** | About 69,000 lines of GDScript, shaders, Move and JavaScript, tests included |
 | **Try it** | Open [the judges' link](https://lofi-snowmother.vercel.app/?judge) and choose **The mammoth**, or **Survival: the canyon** if you came for Sui. [The walkthrough](#judges-start-here) says what to look for |
 
@@ -527,7 +527,7 @@ Run 8 was played by our test browser, as a guest, so it is on no leaderboard. Th
 |---|---|---|
 | The contract | 75 | `sui move test` in [`move/`](move) |
 | Server, runs on Sui with good and bad connections, the proof page's checks, signatures, names, player count, saved games on several devices, Mystic Yetis | 144 | `npm test` in [`web/`](web) |
-| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link, how the drawings are read | 1,104 | [`tests/run_tests.gd`](tests/run_tests.gd) |
+| The game: movement, combat, enemies, levels, saving, menus, the boss, the hunt, the foxes, the opening, the way through the village, levels, poise, poison and stamina, saves of older versions, the judges' link, how the drawings are read | 1,107 | [`tests/run_tests.gd`](tests/run_tests.gd) |
 | Survival and the leaderboards in the game, with a stand-in wallet; what Sui adds up against what the game shows | 300 | [`tests/test_sui.gd`](tests/test_sui.gd) |
 | The tornado: whom it lifts and whom it follows, walls, lakes, the gate, and what every level adds | 88 | [`tests/tornado_test.gd`](tests/tornado_test.gd) |
 | The stone golem: calling him and sending him away, who goes for whom, his blows, his beam and the road of spikes, walls and lakes, healing, the mammoth, survival, and what the browser unpacks first | 139 | [`tests/golem_test.gd`](tests/golem_test.gd) |
@@ -590,7 +590,7 @@ npm test
 npm run build
 ```
 
-**The game** ([Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/), standard version, called `godot` here). The first line imports all the art and takes a few minutes:
+**The game** ([Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/), standard version, called `godot` here). The first line imports all the art. That happens only once and takes about half an hour, because every character has hundreds of drawings. If Godot closes meanwhile, start the line again: it goes on where it stopped.
 
 ```sh
 godot --headless --path . --import

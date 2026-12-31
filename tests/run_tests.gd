@@ -7596,4 +7596,7 @@ func _test_read_finely() -> void:
 	villager.who = "mother"
 	_world.add_child(villager)
 	_check(Fine.reads(villager._sprite), "the villagers")
+	# a shader that can't be read has no settings (the engine only says so in passing, and draws nothing)
+	for file: String in ["coat", "ice_under", "scene_grade"]:
+		_check((load("res://scripts/fx/%s.gdshader" % file) as Shader).get_shader_uniform_list().size() > 0, "%s.gdshader can be read" % file)
 	await _frames(2)

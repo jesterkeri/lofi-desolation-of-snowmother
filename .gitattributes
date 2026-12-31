@@ -1,0 +1,2 @@
+# Every copy gets the same line endings, on Windows too: Godot, the shell scripts and the tests are made for these.
+* text=auto eol=lf
